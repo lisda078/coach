@@ -1371,7 +1371,7 @@ async function syncGist(manual) {
     }
     lastSeen = seen;
     S.settings.lastSync = Date.now(); save();
-    if (tok && old.length) { const files = {}; old.forEach(fn => files[fn] = null); fetch("https://api.github.com/gists/" + encodeURIComponent(id), { method: "PATCH", headers: { ...hdr, "Content-Type": "application/json" }, body: JSON.stringify({ files }) }).catch(() => { }); }
+    if (tok && old.length) { const files = {}; old.forEach(fn => files[fn] = null); gistWrite(id, tok, { files }).catch(() => { }); }
     if (manual) { const lw = Object.entries(S.health).filter(([, v]) => v.src === "watch").sort().pop(); if (n && lw) alertBox({ title: "It works ⌚", msg: `Latest: ${fmtDay(lw[0])} — ${fmtN(lw[1].steps)} steps, ${fmtN(lw[1].active)} active kcal, ${fmtN(lw[1].resting)} resting kcal.` }); else alertBox({ title: seen.length ? "Found something, but couldn't read it" : "Connected — Gist is empty", msg: seen.length ? `This is what's in your Gist — send a screenshot to Claude:<br><br><span class="kbd" style="display:block;text-align:left;white-space:pre-wrap">${esc(seen.slice(0, 4).join("\n\n"))}</span>` : "The Shortcut hasn't written anything yet. Run it once, wait a minute, then check again." }); }
     if (tab === "sum") rerender();
   } catch (e) { if (manual) alertBox({ title: "Sync failed", msg: esc(e.message) + ". Check the Gist ID (and token, if the gist is secret and you pasted one)." }); }
@@ -1753,12 +1753,25 @@ function shareSheet(w) {
 }
 
 /* ============ GitHub Gist backup ============ */
+// one Gist write at a time; GitHub answers 409 when two edits overlap, so wait and retry
+let gistChain = Promise.resolve();
+function gistWrite(id, tok, body) {
+  const run = async () => {
+    for (let i = 0; i < 4; i++) {
+      const r = await fetch("https://api.github.com/gists/" + encodeURIComponent(id), { method: "PATCH", headers: { Accept: "application/vnd.github+json", Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      if (r.status !== 409 && r.status !== 502) return r;
+      await new Promise(res => setTimeout(res, [1500, 4000, 8000, 0][i]));
+    }
+    return { ok: false, status: 409 };
+  };
+  const p = gistChain.then(run, run); gistChain = p.catch(() => { }); return p;
+}
 async function backupGist(manual) {
   const id = (S.settings.gistId || "").trim(), tok = (secrets().gistToken || "").trim();
   if (!id || !tok) { if (manual) alertBox({ title: "Gist not set up", msg: "Backups use the same Gist as your watch data, plus a token with the gist permission. Add both under Watch sync first." }); return false; }
   try {
     const data = JSON.stringify({ ...S, active: null });
-    const r = await fetch("https://api.github.com/gists/" + encodeURIComponent(id), { method: "PATCH", headers: { Accept: "application/vnd.github+json", Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: JSON.stringify({ files: { "coach-backup.json": { content: data } } }) });
+    const r = await gistWrite(id, tok, { files: { "coach-backup.json": { content: data } } });
     if (!r.ok) throw new Error("GitHub said " + r.status);
     S.settings.lastBackup = Date.now(); save(); if (manual) toast("Backed up to GitHub ☁️"); if (tab === "sum") rerender(); return true;
   } catch (e) { if (manual) alertBox({ title: "Backup failed", msg: esc(e.message) + ". Check your Gist ID and token (it needs the gist permission)." }); return false; }
