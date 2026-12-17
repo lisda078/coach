@@ -287,3 +287,24 @@ ol.steps li+li{margin-top:6px}
 .badge2 .bp{height:4px;background:var(--fill);border-radius:2px;margin-top:8px;overflow:hidden}
 .badge2 .bp i{display:block;height:100%;background:var(--purple)}
 .confetti{position:fixed;inset:0;width:100%;height:100%;z-index:95;pointer-events:none}
+/* round 3 */
+.sslabel{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.2px;padding:0 16px 6px}
+.feel{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:10px 12px 0;font-size:13px}
+.feel .pill{height:28px;font-size:13px;color:var(--text)}
+.feel .pill.on{color:#fff}
+.glasses{display:flex;gap:5px;margin-top:10px;flex-wrap:wrap}
+.glasses span{width:18px;height:24px;border-radius:3px 3px 6px 6px;background:var(--fill)}
+.glasses span.on{background:#30b0c7}
+.mbar{display:grid;grid-template-columns:84px minmax(0,1fr) 28px;align-items:center;gap:8px;font-size:14px;padding:4px 0}
+.mbar div{height:8px;background:var(--fill);border-radius:4px;overflow:hidden}
+.mbar i{display:block;height:100%;border-radius:4px}
+.mbar b{text-align:right;font-variant-numeric:tabular-nums}
+.photogrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.photogrid button{position:relative;aspect-ratio:3/4;border-radius:12px;overflow:hidden;background:var(--fill)}
+.photogrid button.sel{outline:3px solid var(--blue);outline-offset:-3px}
+.photogrid img{width:100%;height:100%;object-fit:cover}
+.photogrid span{position:absolute;left:6px;bottom:6px;background:rgba(0,0,0,.55);color:#fff;font-size:11px;font-weight:600;padding:2px 6px;border-radius:6px}
+.compare{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.compare div{position:relative}
+.compare img{width:100%;border-radius:12px;display:block}
+.compare span{position:absolute;left:8px;bottom:8px;background:rgba(0,0,0,.6);color:#fff;font-size:12px;font-weight:600;padding:3px 8px;border-radius:6px}
