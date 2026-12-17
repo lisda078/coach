@@ -1333,14 +1333,22 @@ function parseHealth(txt) {
   let o = null; try { o = JSON.parse(txt); } catch (e) { }
   const out = {};
   if (o && typeof o === "object") { ["steps", "active", "resting"].forEach(k => { if (o[k] != null && !isNaN(num(o[k]))) out[k] = num(o[k]); }); }
-  else { const re = /(steps|active|resting)\s*[=:]\s*"?([^;\n"]+)/gi; let m; while ((m = re.exec(txt))) { const v = num(m[2]); if (!isNaN(v)) out[m[1].toLowerCase()] = v; } }
+  else { const re = /(steps|active|resting)\s*[=:]\s*"?([^;"]+)/gi; let m; while ((m = re.exec(txt))) { const parts = m[2].split(/\n+/).map(x => num(x)).filter(x => !isNaN(x)); if (parts.length) out[m[1].toLowerCase()] = parts.reduce((p, q) => p + q, 0); } }
   if (out.steps != null) out.steps = Math.round(out.steps);
   if (out.active != null) out.active = Math.round(out.active);
   if (out.resting != null) out.resting = out.resting >= 300 ? Math.round(out.resting) : undefined;
   Object.keys(out).forEach(k => out[k] === undefined && delete out[k]);
   return Object.keys(out).length ? out : null;
 }
-let syncing = false;
+let syncing = false, lastSeen = [];
+function dayFromText(t) {
+  t = String(t || ""); let m;
+  if ((m = t.match(/(\d{4})-(\d{1,2})-(\d{1,2})/))) return `${m[1]}-${pad(+m[2])}-${pad(+m[3])}`;
+  if ((m = t.match(/(\d{1,2})[./-](\d{1,2})[./-](\d{4})/))) return `${m[3]}-${pad(+m[2])}-${pad(+m[1])}`;
+  const mon = { jan: 1, feb: 2, fev: 2, "fév": 2, mar: 3, apr: 4, avr: 4, may: 5, mai: 5, jun: 6, juin: 6, jul: 7, juil: 7, aug: 8, "aoû": 8, aou: 8, sep: 9, oct: 10, nov: 11, dec: 12, "déc": 12 };
+  if ((m = t.toLowerCase().match(/(\d{1,2})\.?\s+([a-zéû]{3,4})[a-zéû]*\.?\s+(\d{4})/)) && mon[m[2]] ) return `${m[3]}-${pad(mon[m[2]])}-${pad(+m[1])}`;
+  return null;
+}
 async function syncGist(manual) {
   const id = (S.settings.gistId || "").trim(); if (!id || syncing) { if (manual && !id) toast("Add your Gist ID in Settings first"); return; }
   if (!manual && Date.now() - (S.settings.lastSync || 0) < 10 * 60000) return;
@@ -1350,17 +1358,21 @@ async function syncGist(manual) {
     const hdr = { Accept: "application/vnd.github+json" }; if (tok) hdr.Authorization = "Bearer " + tok;
     const r = await fetch("https://api.github.com/gists/" + encodeURIComponent(id), { headers: hdr, cache: "no-store" });
     if (!r.ok) throw new Error("GitHub said " + r.status);
-    const j = await r.json(); let n = 0; const old = [];
+    const j = await r.json(); let n = 0; const old = [], seen = [];
+    const gistDay = j.updated_at ? dkey(new Date(j.updated_at)) : dkey();
     for (const [fn, f] of Object.entries(j.files || {})) {
-      const m = fn.match(/(\d{4}-\d{2}-\d{2})/); if (!m) continue;
+      if (fn === "readme.txt" || fn === "coach-backup.json") continue;
       let txt = f.content; if (f.truncated && f.raw_url) txt = await (await fetch(f.raw_url)).text();
+      seen.push(`${fn}: ${String(txt || "").slice(0, 140)}`);
+      const day = dayFromText(fn) || dayFromText(txt) || (/health/i.test(fn) ? gistDay : null); if (!day) continue;
       const d = parseHealth(txt || ""); if (!d) continue;
-      S.health[m[1]] = { ...(S.health[m[1]] || {}), ...d, src: "watch", at: Date.now() }; n++;
-      if (m[1] < addDays(dkey(), -21)) old.push(fn);
+      S.health[day] = { ...(S.health[day] || {}), ...d, src: "watch", at: Date.now() }; n++;
+      if (day < addDays(dkey(), -21)) old.push(fn);
     }
+    lastSeen = seen;
     S.settings.lastSync = Date.now(); save();
     if (tok && old.length) { const files = {}; old.forEach(fn => files[fn] = null); fetch("https://api.github.com/gists/" + encodeURIComponent(id), { method: "PATCH", headers: { ...hdr, "Content-Type": "application/json" }, body: JSON.stringify({ files }) }).catch(() => { }); }
-    if (manual) { const lw = Object.entries(S.health).filter(([, v]) => v.src === "watch").sort().pop(); if (n && lw) alertBox({ title: "It works ⌚", msg: `Latest: ${fmtDay(lw[0])} — ${fmtN(lw[1].steps)} steps, ${fmtN(lw[1].active)} active kcal, ${fmtN(lw[1].resting)} resting kcal.` }); else toast("Connected — no watch data in the Gist yet. Run the Shortcut once."); }
+    if (manual) { const lw = Object.entries(S.health).filter(([, v]) => v.src === "watch").sort().pop(); if (n && lw) alertBox({ title: "It works ⌚", msg: `Latest: ${fmtDay(lw[0])} — ${fmtN(lw[1].steps)} steps, ${fmtN(lw[1].active)} active kcal, ${fmtN(lw[1].resting)} resting kcal.` }); else alertBox({ title: seen.length ? "Found something, but couldn't read it" : "Connected — Gist is empty", msg: seen.length ? `This is what's in your Gist — send a screenshot to Claude:<br><br><span class="kbd" style="display:block;text-align:left;white-space:pre-wrap">${esc(seen.slice(0, 4).join("\n\n"))}</span>` : "The Shortcut hasn't written anything yet. Run it once, wait a minute, then check again." }); }
     if (tab === "sum") rerender();
   } catch (e) { if (manual) alertBox({ title: "Sync failed", msg: esc(e.message) + ". Check the Gist ID (and token, if the gist is secret and you pasted one)." }); }
   syncing = false;
