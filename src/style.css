@@ -272,3 +272,18 @@ ol.steps li+li{margin-top:6px}
 .tt-btns button{color:var(--blue);font-size:16px;padding:8px 10px;border-radius:10px}
 .tt-btns button[data-tour-skip]{color:var(--sub)}
 .tt-btns .tt-next{background:var(--blue);color:#fff;font-weight:600;padding:8px 18px}
+/* extras */
+.sets tr.wu td{opacity:.75}
+.sets tr.wu .snum{color:var(--orange)}
+.platebar{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin:8px 12px 0;font-size:13px;text-align:left}
+.plchip{display:inline-grid;place-items:center;min-width:30px;height:22px;padding:0 5px;border-radius:6px;font-size:12px;font-weight:700;border:.5px solid rgba(0,0,0,.2)}
+.badgegrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.badge2{background:var(--card);border-radius:16px;padding:12px 8px;text-align:center;opacity:.55}
+.badge2.on{opacity:1}
+.badge2 .bi{font-size:34px;filter:grayscale(1)}
+.badge2.on .bi{filter:none}
+.badge2 .bn{font-size:13px;font-weight:700;margin-top:4px}
+.badge2 .bd{font-size:11px;color:var(--sub);margin-top:2px;line-height:1.25}
+.badge2 .bp{height:4px;background:var(--fill);border-radius:2px;margin-top:8px;overflow:hidden}
+.badge2 .bp i{display:block;height:100%;background:var(--purple)}
+.confetti{position:fixed;inset:0;width:100%;height:100%;z-index:95;pointer-events:none}
