@@ -389,12 +389,12 @@ SCR.gymHome = () => {
     h += `<div class="sec"><div class="coach"><span class="cicon">${IC.spark}</span><div class="cbody"><b>Coach: time to go heavier</b><br>${ready.slice(0, 4).map(([id, p]) => `${esc(EX(id).name)}: ${fmtKg(p.weight)} → <b>${fmtKg(nextWeight(p))} kg</b>`).join("<br>")}${ready.length > 4 ? `<br>+${ready.length - 4} more` : ""}</div></div></div>`;
   }
   h += `<div class="sec grid2"><div class="tile"><div class="tl" style="color:var(--orange)">${IC.flame}This week</div><div><div class="tv">${weekW.length}<small>workout${weekW.length === 1 ? "" : "s"}</small></div><div class="ts">${fmtN(vol)} kg lifted</div></div></div>
-    <div class="tile"><div class="tl" style="color:var(--purple)">${IC.spark}Coach</div><div><div class="tv">${ready.length}<small>ready</small></div><div class="ts">to increase weight</div></div></div></div>`;
-  h += `<div class="sec"><button class="btn" data-a="startEmpty">${IC.plus}Start empty workout</button></div>`;
-  h += `<div class="sechead"><span>My routines</span></div><div class="sec">`;
+    <div class="tile" data-tour="coach"><div class="tl" style="color:var(--purple)">${IC.spark}Coach</div><div><div class="tv">${ready.length}<small>ready</small></div><div class="ts">to increase weight</div></div></div></div>`;
+  h += `<div class="sec" data-tour="start"><button class="btn" data-a="startEmpty">${IC.plus}Start empty workout</button></div>`;
+  h += `<div class="sechead"><span>My routines</span></div><div class="sec" data-tour="routines">`;
   if (!S.routines.length) h += `<div class="group"><div class="empty">${IC.list}<br>No routines yet. Build your own, or start from a ready-made split.</div>${row({ t: "Create a routine", a: "newRoutine", cls: "link" })}${row({ t: "Add Push / Pull / Legs templates", a: "addTemplates", cls: "link" })}</div>`;
   else h += `<div class="group">${S.routines.map(r => `<div class="row tap" data-a="openRoutine" data-id="${r.id}" style="cursor:pointer"><div class="grow"><div class="t ell" style="font-weight:600">${esc(r.name)}</div><div class="s ell">${r.items.length} exercise${r.items.length === 1 ? "" : "s"} · ${esc(r.items.slice(0, 3).map(i => EX(i).name).join(", ")) || "empty"}</div></div><button class="btn small" data-a="startRoutine" data-id="${r.id}">${IC.play.replace('viewBox', 'width="14" height="14" viewBox')}Start</button></div>`).join("")}</div>`;
-  h += `</div><div class="sec"><div class="group">${row({ ico: "book", bg: "var(--blue)", t: "Exercise library", s: fullLoaded ? `${LIB.size} exercises with photos & how-to` : `${LIB.size} exercises · loading full library…`, chev: 1, a: "openLib" })}${row({ ico: "history", bg: "var(--teal)", t: "History", s: `${S.workouts.length} workouts logged · tap one to redo it`, chev: 1, a: "openHistory" })}${row({ ico: "trophy", bg: "var(--yellow)", t: `${now.getFullYear()} recap`, s: "Your year in the gym", chev: 1, a: "openRecap" })}</div></div>`;
+  h += `</div><div class="sec" data-tour="libhist"><div class="group">${row({ ico: "book", bg: "var(--blue)", t: "Exercise library", s: fullLoaded ? `${LIB.size} exercises with photos & how-to` : `${LIB.size} exercises · loading full library…`, chev: 1, a: "openLib" })}${row({ ico: "history", bg: "var(--teal)", t: "History", s: `${S.workouts.length} workouts logged · tap one to redo it`, chev: 1, a: "openHistory" })}${row({ ico: "trophy", bg: "var(--yellow)", t: `${now.getFullYear()} recap`, s: "Your year in the gym", chev: 1, a: "openRecap" })}</div></div>`;
   const recent = S.workouts.slice(-3).reverse();
   if (recent.length) h += `<div class="sechead"><span>Recent</span></div><div class="sec"><div class="group">${recent.map(wRow).join("")}</div></div>`;
   return h;
@@ -481,7 +481,7 @@ function libList(pick) {
   }).join("")}</div>${total > 150 ? `<div class="secfoot">Showing 150 of ${total} — search to narrow down.</div>` : ""}`;
 }
 function libControls() {
-  return `<div class="search">${IC.search}<input id="libq" data-i="libSearch" placeholder="Search ${LIB.size} exercises" value="${esc(libQ)}" autocomplete="off"></div>
+  return `<div class="search" data-tour="libsearch">${IC.search}<input id="libq" data-i="libSearch" placeholder="Search ${LIB.size} exercises" value="${esc(libQ)}" autocomplete="off"></div>
   <div class="chips">${["All", "Mine", ...MUSCLES.slice(1)].map(m => `<button class="pill ${m === libM ? "on" : ""}" data-a="libFilter" data-m="${m}">${m}</button>`).join("")}</div>`;
 }
 SCR.lib = () => nav("Exercises", { back: "Workouts", right: `<button class="navbtn" data-a="newExercise">${IC.plus}</button>` }) + `<div class="large">Exercises</div>${libControls()}<div class="sec" id="liblist">${libList()}</div>${fullLoaded || libDone ? "" : `<div class="secfoot center">Loading the full library with photos…</div>`}`;
@@ -503,10 +503,10 @@ SCR.ex = ({ id }) => {
   const e = EX(id), p = P(id), st = coachStatus(id), hist = history(id);
   let h = nav(e.name, { back: "Back" });
   h += `<div class="large" style="font-size:28px">${esc(e.name)}</div><div class="subhead">${esc(e.muscle)} · ${esc(e.equipment)}${e.level ? " · " + cap(e.level) : ""}</div>`;
-  h += demoHTML(e) + videoButtons(e);
+  h += `<div data-tour="demo">${demoHTML(e)}${videoButtons(e)}</div>`;
   const cc = { up: "", build: "blue", stall: "orange", new: "blue" }[st.kind];
   h += `<div class="sec"><div class="coach ${cc}"><span class="cicon">${IC.spark}</span><div class="cbody"><b>Coach</b><br>${esc(st.text)}</div></div></div>`;
-  h += `<div class="sechead"><span>My target</span></div><div class="sec"><div class="group">
+  h += `<div class="sechead"><span>My target</span></div><div class="sec" data-tour="target"><div class="group">
    ${row({ t: "Sets", tail: stepper("sets", id, p.sets) })}
    ${row({ t: "Min reps", tail: stepper("min", id, p.min) })}
    ${row({ t: "Max reps", tail: stepper("max", id, p.max) })}
@@ -563,10 +563,10 @@ SCR.foodHome = () => {
   let h = nav("Food", { right: `<button class="navbtn" data-a="addFood" data-meal="">${IC.plus}</button>` }) + `<div class="large">Food</div>`;
   h += `<div class="daynav"><button data-a="foodDay" data-d="-1">${IC.prev}</button><div class="dl">${fmtDay(foodDay)}</div><button data-a="foodDay" data-d="1" ${foodDay >= dkey() ? 'style="opacity:.3;pointer-events:none"' : ""}>${IC.next}</button></div>`;
   const kcalPct = t.kcal / g.kcalGoal;
-  h += `<div class="sec"><div class="card"><div style="display:flex;align-items:center;gap:16px"><svg width="104" height="104" viewBox="0 0 104 104">${ring(52, 44, 12, kcalPct, "#ff2d55")}<text x="52" y="50" text-anchor="middle" font-size="22" font-weight="700" fill="var(--text)">${fmtN(t.kcal)}</text><text x="52" y="67" text-anchor="middle" font-size="11" fill="var(--sub)">kcal eaten</text></svg>
+  h += `<div class="sec" data-tour="foodring"><div class="card"><div style="display:flex;align-items:center;gap:16px"><svg width="104" height="104" viewBox="0 0 104 104">${ring(52, 44, 12, kcalPct, "#ff2d55")}<text x="52" y="50" text-anchor="middle" font-size="22" font-weight="700" fill="var(--text)">${fmtN(t.kcal)}</text><text x="52" y="67" text-anchor="middle" font-size="11" fill="var(--sub)">kcal eaten</text></svg>
    <div style="flex:1"><div class="muted" style="font-size:13px;font-weight:600">${left >= 0 ? "LEFT TODAY" : "OVER GOAL"}</div><div style="font-size:30px;font-weight:700;color:${left >= 0 ? "var(--text)" : "var(--orange)"}">${fmtN(Math.abs(left))}<small style="font-size:15px;color:var(--sub)"> kcal</small></div><div class="muted" style="font-size:13px">Goal ${fmtN(g.kcalGoal)} kcal</div></div></div>
    <div class="macro">${[["Protein", t.p, g.proteinGoal, "#ff2d55"], ["Carbs", t.c, Math.round(g.kcalGoal * .45 / 4), "#ff9500"], ["Fat", t.f, Math.round(g.kcalGoal * .27 / 9), "#5856d6"]].map(([n, v, goal, c]) => `<div><div class="ml"><span>${n}</span><span>${Math.round(v)}/${goal} g</span></div><div class="mb"><i style="width:${Math.min(100, v / goal * 100)}%;background:${c}"></i></div></div>`).join("")}</div></div></div>`;
-  h += `<div class="sec"><button class="scanbtn" data-a="scan"><span class="si">${IC.camera}</span><span><b>Scan your meal</b><span>Snap a photo — AI finds the foods, you add grams</span></span></button></div>`;
+  h += `<div class="sec" data-tour="scan"><button class="scanbtn" data-a="scan"><span class="si">${IC.camera}</span><span><b>Scan your meal</b><span>Snap a photo — AI finds the foods, you add grams</span></span></button></div>`;
   MEALS.forEach(([k, label]) => {
     const list = items.filter(i => i.meal === k);
     const kc = list.reduce((a, i) => a + i.kcal100 * (+i.grams || 0) / 100, 0);
@@ -584,8 +584,8 @@ SCR.sumHome = () => {
   let h = nav("Summary", { right: `<button class="navbtn" data-a="openSettings" aria-label="Settings">${IC.gear}</button>` });
   h += `<div class="large">Summary</div><div class="subhead">${fmtDay(sumDay)}${d.watch ? " · ⌚ watch data" : ""}</div>`;
   const sel = parseKey(sumDay), monday = addDays(sumDay, -((sel.getDay() + 6) % 7));
-  h += `<div class="weekstrip">${Array.from({ length: 7 }, (_, i) => { const k = addDays(monday, i), dd = dayFood(k), dt = parseKey(k); const fut = k > dkey(); return `<button class="${k === sumDay ? "on" : ""}" data-a="sumDay" data-k="${k}" ${fut ? 'style="opacity:.35;pointer-events:none"' : ""}><span class="wd">${"MTWTFSS"[i]}</span>${miniRing(dd.kcal / g.kcalGoal)}<span style="font-size:11px;color:var(--sub)">${dt.getDate()}</span></button>`; }).join("")}</div>`;
-  h += `<div class="sec"><div class="card" style="padding:0"><div class="ringbox">${rings3(d.food.kcal / g.kcalGoal, d.active / g.activeGoal, (d.steps || 0) / g.stepGoal)}
+  h += `<div class="weekstrip" data-tour="week">${Array.from({ length: 7 }, (_, i) => { const k = addDays(monday, i), dd = dayFood(k), dt = parseKey(k); const fut = k > dkey(); return `<button class="${k === sumDay ? "on" : ""}" data-a="sumDay" data-k="${k}" ${fut ? 'style="opacity:.35;pointer-events:none"' : ""}><span class="wd">${"MTWTFSS"[i]}</span>${miniRing(dd.kcal / g.kcalGoal)}<span style="font-size:11px;color:var(--sub)">${dt.getDate()}</span></button>`; }).join("")}</div>`;
+  h += `<div class="sec" data-tour="rings"><div class="card" style="padding:0"><div class="ringbox">${rings3(d.food.kcal / g.kcalGoal, d.active / g.activeGoal, (d.steps || 0) / g.stepGoal)}
    <div class="ringlegend"><div><div class="rl1" style="color:#ff2d55">Eaten</div><div class="rl2">${fmtN(d.food.kcal)}<small>/${fmtN(g.kcalGoal)} kcal</small></div></div>
    <div><div class="rl1" style="color:#86d100">Active burn</div><div class="rl2">${fmtN(d.active)}<small>/${fmtN(g.activeGoal)} kcal</small></div></div>
    <div><div class="rl1" style="color:#00b8e6">Steps</div><div class="rl2">${d.steps == null ? "–" : fmtN(d.steps)}<small>/${fmtN(g.stepGoal)}</small></div></div></div></div></div></div>`;
@@ -622,7 +622,7 @@ SCR.sumHome = () => {
   h += `<div class="sechead"><span>Body weight</span><button data-a="logWeight">Log weight</button></div><div class="sec"><div class="card">${bw.length ? `<div style="display:flex;justify-content:space-between;align-items:baseline"><div style="font-size:28px;font-weight:700">${fmtKg(bw[bw.length - 1][1])}<small style="font-size:15px;color:var(--sub)"> kg</small></div><div class="muted" style="font-size:13px">${fmtDay(bw[bw.length - 1][0])}${bw.length > 1 ? ` · ${(() => { const dlt = r1(bw[bw.length - 1][1] - bw[0][1]); return (dlt > 0 ? "+" : "") + dlt; })()} kg since ${fmtDay(bw[0][0])}` : ""}</div></div>${lineChart(bw.slice(-30).map(([k, v]) => ({ x: fmtDay(k).replace(/^\w+ /, ""), y: v })), "#34c759")}` : `<div class="muted" style="font-size:15px">Log your weight once a week, same time of day, to see your trend.</div>`}</div></div>`;
   // watch
   const sync = g.gistId ? (g.lastSync ? `Last sync ${new Date(g.lastSync).toLocaleString("en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit" })}` : "Not synced yet") : "Not set up";
-  h += `<div class="sechead"><span>Amazfit watch</span></div><div class="sec"><div class="group">${row({ ico: "watch", bg: "#000", t: "Watch sync", s: sync, chev: 1, a: g.gistId ? "syncNow" : "openGuide" })}${row({ t: `Enter watch data for ${fmtDay(sumDay).toLowerCase()} by hand`, a: "manualHealth", cls: "link" })}</div><div class="secfoot">Steps and calories come from Zepp → Apple Health → an automatic iPhone Shortcut each night.</div></div>`;
+  h += `<div class="sechead"><span>Amazfit watch</span></div><div class="sec" data-tour="watch"><div class="group">${row({ ico: "watch", bg: "#000", t: "Watch sync", s: sync, chev: 1, a: g.gistId ? "syncNow" : "openGuide" })}${row({ t: `Enter watch data for ${fmtDay(sumDay).toLowerCase()} by hand`, a: "manualHealth", cls: "link" })}</div><div class="secfoot">Steps and calories come from Zepp → Apple Health → an automatic iPhone Shortcut each night.</div></div>`;
   return h;
 };
 function weekChart(days) {
@@ -663,10 +663,10 @@ SCR.settings = () => {
    ${row({ t: "Default rest", tail: inp("defaultRest", g.defaultRest, "numeric", "sec") })}
   </div><div class="secfoot">With 2, you must hit the top of your rep range in two sessions in a row before the coach moves you up — safer, a bit slower.</div></div>`;
   const prov = sec.aiProvider || "anthropic";
-  h += `<div class="sechead"><span>AI food scan</span></div><div class="seg">${[["anthropic", "Claude"], ["openai", "OpenAI"]].map(([k, l]) => `<button class="${prov === k ? "on" : ""}" data-a="setProv" data-k="${k}">${l}</button>`).join("")}</div><div class="sec"><div class="group">
+  h += `<div class="sechead"><span>AI food scan</span></div><div class="seg">${[["anthropic", "Claude"], ["openai", "OpenAI"]].map(([k, l]) => `<button class="${prov === k ? "on" : ""}" data-a="setProv" data-k="${k}">${l}</button>`).join("")}</div><div class="sec" data-tour="ai"><div class="group">
    ${row({ t: "API key", tail: `<input class="inl" style="width:170px" type="password" data-c="secret" data-k="aiKey" value="${esc(sec.aiKey || "")}" placeholder="${prov === "openai" ? "sk-…" : "sk-ant-…"}" autocomplete="off">` })}
    ${row({ t: "Model", tail: `<input class="inl" style="width:170px" data-c="secret" data-k="aiModel" value="${esc(sec.aiModel || "")}" placeholder="${prov === "openai" ? "gpt-5-mini" : "claude-haiku-5-5"}">` })}
-  </div><div class="secfoot">Your key stays on this phone only. Get one at ${prov === "openai" ? "platform.openai.com" : "console.anthropic.com"} — a few dollars of credit lasts months. When the app runs inside the Claude app, scanning works without a key.</div></div>`;
+  </div><div class="secfoot">Your key stays on this phone only. Get one at ${prov === "openai" ? "platform.openai.com" : "platform.claude.com"} — a few dollars of credit lasts months. When the app runs inside the Claude app, scanning works without a key.</div></div>`;
   h += `<div class="sechead"><span>Watch sync (GitHub Gist)</span></div><div class="sec"><div class="group">
    ${row({ t: "Gist ID", tail: `<input class="inl" style="width:170px" data-c="setting" data-k="gistId" value="${esc(g.gistId)}" placeholder="paste ID" autocomplete="off">` })}
    ${row({ t: "Token (optional)", tail: `<input class="inl" style="width:150px" type="password" data-c="secret" data-k="gistToken" value="${esc(sec.gistToken || "")}" placeholder="for clean-up" autocomplete="off">` })}
@@ -674,6 +674,7 @@ SCR.settings = () => {
    ${row({ t: "How to set up the automatic Shortcut", a: "openGuide", chev: 1, cls: "link" })}
   </div></div>`;
   h += `<div class="sechead"><span>Data</span></div><div class="sec"><div class="group">
+   ${row({ t: "Replay the tutorial", a: "startTour", cls: "link" })}
    ${row({ t: "Export backup", a: "exportData", cls: "link" })}
    ${row({ t: "Import backup", a: "importData", cls: "link" })}
    ${row({ t: "Delete all data", a: "resetAll", cls: "danger" })}
@@ -943,6 +944,7 @@ const A = {
   pop, closeSheet: () => closeSheet(),
   openLib: () => { libQ = ""; libM = "All"; push("lib"); },
   openHistory: () => push("historyList"),
+  startTour: () => tourStart(),
   openRecap: () => push("recap", { year: new Date().getFullYear() }),
   recapYear: d => { cur().year = +d.y; rerender(); },
   redoWorkout: d => { const w = S.workouts.find(x => x.id === d.id); if (!w) return; startWorkout(w.name, w.exercises.map(e => e.exId), w.routineId, w.exercises); },
@@ -1096,6 +1098,54 @@ function startDemo() {
 }
 
 function exportFile(txt, fn) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([txt], { type: "application/json" })); a.download = fn; document.body.appendChild(a); a.click(); a.remove(); toast("Backup downloaded"); }
+
+/* ============ interactive tutorial ============ */
+const INCLINE = "b:incline-dumbbell-press";
+const TOUR = [
+  { tab: "gym", stack: [{ r: "gymHome" }], title: "Welcome to Coach 👋", text: "A 1-minute tour of everything the app does. I'll open each screen for you. Tap Next to go on, or Skip any time." },
+  { tab: "gym", stack: [{ r: "gymHome" }], sel: "routines", title: "Your routines", text: "Save your workouts as routines (Push, Pull, Legs…) and start one with a single tap.", action: () => !S.routines.length && { label: "Add Push / Pull / Legs for me", fn: addTemplates } },
+  { tab: "gym", stack: [{ r: "gymHome" }], sel: "start", title: "Live workouts", text: "Start a routine or an empty workout. You get a timer, last time's weights next to each set, a ✓ to tick sets off and an automatic rest timer." },
+  { tab: "gym", stack: [{ r: "gymHome" }], sel: "coach", title: "Your smart coach", text: "Each exercise has a rep range, say 8–12. Stay on the same weight until you hit 12 on every set — then the coach tells you to go heavier. If the new weight is too much, you stay and try again later." },
+  { tab: "gym", stack: [{ r: "gymHome" }, { r: "lib" }], sel: "libsearch", title: "Exercise library", text: "Hundreds of exercises, searchable and filtered by muscle. Can't find one? Tap + to create your own." },
+  { tab: "gym", stack: [{ r: "gymHome" }, { r: "ex", id: INCLINE, after: startDemo }], sel: "demo", title: "Form check", text: "Every exercise shows its start and finish position and a video button. Paste your favourite YouTube link with “My link” and it plays right here." },
+  { tab: "gym", stack: [{ r: "gymHome" }, { r: "ex", id: INCLINE, after: startDemo }], sel: "target", title: "Sets, reps & weight", text: "Set your sets, min and max reps, your working weight and how big each jump is. Notes for seat height or grip go further down." },
+  { tab: "gym", stack: [{ r: "gymHome" }], sel: "libhist", title: "History, redo & recap", text: "Every workout is saved with time and kilos lifted. Open one and tap “Redo this workout” to start it again with your last weights filled in. The recap shows your whole year." },
+  { tab: "food", stack: [{ r: "foodHome" }], sel: "scan", title: "Scan your meal", text: "Take a photo of your plate. AI lists what it sees — you fix the names, adjust the grams and add it to a meal." },
+  { tab: "food", stack: [{ r: "foodHome" }], sel: "foodring", title: "Calories & macros", text: "Your calories for the day against your goal, plus protein, carbs and fat. Use + or the meal sections to add food by hand." },
+  { tab: "sum", stack: [{ r: "sumHome" }], sel: "rings", title: "Your daily rings", text: "Red: calories eaten. Green: active calories burned. Blue: steps. Close them all for a great day." },
+  { tab: "sum", stack: [{ r: "sumHome" }], sel: "week", title: "Every day of the week", text: "Tap a day to see its numbers. Below you'll find your balance, a coach verdict on the day, the week chart and your 7-day averages." },
+  { tab: "sum", stack: [{ r: "sumHome" }], sel: "watch", title: "Your Amazfit watch", text: "Steps and calories arrive every night through an automatic iPhone Shortcut. The setup guide is one tap away here." },
+  { tab: "sum", stack: [{ r: "sumHome" }, { r: "settings" }], sel: "ai", title: "Settings", text: "Your goals, the coach rules and the AI key for meal scanning live here. You can replay this tour from Settings too." },
+  { tab: "gym", stack: [{ r: "gymHome" }], title: "You're all set 💪", text: "Start with a routine, train, and let the coach tell you when to go heavier. Have a great session!" },
+];
+let tourI = -1;
+function tourStart() { tourI = 0; tourShow(); }
+function tourEnd() { tourI = -1; $$(".tour").forEach(e => e.remove()); S.tutorialDone = true; save(); stacks.gym = [{ r: "gymHome" }]; stacks.food = [{ r: "foodHome" }]; stacks.sum = [{ r: "sumHome" }]; setTab("gym"); render(); }
+function setTab(t) { tab = t; $$(".view").forEach(v => v.classList.toggle("hidden", v.id !== "v-" + t)); $$(".tabbar button").forEach(b => b.classList.toggle("on", b.dataset.t === t)); }
+function tourShow() {
+  const st = TOUR[tourI]; if (!st) return tourEnd();
+  while (sheets.length) closeSheet();
+  setTab(st.tab); stacks[st.tab] = st.stack.map(x => ({ ...x })); render(); view().scrollTop = 0;
+  let block = $(".tour-block"), hole = $(".tour-hole"), tip = $(".tour-tip");
+  if (!block) { block = document.createElement("div"); block.className = "tour tour-block"; hole = document.createElement("div"); hole.className = "tour tour-hole"; tip = document.createElement("div"); tip.className = "tour tour-tip"; document.body.append(block, hole, tip); }
+  const act = st.action && st.action();
+  tip.innerHTML = `<div class="tt-step">${tourI + 1} of ${TOUR.length}</div><h3>${esc(st.title)}</h3><p>${esc(st.text)}</p>${act ? `<button class="btn small" style="width:100%;margin-top:10px" data-tour-act>${esc(act.label)}</button>` : ""}<div class="tt-btns"><button data-tour-skip>${tourI === TOUR.length - 1 ? "" : "Skip"}</button><span style="flex:1"></span>${tourI ? `<button data-tour-back>Back</button>` : ""}<button class="tt-next" data-tour-next>${tourI === TOUR.length - 1 ? "Let's go" : "Next"}</button></div>`;
+  tip.querySelector("[data-tour-next]").onclick = () => { tourI++; tourShow(); };
+  const bk = tip.querySelector("[data-tour-back]"); if (bk) bk.onclick = () => { tourI--; tourShow(); };
+  tip.querySelector("[data-tour-skip]").onclick = tourEnd;
+  const ab = tip.querySelector("[data-tour-act]"); if (ab) ab.onclick = () => { act.fn(); tourShow(); };
+  setTimeout(() => {
+    const el = st.sel && view().querySelector(`[data-tour="${st.sel}"]`);
+    if (el) {
+      const v = view(), r0 = el.getBoundingClientRect();
+      v.scrollTop += r0.top - Math.max(110, (innerHeight - r0.height) / 2 - 120);
+      const r = el.getBoundingClientRect(), p = 6;
+      Object.assign(hole.style, { left: r.left - p + "px", top: r.top - p + "px", width: r.width + p * 2 + "px", height: Math.min(r.height, innerHeight * .5) + p * 2 + "px", opacity: 1 });
+      const below = r.top + Math.min(r.height, innerHeight * .5) + 18, th = tip.offsetHeight;
+      tip.style.top = (below + th < innerHeight - 90 ? below : Math.max(12, r.top - th - 18)) + "px";
+    } else { Object.assign(hole.style, { left: "50%", top: "45%", width: "0px", height: "0px", opacity: 1 }); tip.style.top = Math.max(60, (innerHeight - tip.offsetHeight) / 2) + "px"; }
+  }, 120);
+}
 /* ============ INPUTS ============ */
 const I = {
   libSearch: el => { libQ = el.value; const sh = topSheet(); if (sh && sh.pick) { $("#pickl", sh.el).innerHTML = libList(sh.pick); return; } const l = $("#liblist"); if (l) l.innerHTML = libList(); },
@@ -1133,6 +1183,7 @@ function boot() {
   setTimeout(cloudInit, 50);
   getSample();
   if (S.active) setTimeout(openActive, 200);
+  else if (!S.tutorialDone) setTimeout(() => tourStart(), 700);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { if (dkey() !== foodDay && tab === "food" && foodDay < dkey()) { /* keep user's choice */ } syncGist(false); } });
 }
 boot();

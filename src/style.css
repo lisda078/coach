@@ -260,3 +260,15 @@ ol.steps li+li{margin-top:6px}
 .guide{font-size:15px;line-height:1.5}
 .guide li{margin-bottom:8px}
 .guide pre{white-space:pre-wrap;word-break:break-all;font-family:ui-monospace,Menlo,monospace;font-size:12px;background:var(--fill);border-radius:8px;padding:8px;margin:6px 0}
+
+/* tutorial */
+.tour-block{position:fixed;inset:0;z-index:100}
+.tour-hole{position:fixed;z-index:101;border-radius:16px;box-shadow:0 0 0 9999px rgba(0,0,0,.62);pointer-events:none;transition:all .4s cubic-bezier(.2,.9,.25,1);opacity:0}
+.tour-tip{position:fixed;left:16px;right:16px;z-index:102;background:var(--card);border-radius:18px;padding:16px 16px 10px;box-shadow:0 12px 40px rgba(0,0,0,.3);transition:top .4s cubic-bezier(.2,.9,.25,1);max-width:480px;margin:0 auto}
+.tour-tip h3{margin:2px 0 6px;font-size:20px;font-weight:700}
+.tour-tip p{margin:0;font-size:15px;line-height:1.4;color:var(--text)}
+.tt-step{font-size:12px;font-weight:600;color:var(--purple);text-transform:uppercase;letter-spacing:.3px}
+.tt-btns{display:flex;align-items:center;gap:4px;margin-top:10px}
+.tt-btns button{color:var(--blue);font-size:16px;padding:8px 10px;border-radius:10px}
+.tt-btns button[data-tour-skip]{color:var(--sub)}
+.tt-btns .tt-next{background:var(--blue);color:#fff;font-weight:600;padding:8px 18px}
