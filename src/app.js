@@ -706,7 +706,7 @@ SCR.settings = () => {
 SCR.guide = () => {
   const g = S.settings, tok = (secrets().gistToken || "").trim(), id = g.gistId;
   const url = `https://api.github.com/gists/${id || "YOUR_GIST_ID"}`;
-  const body = `{"files":{"health-DAY.txt":{"content":"steps=STEPS;active=ACTIVE;resting=RESTING"}}}`;
+  const body = `{"files":{"health-DAY.txt":{"content":"steps=STEPS;active=ACTIVE"}}}`;
   const lastW = Object.entries(S.health).filter(([, v]) => v.src === "watch").sort().pop();
   const chk = (ok, t) => `<div class="row"><span class="ico" style="background:${ok ? "var(--green)" : "var(--fill)"}">${ok ? IC.check : ""}</span><div class="grow"><div class="t">${t}</div></div></div>`;
   let h = nav("Watch setup", { back: "Back" }) + `<div class="large">Watch setup</div><div class="subhead">About 10 minutes, once. After that it runs by itself every night.</div>`;
@@ -715,15 +715,20 @@ SCR.guide = () => {
 <li><b>Zepp → Apple Health.</b> In the Zepp app: Profile → Add accounts (Third-party access) → Apple Health → allow Steps, Active Energy and Resting Energy.</li>
 <li><b>GitHub token.</b> On github.com: your picture → Settings → Developer settings → Personal access tokens → <b>Tokens (classic)</b> → Generate new token (classic). Name it “Coach”, expiration <b>No expiration</b>, tick only <b>gist</b>, Generate, copy it. Paste it in Coach → Settings → <b>GitHub token</b>.</li>
 <li><b>Gist.</b> Coach → Settings → tap <b>Create my private Gist</b>. The ID fills in by itself.</li>
-<li><b>The Shortcut.</b> Shortcuts app → + → name it “Coach watch sync”. Add these actions in order:
- <ul>
- <li><b>Find Health Samples</b> → Type <b>Steps</b>, add filters: Start Date <b>is today</b>, Source <b>is Zepp</b> (so iPhone steps aren't counted twice).</li>
- <li><b>Calculate Statistics</b> → <b>Sum</b> of the samples. Long-press its result later and pick it as <i>STEPS</i>.</li>
- <li>Repeat both actions for <b>Active Energy</b> (→ <i>ACTIVE</i>) and <b>Resting Energy</b> (→ <i>RESTING</i>).</li>
- <li><b>Format Date</b> → Current Date, Date Format <b>Custom</b>: <span class="kbd">yyyy-MM-dd</span> (→ <i>DAY</i>).</li>
- <li><b>Text</b> → paste this, then replace the words DAY, STEPS, ACTIVE, RESTING with those variables (tap the word, pick the variable):<pre>${esc(body)}</pre><button class="btn small gray" data-a="copyTxt" data-t="${esc(body)}">Copy text</button></li>
- <li><b>Get Contents of URL</b> → URL:<pre>${esc(url)}</pre><button class="btn small gray" data-a="copyTxt" data-t="${esc(url)}">Copy URL</button><br>Show More → Method <b>PATCH</b> → Headers: <span class="kbd">Authorization</span> = <span class="kbd">Bearer</span> + space + your token${tok ? ` <button class="btn small gray" data-a="copyTxt" data-t="${esc("Bearer " + tok)}">Copy “Bearer token”</button>` : ""}, and <span class="kbd">Accept</span> = <span class="kbd">application/vnd.github+json</span> → Request Body <b>File</b> → pick the <i>Text</i>.</li>
- </ul></li>
+<li><b>The Shortcut.</b> Shortcuts app → + → name it “Coach watch sync”. Add these actions in this order (search each name in the action search):
+ <ol type="a">
+ <li><b>Find Health Samples</b> → Type <b>Steps</b> → Add Filter: <b>Start Date is today</b> → Add Filter: <b>Source is Zepp</b>.</li>
+ <li><b>Calculate Statistics</b> → <b>Sum</b> (it uses the samples above automatically).</li>
+ <li><b>Set Variable</b> → tap “Variable Name”, type <b>STEPS</b>.</li>
+ <li><b>Find Health Samples</b> → Type <b>Active Energy</b> → filters <b>Start Date is today</b> and <b>Source is Zepp</b> (leave Source out if Zepp isn't in the list).</li>
+ <li><b>Calculate Statistics</b> → <b>Sum</b>.</li>
+ <li><b>Set Variable</b> → name <b>ACTIVE</b>.</li>
+ <li><b>Format Date</b> → Date: Current Date, Date Format <b>Custom</b>, type <span class="kbd">yyyy-MM-dd</span>.</li>
+ <li><b>Set Variable</b> → name <b>DAY</b>.</li>
+ <li><b>Text</b> → paste this:<pre>${esc(body)}</pre><button class="btn small gray" data-a="copyTxt" data-t="${esc(body)}">Copy text</button><br>Then swap the 3 capital words for the variables: select the word <b>DAY</b>, delete it, and tap <b>DAY</b> in the bar above the keyboard (or Variables → DAY). Same for <b>STEPS</b> and <b>ACTIVE</b>. They turn into little blue bubbles.</li>
+ <li><b>Get Contents of URL</b> → URL:<pre>${esc(url)}</pre><button class="btn small gray" data-a="copyTxt" data-t="${esc(url)}">Copy URL</button><br>Tap the arrow / Show More → Method <b>PATCH</b> → Headers → Add new header: key <span class="kbd">Authorization</span>, text <span class="kbd">Bearer</span> + space + your token${tok ? ` <button class="btn small gray" data-a="copyTxt" data-t="${esc("Bearer " + tok)}">Copy “Bearer token”</button>` : ""} → Request Body <b>File</b> → File: pick <b>Text</b>.</li>
+ </ol>
+ Resting energy isn't needed: Zepp often doesn't send it, so the app uses your resting estimate from Settings.</li>
 <li><b>Test it.</b> Tap ▶︎ on the Shortcut (allow Health access when asked), then come back and tap the button below.</li>
 <li><b>Make it automatic.</b> Shortcuts → Automation → + → <b>Time of Day</b> → 23:30, Daily → <b>Run Immediately</b> → Next → pick “Coach watch sync”. No tapping needed after that.</li>
 </ol></div><div class="sec"><button class="btn" data-a="syncNow">Check for watch data</button></div>`;
@@ -926,7 +931,8 @@ function parseHealth(txt) {
   else { const re = /(steps|active|resting)\s*[=:]\s*"?([^;\n"]+)/gi; let m; while ((m = re.exec(txt))) { const v = num(m[2]); if (!isNaN(v)) out[m[1].toLowerCase()] = v; } }
   if (out.steps != null) out.steps = Math.round(out.steps);
   if (out.active != null) out.active = Math.round(out.active);
-  if (out.resting != null) out.resting = Math.round(out.resting);
+  if (out.resting != null) out.resting = out.resting >= 300 ? Math.round(out.resting) : undefined;
+  Object.keys(out).forEach(k => out[k] === undefined && delete out[k]);
   return Object.keys(out).length ? out : null;
 }
 let syncing = false;
