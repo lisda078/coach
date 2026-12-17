@@ -1087,12 +1087,14 @@ SCR.settings = () => {
    ${row({ t: "API key", tail: `<input class="inl" style="width:170px" type="password" data-c="secret" data-k="aiKey" value="${esc(sec.aiKey || "")}" placeholder="${prov === "openai" ? "sk-…" : "sk-ant-…"}" autocomplete="off">` })}
    ${row({ t: "Model", tail: `<input class="inl" style="width:170px" data-c="secret" data-k="aiModel" value="${esc(sec.aiModel || "")}" placeholder="${prov === "openai" ? "gpt-5-mini" : "claude-haiku-5-5"}">` })}
   </div><div class="secfoot">Your key stays on this phone only. Get one at ${prov === "openai" ? "platform.openai.com" : "platform.claude.com"} — a few dollars of credit lasts months. When the app runs inside the Claude app, scanning works without a key.</div></div>`;
+  const lastW = Object.entries(S.health).filter(([, v]) => v.src === "watch").sort().pop();
   h += `<div class="sechead"><span>Watch sync (GitHub Gist)</span></div><div class="sec"><div class="group">
-   ${row({ t: "Gist ID", tail: `<input class="inl" style="width:170px" data-c="setting" data-k="gistId" value="${esc(g.gistId)}" placeholder="paste ID" autocomplete="off">` })}
-   ${row({ t: "Token (optional)", tail: `<input class="inl" style="width:150px" type="password" data-c="secret" data-k="gistToken" value="${esc(sec.gistToken || "")}" placeholder="for clean-up" autocomplete="off">` })}
-   ${row({ t: "Sync now", a: "syncNow", cls: "link" })}
-   ${row({ t: "How to set up the automatic Shortcut", a: "openGuide", chev: 1, cls: "link" })}
-  </div></div>`;
+   ${row({ t: "GitHub token", tail: `<input class="inl" style="width:160px" type="password" data-c="secret" data-k="gistToken" value="${esc(sec.gistToken || "")}" placeholder="ghp_…" autocomplete="off">` })}
+   ${g.gistId ? "" : row({ t: "Create my private Gist", a: "createGist", cls: "link" })}
+   ${row({ t: "Gist ID", tail: `<input class="inl" style="width:170px" data-c="setting" data-k="gistId" value="${esc(g.gistId)}" placeholder="created for you" autocomplete="off">` })}
+   ${row({ t: "Check for watch data", s: lastW ? `Last data: ${fmtDay(lastW[0])} · ${fmtN(lastW[1].steps)} steps` : "Nothing received yet", a: "syncNow", cls: "link" })}
+   ${row({ t: "Set up the iPhone Shortcut", a: "openGuide", chev: 1, cls: "link" })}
+  </div><div class="secfoot">Paste a GitHub token with the “gist” permission, tap Create, then follow the Shortcut guide — it fills in your details.</div></div>`;
   h += `<div class="sechead"><span>Backup to GitHub</span></div><div class="sec"><div class="group">
    ${row({ t: "Automatic backup", tail: `<div class="seg" style="margin:0;width:110px">${[[true, "On"], [false, "Off"]].map(([v, l]) => `<button class="${!!g.autoBackup === v ? "on" : ""}" data-a="setAuto" data-v="${v ? 1 : 0}">${l}</button>`).join("")}</div>` })}
    ${row({ t: "Back up now", s: g.lastBackup ? "Last backup " + new Date(g.lastBackup).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "No backup yet", a: "backupNow", cls: "link" })}
@@ -1106,23 +1108,32 @@ SCR.settings = () => {
   </div><div class="secfoot">Everything is stored on this device${DB ? " and in your Claude account" : ""}. Export a backup now and then.</div></div>`;
   return h;
 };
-SCR.guide = () => nav("Watch setup", { back: "Back" }) + `<div class="large">Watch setup</div><div class="sec card guide">
-<p><b>How it works:</b> Zepp sends your watch data to Apple Health. Every night an iPhone Shortcut reads today's steps and calories from Health and drops them in a private GitHub Gist. This app picks them up whenever you open it.</p>
-<ol>
-<li><b>Zepp → Health.</b> Zepp app → Profile → Add accounts (or Third-party access) → Apple Health → turn on Steps, Active Energy and Resting Energy.</li>
-<li><b>Create the Gist.</b> On github.com go to <span class="kbd">gist.github.com</span>, make a <b>secret</b> gist with one file named <span class="kbd">readme.txt</span>, any text. Copy the ID at the end of its address and paste it in Settings → Gist ID.</li>
-<li><b>Create a token.</b> GitHub → Settings → Developer settings → Personal access tokens → Tokens (classic) → Generate, tick only <b>gist</b>, no expiry. Keep it for the Shortcut (you can also paste it in Settings so the app tidies old files).</li>
-<li><b>Build the Shortcut</b> (Shortcuts app → +):
+SCR.guide = () => {
+  const g = S.settings, tok = (secrets().gistToken || "").trim(), id = g.gistId;
+  const url = `https://api.github.com/gists/${id || "YOUR_GIST_ID"}`;
+  const body = `{"files":{"health-DAY.txt":{"content":"steps=STEPS;active=ACTIVE;resting=RESTING"}}}`;
+  const lastW = Object.entries(S.health).filter(([, v]) => v.src === "watch").sort().pop();
+  const chk = (ok, t) => `<div class="row"><span class="ico" style="background:${ok ? "var(--green)" : "var(--fill)"}">${ok ? IC.check : ""}</span><div class="grow"><div class="t">${t}</div></div></div>`;
+  let h = nav("Watch setup", { back: "Back" }) + `<div class="large">Watch setup</div><div class="subhead">About 10 minutes, once. After that it runs by itself every night.</div>`;
+  h += `<div class="sec"><div class="group">${chk(!!tok, "GitHub token added")}${chk(!!id, "Private Gist created")}${chk(!!lastW, lastW ? `Watch data received (${fmtDay(lastW[0])})` : "Watch data received")}</div></div>`;
+  h += `<div class="sec card guide"><ol>
+<li><b>Zepp → Apple Health.</b> In the Zepp app: Profile → Add accounts (Third-party access) → Apple Health → allow Steps, Active Energy and Resting Energy.</li>
+<li><b>GitHub token.</b> On github.com: your picture → Settings → Developer settings → Personal access tokens → <b>Tokens (classic)</b> → Generate new token (classic). Name it “Coach”, expiration <b>No expiration</b>, tick only <b>gist</b>, Generate, copy it. Paste it in Coach → Settings → <b>GitHub token</b>.</li>
+<li><b>Gist.</b> Coach → Settings → tap <b>Create my private Gist</b>. The ID fills in by itself.</li>
+<li><b>The Shortcut.</b> Shortcuts app → + → name it “Coach watch sync”. Add these actions in order:
  <ul>
- <li>Find Health Samples → Type <b>Steps</b>, Start Date <b>is today</b> → then Calculate Statistics → <b>Sum</b>. Rename the result <i>Steps</i>.</li>
- <li>Do the same for <b>Active Energy</b> (→ <i>Active</i>) and <b>Resting Energy</b> (→ <i>Resting</i>).</li>
- <li>Format Date → Current Date, Custom format <span class="kbd">yyyy-MM-dd</span> (→ <i>Day</i>).</li>
- <li>Text action with exactly:<pre>{"files":{"health-Day.txt":{"content":"steps=Steps;active=Active;resting=Resting"}}}</pre>replacing Day, Steps, Active, Resting with the variables.</li>
- <li>Get Contents of URL → <span class="kbd">https://api.github.com/gists/YOUR_GIST_ID</span>, Method <b>PATCH</b>, Headers: <span class="kbd">Authorization</span> = <span class="kbd">Bearer YOUR_TOKEN</span>, <span class="kbd">Accept</span> = <span class="kbd">application/vnd.github+json</span>, Request Body <b>File</b> → the Text.</li>
+ <li><b>Find Health Samples</b> → Type <b>Steps</b>, add filters: Start Date <b>is today</b>, Source <b>is Zepp</b> (so iPhone steps aren't counted twice).</li>
+ <li><b>Calculate Statistics</b> → <b>Sum</b> of the samples. Long-press its result later and pick it as <i>STEPS</i>.</li>
+ <li>Repeat both actions for <b>Active Energy</b> (→ <i>ACTIVE</i>) and <b>Resting Energy</b> (→ <i>RESTING</i>).</li>
+ <li><b>Format Date</b> → Current Date, Date Format <b>Custom</b>: <span class="kbd">yyyy-MM-dd</span> (→ <i>DAY</i>).</li>
+ <li><b>Text</b> → paste this, then replace the words DAY, STEPS, ACTIVE, RESTING with those variables (tap the word, pick the variable):<pre>${esc(body)}</pre><button class="btn small gray" data-a="copyTxt" data-t="${esc(body)}">Copy text</button></li>
+ <li><b>Get Contents of URL</b> → URL:<pre>${esc(url)}</pre><button class="btn small gray" data-a="copyTxt" data-t="${esc(url)}">Copy URL</button><br>Show More → Method <b>PATCH</b> → Headers: <span class="kbd">Authorization</span> = <span class="kbd">Bearer</span> + space + your token${tok ? ` <button class="btn small gray" data-a="copyTxt" data-t="${esc("Bearer " + tok)}">Copy “Bearer token”</button>` : ""}, and <span class="kbd">Accept</span> = <span class="kbd">application/vnd.github+json</span> → Request Body <b>File</b> → pick the <i>Text</i>.</li>
  </ul></li>
-<li><b>Make it automatic.</b> Shortcuts → Automation → + → Time of Day → 23:30, Daily → <b>Run Immediately</b> → pick your Shortcut. Done — no tapping needed.</li>
-<li>Run the Shortcut once by hand, then tap <b>Sync now</b> in Settings to check.</li>
-</ol></div>`;
+<li><b>Test it.</b> Tap ▶︎ on the Shortcut (allow Health access when asked), then come back and tap the button below.</li>
+<li><b>Make it automatic.</b> Shortcuts → Automation → + → <b>Time of Day</b> → 23:30, Daily → <b>Run Immediately</b> → Next → pick “Coach watch sync”. No tapping needed after that.</li>
+</ol></div><div class="sec"><button class="btn" data-a="syncNow">Check for watch data</button></div>`;
+  return h;
+};
 
 /* ============ active workout ============ */
 let wkSheet = null;
@@ -1343,7 +1354,7 @@ async function syncGist(manual) {
     }
     S.settings.lastSync = Date.now(); save();
     if (tok && old.length) { const files = {}; old.forEach(fn => files[fn] = null); fetch("https://api.github.com/gists/" + encodeURIComponent(id), { method: "PATCH", headers: { ...hdr, "Content-Type": "application/json" }, body: JSON.stringify({ files }) }).catch(() => { }); }
-    if (manual) toast(n ? `Synced ${n} day${n > 1 ? "s" : ""} of watch data ⌚` : "Connected — no watch data in the Gist yet");
+    if (manual) { const lw = Object.entries(S.health).filter(([, v]) => v.src === "watch").sort().pop(); if (n && lw) alertBox({ title: "It works ⌚", msg: `Latest: ${fmtDay(lw[0])} — ${fmtN(lw[1].steps)} steps, ${fmtN(lw[1].active)} active kcal, ${fmtN(lw[1].resting)} resting kcal.` }); else toast("Connected — no watch data in the Gist yet. Run the Shortcut once."); }
     if (tab === "sum") rerender();
   } catch (e) { if (manual) alertBox({ title: "Sync failed", msg: esc(e.message) + ". Check the Gist ID (and token, if the gist is secret and you pasted one)." }); }
   syncing = false;
@@ -1381,6 +1392,15 @@ const A = {
   setWarm: d => { S.settings.warmups = d.v === "1"; save(); rerender(); },
   setAuto: d => { S.settings.autoBackup = d.v === "1"; save(); rerender(); if (S.settings.autoBackup) backupGist(true); },
   backupNow: () => backupGist(true),
+  async copyTxt(d) { try { await navigator.clipboard.writeText(d.t); toast("Copied"); } catch (e) { await ask("Copy this", d.t, { mode: "text" }); } },
+  async createGist() {
+    const tok = (secrets().gistToken || "").trim(); if (!tok) { toast("Paste your GitHub token first"); return; }
+    try {
+      const r = await fetch("https://api.github.com/gists", { method: "POST", headers: { Accept: "application/vnd.github+json", Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: JSON.stringify({ description: "Coach app – watch data and backups (private)", public: false, files: { "readme.txt": { content: "Written by the Coach gym app: daily watch data from an iPhone Shortcut, plus app backups." } } }) });
+      const j = await r.json(); if (!r.ok) throw new Error(j.message || "GitHub said " + r.status);
+      S.settings.gistId = j.id; S.settings.lastSync = 0; save(); rerender(); toast("Private Gist created ✓");
+    } catch (e) { alertBox({ title: "Couldn't create the Gist", msg: esc(e.message) + ". Check that the token has the “gist” permission." }); }
+  },
   restoreNow: () => restoreGist(),
   addTip: () => { const t = proteinTip(foodDay); if (!t) return; const f = { name: t.food.name, kcal100: t.food.kcal100, p100: t.food.p100, c100: t.food.c100, f100: t.food.f100, grams: t.grams }; (S.meals[foodDay] = S.meals[foodDay] || []).push({ id: uid(), meal: mealNow(), ...f }); rememberFood(f); save(); rerender(); toast("Protein added 🍗"); celebrate(checkBadges()); },
   async saveMeal(d) { const list = (S.meals[foodDay] || []).filter(i => i.meal === d.meal); if (!list.length) return; const n = await ask("Name this meal", "", { mode: "text", ph: "e.g. My usual chicken & rice" }); if (!n || !n.trim()) return; S.savedMeals = [...(S.savedMeals || []), { id: uid(), name: n.trim().slice(0, 40), items: list.map(({ name, kcal100, p100, c100, f100, grams }) => ({ name, kcal100, p100, c100, f100, grams })) }]; save(); rerender(); toast("Saved — tap it next time to add in one go"); },
