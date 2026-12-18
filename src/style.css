@@ -228,6 +228,15 @@ textarea.note{width:100%;border:0;background:var(--card);border-radius:var(--r);
 .accents button{width:36px;height:36px;border-radius:50%;position:relative}
 .accents button.on::after{content:"";position:absolute;inset:-5px;border-radius:50%;border:2.5px solid var(--text);opacity:.85}
 
+.sets .snum button{font:inherit;color:inherit;min-width:30px;min-height:34px;border-radius:8px;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05}
+.sets .snum button:active{background:var(--fill)}
+.sets .snum small{font-size:9px;font-weight:600;color:var(--sub);letter-spacing:0}
+.sets tr.t-drop .snum{color:var(--purple)}
+.sets tr.t-fail .snum{color:var(--red)}
+
+.fpill.rir{width:54px;padding:0}
+.fpill.on{background:var(--blue);color:#fff}
+
 /* iOS action sheet */
 .aswrap{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.45);display:flex;flex-direction:column;justify-content:flex-end;
   padding:0 8px calc(8px + var(--safe-b));animation:fade .22s}
