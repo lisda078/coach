@@ -491,6 +491,22 @@ function verdict(d) {
 /* ============ SCREENS ============ */
 const SCR = {};
 
+/* ---- Gym page layout (hide / reorder) ---- */
+const HOME_CARDS = [["plancard", "Weekly plan card", "Up next & this week's progress"], ["heavier", "Time to go heavier", "Coach banner when a weight increase is due"], ["tiles", "This week & Coach tiles", "Workouts, kg lifted, weights ready"], ["start", "Start empty workout", "The big blue button"], ["recent", "Recent workouts", "Your last three sessions"]];
+const MENU_ITEMS = { plan: ["Weekly plan", "list", "var(--green)"], lib: ["Exercise library", "book", "var(--blue)"], history: ["History", "history", "var(--teal)"], recap: ["Year recap", "trophy", "var(--yellow)"], muscles: ["Muscle balance", "bolt", "var(--red)"], strength: ["Strength level", "trophy", "var(--orange)"], badges: ["Badges", "spark", "var(--purple)"] };
+const hidden = k => (S.settings.homeHide || []).includes(k);
+function menuOrder() { const o = (S.settings.menuOrder || []).filter(k => MENU_ITEMS[k]); return [...o, ...Object.keys(MENU_ITEMS).filter(k => !o.includes(k))]; }
+const sw = (on, a, k) => `<button class="switch ${on ? "on" : ""}" data-a="${a}" data-k="${k}" aria-label="Show"><i></i></button>`;
+function homeEditor() {
+  openSheet(() => {
+    let h = `<div class="grab"></div><div class="sheethead"><button class="navbtn" data-a="resetHome">Reset</button><div class="ttl">Edit Gym page</div><button class="navbtn bold" data-a="closeSheet">Done</button></div>`;
+    h += `<div class="sechead"><span>Cards</span></div><div class="sec"><div class="group">${HOME_CARDS.map(([k, t, s]) => row({ t, s, tail: sw(!hidden(k), "toggleHome", k) })).join("")}</div><div class="secfoot">Your routines always stay on the page.</div></div>`;
+    const ord = menuOrder();
+    h += `<div class="sechead"><span>Menu</span></div><div class="sec"><div class="group">${ord.map((k, i) => { const [t, ico, bg] = MENU_ITEMS[k]; return row({ ico, bg, t, cls: hidden(k) ? "dimrow" : "", tail: `<button class="navbtn tight" data-a="moveMenu" data-k="${k}" data-dir="-1" ${i ? "" : 'style="opacity:.25"'}>${IC.up}</button><button class="navbtn tight" data-a="moveMenu" data-k="${k}" data-dir="1" ${i < ord.length - 1 ? "" : 'style="opacity:.25"'}>${IC.down}</button>${sw(!hidden(k), "toggleHome", k)}` }); }).join("")}</div><div class="secfoot">Switch off what you don't use and order the rest with the arrows.</div></div>`;
+    return h;
+  });
+}
+
 /* ---- Gym home ---- */
 SCR.gymHome = () => {
   const now = new Date();
@@ -501,19 +517,29 @@ SCR.gymHome = () => {
   let h = nav("Workouts", { right: `<button class="navbtn" data-a="newRoutine" aria-label="New routine">${IC.plus}</button>` });
   h += `<div class="large">Workouts</div><div class="subhead">${["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"][now.getDay()]} ${now.getDate()} ${MONTHS[now.getMonth()]}${S.settings.name ? " · Let's go, " + esc(S.settings.name) : ""}</div>`;
   if (S.active) h += `<div class="sec"><button class="coach blue" data-a="openActive" style="width:100%;text-align:left"><span class="cicon">${IC.play}</span><span class="cbody"><b>Workout in progress</b><br><span data-elapsed>${fmtDur(Date.now() - S.active.start)}</span> · ${esc(S.active.name)} — tap to resume</span></button></div>`;
-  h += planCard() + reportCard() + deloadCard();
-  if (ready.length && !deloadActive()) {
+  h += (hidden("plancard") ? "" : planCard()) + reportCard() + deloadCard();
+  if (ready.length && !deloadActive() && !hidden("heavier")) {
     h += `<div class="sec"><div class="coach"><span class="cicon">${IC.spark}</span><div class="cbody"><b>Coach: time to go heavier</b><br>${ready.slice(0, 4).map(([id, p]) => `${esc(EX(id).name)}: ${LD(id, p.weight).replace(" (assisted)", "")} → <b>${LD(id, nextWeight(p)).replace(" (assisted)", "")}</b>`).join("<br>")}${ready.length > 4 ? `<br>+${ready.length - 4} more` : ""}</div></div></div>`;
   }
-  h += `<div class="sec grid2"><div class="tile"><div class="tl" style="color:var(--orange)">${IC.flame}This week</div><div><div class="tv">${weekW.length}<small>workout${weekW.length === 1 ? "" : "s"}</small></div><div class="ts">${fmtN(vol)} kg lifted</div></div></div>
+  if (!hidden("tiles")) h += `<div class="sec grid2"><div class="tile"><div class="tl" style="color:var(--orange)">${IC.flame}This week</div><div><div class="tv">${weekW.length}<small>workout${weekW.length === 1 ? "" : "s"}</small></div><div class="ts">${fmtN(vol)} kg lifted</div></div></div>
     <div class="tile" data-tour="coach"><div class="tl" style="color:var(--purple)">${IC.spark}Coach</div><div><div class="tv">${ready.length}<small>ready</small></div><div class="ts">to increase weight</div></div></div></div>`;
-  h += `<div class="sec" data-tour="start"><button class="btn" data-a="startEmpty">${IC.plus}Start empty workout</button></div>`;
+  if (!hidden("start")) h += `<div class="sec" data-tour="start"><button class="btn" data-a="startEmpty">${IC.plus}Start empty workout</button></div>`;
   h += `<div class="sechead"><span>My routines</span></div><div class="sec" data-tour="routines">`;
   if (!S.routines.length) h += `<div class="group"><div class="empty">${IC.list}<br>No routines yet. Build your own, or start from a ready-made split.</div>${row({ t: "Create a routine", a: "newRoutine", cls: "link" })}${row({ t: "Add Push / Pull / Legs templates", a: "addTemplates", cls: "link" })}</div>`;
   else h += `<div class="group">${S.routines.map(r => `<div class="row tap holdable" data-a="openRoutine" data-hold="editRoutineHold" data-id="${r.id}" style="cursor:pointer"><div class="grow"><div class="t ell" style="font-weight:600">${esc(r.name)}</div><div class="s ell">${r.items.length} exercise${r.items.length === 1 ? "" : "s"} · ${esc(r.items.slice(0, 3).map(i => EX(i).name).join(", ")) || "empty"}</div></div><button class="btn small" data-a="startRoutine" data-id="${r.id}">${IC.play.replace('viewBox', 'width="14" height="14" viewBox')}Start</button></div>`).join("")}</div><div class="secfoot">Hold a routine to edit its template.</div>`;
-  h += `</div><div class="sec" data-tour="libhist"><div class="group">${row({ ico: "list", bg: "var(--green)", t: "Weekly plan", s: (() => { const n = Object.values(S.plan || {}).filter(id => S.routines.some(r => r.id === id)).length; return n ? `${n} training day${n > 1 ? "s" : ""} a week` : "Plan which routine goes on which day"; })(), chev: 1, a: "openPlan" })}${row({ ico: "book", bg: "var(--blue)", t: "Exercise library", s: fullLoaded ? `${LIB.size} exercises with photos & how-to` : `${LIB.size} exercises · loading full library…`, chev: 1, a: "openLib" })}${row({ ico: "history", bg: "var(--teal)", t: "History", s: `${S.workouts.length} workouts logged · tap one to redo it`, chev: 1, a: "openHistory" })}${row({ ico: "trophy", bg: "var(--yellow)", t: `${now.getFullYear()} recap`, s: "Your year in the gym", chev: 1, a: "openRecap" })}${(() => { const m = muscleStats(7); return row({ ico: "bolt", bg: "var(--red)", t: "Muscle balance", s: m.neglected.length ? `<span style="color:var(--orange)">⚠︎ ${m.neglected.slice(0, 3).join(", ")} need${m.neglected.length === 1 ? "s" : ""} work</span>` : "Sets per muscle this week", chev: 1, a: "openMuscles" }); })()}${row({ ico: "trophy", bg: "var(--orange)", t: "Strength level", s: (() => { const ls = LIFTS.map(([id]) => strengthOf(id)).filter(x => x && x.has); return ls.length ? ls.map(x => `${EX(LIFTS.find(l => l[1] === x.key)[0]).name.split(" ")[0]}: ${x.name}`).slice(0, 3).join(" · ") : "How strong you are for your body weight"; })(), chev: 1, a: "openStrength" })}${row({ ico: "spark", bg: "var(--purple)", t: "Badges", s: `${(S.badges || []).length} of ${BADGES.length} unlocked`, chev: 1, a: "openBadges" })}</div></div>`;
+  const MENU = {
+    plan: () => row({ ico: "list", bg: "var(--green)", t: "Weekly plan", s: (() => { const n = Object.values(S.plan || {}).filter(id => S.routines.some(r => r.id === id)).length; return n ? `${n} training day${n > 1 ? "s" : ""} a week` : "Plan which routine goes on which day"; })(), chev: 1, a: "openPlan" }),
+    lib: () => row({ ico: "book", bg: "var(--blue)", t: "Exercise library", s: fullLoaded ? `${LIB.size} exercises with photos & how-to` : `${LIB.size} exercises · loading full library…`, chev: 1, a: "openLib" }),
+    history: () => row({ ico: "history", bg: "var(--teal)", t: "History", s: `${S.workouts.length} workouts logged · tap one to redo it`, chev: 1, a: "openHistory" }),
+    recap: () => row({ ico: "trophy", bg: "var(--yellow)", t: `${now.getFullYear()} recap`, s: "Your year in the gym", chev: 1, a: "openRecap" }),
+    muscles: () => (() => { const m = muscleStats(7); return row({ ico: "bolt", bg: "var(--red)", t: "Muscle balance", s: m.neglected.length ? `<span style="color:var(--orange)">⚠︎ ${m.neglected.slice(0, 3).join(", ")} need${m.neglected.length === 1 ? "s" : ""} work</span>` : "Sets per muscle this week", chev: 1, a: "openMuscles" }); })(),
+    strength: () => row({ ico: "trophy", bg: "var(--orange)", t: "Strength level", s: (() => { const ls = LIFTS.map(([id]) => strengthOf(id)).filter(x => x && x.has); return ls.length ? ls.map(x => `${EX(LIFTS.find(l => l[1] === x.key)[0]).name.split(" ")[0]}: ${x.name}`).slice(0, 3).join(" · ") : "How strong you are for your body weight"; })(), chev: 1, a: "openStrength" }),
+    badges: () => row({ ico: "spark", bg: "var(--purple)", t: "Badges", s: `${(S.badges || []).length} of ${BADGES.length} unlocked`, chev: 1, a: "openBadges" })
+  };
+  const mItems = menuOrder().filter(k => !hidden(k)).map(k => MENU[k]()).join("");
+  h += `</div><div class="sec" data-tour="libhist">${mItems ? `<div class="group">${mItems}</div>` : ""}<div class="secfoot"><button class="linkbtn" data-a="editHome">Edit this page</button></div></div>`;
   const recent = S.workouts.slice(-3).reverse();
-  if (recent.length) h += `<div class="sechead"><span>Recent</span></div><div class="sec"><div class="group">${recent.map(wRow).join("")}</div></div>`;
+  if (recent.length && !hidden("recent")) h += `<div class="sechead"><span>Recent</span></div><div class="sec"><div class="group">${recent.map(wRow).join("")}</div></div>`;
   return h;
 };
 const wVol = w => w.exercises.reduce((b, e) => b + e.sets.filter(s => s.done && !s.wu && +s.r > 0).reduce((c, s) => c + loadOf(e.exId, s.w) * (+s.r || 0), 0), 0);
@@ -1091,7 +1117,7 @@ function pickerList(q) {
   const list = allFoods().filter(f => !n || norm(f.name).includes(n)).slice(0, 80);
   const r = (f, src) => `<button class="row" data-a="pickFood" data-src="${src}" data-n="${esc(f.name)}"><div class="grow"><div class="t ell">${esc(f.name)}</div><div class="s">${Math.round(f.kcal100)} kcal · P ${r1(f.p100)} · C ${r1(f.c100)} · F ${r1(f.f100)} per 100 g${f.grams ? ` · last ${f.grams} g` : ""}</div></div>${f.mine ? '<span class="badge b">Mine</span>' : ""}</button>`;
   let h = "";
-  if (recent.length) h += `<div class="sechead"><span>Recent</span></div><div class="sec"><div class="group">${recent.map(f => r(f, "recent")).join("")}</div></div>`;
+  if (recent.length && !hidden("recent")) h += `<div class="sechead"><span>Recent</span></div><div class="sec"><div class="group">${recent.map(f => r(f, "recent")).join("")}</div></div>`;
   h += `<div class="sechead"><span>${n ? "Results" : "All foods"}</span></div><div class="sec"><div class="group">${list.map(f => r(f, "all")).join("") || `<div class="empty">Not in the list — create it below.</div>`}${row({ t: "📷 Scan a nutrition label", a: "scanLabel", cls: "link" })}${row({ t: "Create custom food", a: "newFood", cls: "link" })}</div></div>`;
   return h;
 }
@@ -1255,6 +1281,10 @@ const A = {
   wuDel: d => { const p = P(d.id); p.wuList.splice(+d.n, 1); if (!p.wuList.length) p.wuMode = "off"; save(); rerender(); },
   wuReps: d => { const x = P(d.id).wuList[+d.n]; x.r = Math.min(30, Math.max(1, x.r + (+d.d))); save(); rerender(); },
   async wuKg(d) { const p = P(d.id), x = p.wuList[+d.n]; const cur = x.pct != null && p.weight > 0 ? roundStep(p.weight * x.pct, d.id) : x.w; const v = await ask(`Warm-up ${+d.n + 1} (kg)`, cur); if (v == null) return; const n = num(v); if (isNaN(n) || n < 0) return; x.w = n; x.pct = p.weight > 0 ? n / p.weight : null; save(); rerender(); },
+  editHome: () => homeEditor(),
+  toggleHome: d => { const L = S.settings.homeHide = S.settings.homeHide || [], i = L.indexOf(d.k); if (i >= 0) L.splice(i, 1); else L.push(d.k); save(); rerender(); },
+  moveMenu: d => { const o = menuOrder(), i = o.indexOf(d.k), j = i + (+d.dir); if (j < 0 || j >= o.length) return; [o[i], o[j]] = [o[j], o[i]]; S.settings.menuOrder = o; save(); rerender(); },
+  async resetHome() { if (!(await confirmBox("Reset the Gym page?", "Shows every card and menu item again in the original order.", "Reset"))) return; S.settings.homeHide = []; S.settings.menuOrder = []; save(); rerender(); },
   toggleEdit: () => { cur().edit = !cur().edit; rerender(); },
   async newRoutine() { const n = await ask("New routine", "", { mode: "text", ph: "e.g. Push day" }); if (n == null) return; const r = { id: uid(), name: n.trim() || "My routine", items: [] }; S.routines.push(r); save(); if (tab !== "gym") switchTab("gym"); push("routine", { id: r.id }); A.addToRoutine(); },
   addTemplates,

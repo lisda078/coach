@@ -181,6 +181,13 @@ textarea.note{width:100%;border:0;background:var(--card);border-radius:var(--r);
 .weekdots span.done{background:rgba(48,209,88,.18);color:var(--green)}
 .weekdots span.next{background:var(--blue);color:#fff}
 
+.switch{position:relative;width:51px;height:31px;border-radius:16px;background:var(--fill);flex:none;transition:background .25s;margin-left:6px}
+.switch i{position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 3px 8px rgba(0,0,0,.15),0 1px 1px rgba(0,0,0,.16);transition:transform .25s cubic-bezier(.3,.8,.3,1)}
+.switch.on{background:var(--green)}
+.switch.on i{transform:translateX(20px)}
+.dimrow .t,.dimrow .ico{opacity:.4}
+.linkbtn{color:var(--blue);font-size:15px;padding:4px 0}
+
 /* iOS action sheet */
 .aswrap{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.45);display:flex;flex-direction:column;justify-content:flex-end;
   padding:0 8px calc(8px + var(--safe-b));animation:fade .22s}
