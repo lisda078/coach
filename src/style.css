@@ -284,6 +284,10 @@ textarea.note{width:100%;border:0;background:var(--card);border-radius:var(--r);
 .mealtot b{display:block;font-size:24px;font-weight:700;font-variant-numeric:tabular-nums}
 .mealtot span{font-size:12px;color:var(--sub)}
 
+.addchip{height:32px;padding:0 16px;border-radius:16px;background:var(--blue);color:#fff;font-weight:600;font-size:15px;flex:none}
+.addedchip{width:32px;height:32px;border-radius:16px;background:rgba(48,209,88,.18);color:var(--green);display:grid;place-items:center;flex:none}
+.addedchip svg{width:16px;height:16px}
+
 /* iOS action sheet */
 .aswrap{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.45);display:flex;flex-direction:column;justify-content:flex-end;
   padding:0 8px calc(8px + var(--safe-b));animation:fade .22s}
