@@ -129,7 +129,7 @@ textarea.note{width:100%;border:0;background:var(--card);border-radius:var(--r);
 
 /* sheet */
 .sheetwrap{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.35);animation:fade .25s}
-.sheet{position:absolute;left:0;right:0;bottom:0;top:calc(var(--safe-t) + 12px);background:var(--bg);border-radius:12px 12px 0 0;overflow-y:auto;
+.sheet{position:absolute;left:0;right:0;bottom:0;top:calc(var(--safe-t) + 12px);background:var(--bg);border-radius:12px 12px 0 0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;
   animation:up .38s cubic-bezier(.2,.9,.25,1);padding-bottom:calc(30px + var(--safe-b))}
 .sheet.full{top:0;border-radius:0}
 .sheet.half{top:auto;max-height:86%}

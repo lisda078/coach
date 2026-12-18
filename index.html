@@ -136,7 +136,7 @@ textarea.note{width:100%;border:0;background:var(--card);border-radius:var(--r);
 
 /* sheet */
 .sheetwrap{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.35);animation:fade .25s}
-.sheet{position:absolute;left:0;right:0;bottom:0;top:calc(var(--safe-t) + 12px);background:var(--bg);border-radius:12px 12px 0 0;overflow-y:auto;
+.sheet{position:absolute;left:0;right:0;bottom:0;top:calc(var(--safe-t) + 12px);background:var(--bg);border-radius:12px 12px 0 0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;
   animation:up .38s cubic-bezier(.2,.9,.25,1);padding-bottom:calc(30px + var(--safe-b))}
 .sheet.full{top:0;border-radius:0}
 .sheet.half{top:auto;max-height:86%}
@@ -1024,8 +1024,9 @@ function tplExSheet(id) {
       }).join("")}${row({ t: "Add warm-up set", a: "wuAdd", d: { id }, cls: "link", lead: `<span class="ico" style="background:var(--green)">${IC.plus}</span>` })}</div>
       <div class="secfoot">${p.weight > 0 ? `Tap a weight to change it. Warm-ups are kept as a % of your ${fmtKg(p.weight)} kg working weight (${list.map(x => x.pct != null ? Math.round(x.pct * 100) + "%" : fmtKg(x.w) + " kg").join(", ")}), so they go up when the coach moves you heavier.` : "Set a working weight above so warm-ups can scale with it."}</div></div>`;
     }
+    h += `<div class="sec" style="margin-top:8px"><button class="btn" data-a="closeSheet">Save</button></div><div class="secfoot center" style="margin-top:-6px">Changes are saved as you make them.</div>`;
     return h;
-  }, { cls: "half" });
+  });
 }
 
 /* ---- Library ---- */

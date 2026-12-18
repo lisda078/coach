@@ -546,8 +546,9 @@ function tplExSheet(id) {
       }).join("")}${row({ t: "Add warm-up set", a: "wuAdd", d: { id }, cls: "link", lead: `<span class="ico" style="background:var(--green)">${IC.plus}</span>` })}</div>
       <div class="secfoot">${p.weight > 0 ? `Tap a weight to change it. Warm-ups are kept as a % of your ${fmtKg(p.weight)} kg working weight (${list.map(x => x.pct != null ? Math.round(x.pct * 100) + "%" : fmtKg(x.w) + " kg").join(", ")}), so they go up when the coach moves you heavier.` : "Set a working weight above so warm-ups can scale with it."}</div></div>`;
     }
+    h += `<div class="sec" style="margin-top:8px"><button class="btn" data-a="closeSheet">Save</button></div><div class="secfoot center" style="margin-top:-6px">Changes are saved as you make them.</div>`;
     return h;
-  }, { cls: "half" });
+  });
 }
 
 /* ---- Library ---- */
