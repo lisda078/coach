@@ -325,6 +325,16 @@ function openSheet(renderFn, { cls = "", onClose } = {}) {
   swipeToClose(sh);
   document.body.appendChild(wrap); sheets.push(sh); return sh;
 }
+/* pick up new releases as soon as the app comes back to the foreground */
+let updT = 0;
+async function checkUpdate() {
+  if (typeof BUILD === "undefined" || !/^https:/.test(location.protocol) || Date.now() - updT < 20000) return; updT = Date.now();
+  try {
+    const html = await (await fetch("index.html?v=" + Date.now(), { cache: "no-store" })).text();
+    const m = html.match(/const BUILD = "(\d+)"/);
+    if (m && m[1] !== BUILD) { if (sheets.length || $(".alertwrap,.aswrap")) { updT = 0; return; } toast("Updating Coach…"); setTimeout(() => location.reload(), 700); }
+  } catch (e) { }
+}
 /* iOS-style edge swipe back: drag from the left edge, the previous screen slides in underneath */
 function edgeSwipeBack() {
   let st = null;
@@ -374,7 +384,7 @@ function swipeToClose(sh) {
   }, { passive: true });
   el.addEventListener("touchmove", e => {
     if (!active) return; dy = e.touches[0].clientY - y0;
-    if (!drag) { if (dy > 6 && (fromHead || el.scrollTop <= 0) && !e.target.closest("input,textarea,select")) { drag = true; y0 += dy; dy = 0; } else if (dy < -6) { active = false; return; } else return; }
+    if (!drag) { if (dy > 0 && (fromHead || el.scrollTop <= 0) && !e.target.closest("input,textarea,select")) { drag = true; y0 += dy; dy = 0; } else if (dy < 0) { active = false; return; } else return; }
     e.preventDefault(); const d = Math.max(0, dy);
     el.style.transform = `translateY(${d}px)`; sh.wrap.style.background = `rgba(0,0,0,${.35 * Math.max(0, 1 - d / 500)})`;
   }, { passive: false });
@@ -2258,6 +2268,7 @@ function boot() {
   syncGist(false);
   setTimeout(cloudInit, 50);
   edgeSwipeBack();
+  checkUpdate(); document.addEventListener("visibilitychange", () => { if (!document.hidden) checkUpdate(); });
   registerSW(); setTimeout(autoBackup, 3000);
   getSample();
   if (S.active) setTimeout(openActive, 200);
