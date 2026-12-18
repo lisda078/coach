@@ -175,7 +175,7 @@ function P(id) {
   if (!S.prog[id]) { const e = EX(id); S.prog[id] = { sets: 3, min: 8, max: 12, weight: null, inc: e.inc ?? 2.5, rest: S.settings.defaultRest, topHits: 0, ready: false, stall: 0, lastTotal: 0 }; }
   return S.prog[id];
 }
-const nextWeight = p => p.weight == null ? null : r1(p.weight + (p.inc || 2.5) * (p.bigJump ? 2 : 1));
+const nextWeight = p => p.weight == null ? null : Math.round((p.weight + (p.inc || 2.5) * (p.bigJump ? 2 : 1)) * 100) / 100;
 const isW = s => !s.wu;
 function warmupSets(id, w) {
   w = +w; const e = EX(id);
@@ -418,7 +418,7 @@ SCR.gymHome = () => {
   if (S.active) h += `<div class="sec"><button class="coach blue" data-a="openActive" style="width:100%;text-align:left"><span class="cicon">${IC.play}</span><span class="cbody"><b>Workout in progress</b><br><span data-elapsed>${fmtDur(Date.now() - S.active.start)}</span> · ${esc(S.active.name)} — tap to resume</span></button></div>`;
   h += planCard() + reportCard() + deloadCard();
   if (ready.length && !deloadActive()) {
-    h += `<div class="sec"><div class="coach"><span class="cicon">${IC.spark}</span><div class="cbody"><b>Coach: time to go heavier</b><br>${ready.slice(0, 4).map(([id, p]) => `${esc(EX(id).name)}: ${fmtKg(p.weight)} → <b>${fmtKg(nextWeight(p))} kg</b>`).join("<br>")}${ready.length > 4 ? `<br>+${ready.length - 4} more` : ""}</div></div></div>`;
+    h += `<div class="sec"><div class="coach"><span class="cicon">${IC.spark}</span><div class="cbody"><b>Coach: time to go heavier</b><br>${ready.slice(0, 4).map(([id, p]) => `${esc(EX(id).name)}: ${LD(id, p.weight).replace(" (assisted)", "")} → <b>${LD(id, nextWeight(p)).replace(" (assisted)", "")}</b>`).join("<br>")}${ready.length > 4 ? `<br>+${ready.length - 4} more` : ""}</div></div></div>`;
   }
   h += `<div class="sec grid2"><div class="tile"><div class="tl" style="color:var(--orange)">${IC.flame}This week</div><div><div class="tv">${weekW.length}<small>workout${weekW.length === 1 ? "" : "s"}</small></div><div class="ts">${fmtN(vol)} kg lifted</div></div></div>
     <div class="tile" data-tour="coach"><div class="tl" style="color:var(--purple)">${IC.spark}Coach</div><div><div class="tv">${ready.length}<small>ready</small></div><div class="ts">to increase weight</div></div></div></div>`;
@@ -738,6 +738,7 @@ SCR.settings = () => {
   </div><div class="secfoot">Saves everything to your private Gist (same Gist ID and token as the watch sync). It runs after every workout and whenever you open the app, at most every 6 hours — iPhone web apps can't run while they're closed.</div></div>`;
   h += `<div class="sechead"><span>Data</span></div><div class="sec"><div class="group">
    ${row({ t: "Replay the tutorial", a: "startTour", cls: "link" })}
+   ${row({ t: "Import from Strong", a: "strongOpen", cls: "link" })}
    ${row({ t: "Export backup", a: "exportData", cls: "link" })}
    ${row({ t: "Import backup", a: "importData", cls: "link" })}
    ${row({ t: "Delete all data", a: "resetAll", cls: "danger" })}
@@ -1049,6 +1050,12 @@ const A = {
   openLib: () => { libQ = ""; libM = "All"; push("lib"); },
   openHistory: () => push("historyList"),
   startTour: () => tourStart(),
+  strongOpen: () => strongSheet(),
+  strongFile: () => { const inp = document.createElement("input"); inp.type = "file"; inp.multiple = true; inp.accept = ".csv,.txt,text/csv,text/plain"; inp.onchange = async () => { const fs = [...(inp.files || [])]; if (!fs.length) return; const texts = await Promise.all(fs.map(f => f.text())); strongRead(texts); }; inp.click(); },
+  strongPaste: () => { openSheet(() => `<div class="grab"></div><div class="sheethead"><button class="navbtn" data-a="closeSheet">Cancel</button><div class="ttl">Paste workout text</div><button class="navbtn bold" data-a="strongPasteGo">Read</button></div><div class="sec"><textarea id="strongTxt" class="note" style="min-height:300px;font-size:14px" placeholder="Paste the text from Strong's Share button. Several workouts one after another are fine."></textarea></div>`); },
+  strongPasteGo: () => { const t = ($("#strongTxt", topSheet().el) || {}).value || ""; closeSheet(); if (t.trim()) setTimeout(() => strongRead([t]), 260); },
+  strongRoutines: d => { const sh = topSheet(); sh.st.pr.makeRoutines = d.v === "1"; sh.refresh(); },
+  strongGo: () => { const sh = topSheet(), pr = sh.st.pr; if (!pr || !pr.workouts.length) return; strongApply(pr); closeSheet(sh); stacks.gym = [{ r: "gymHome" }]; rerender(); toast(`${pr.workouts.length} workouts imported 💪`); celebrate(checkBadges(), false); if (S.settings.autoBackup) backupGist(false); },
   openStrength: () => { if (tab !== "gym") switchTab("gym"); push("strength"); },
   setSex: d => { S.settings.sex = d.v; save(); rerender(); },
   setVoice: d => { S.settings.voice = d.v === "1"; save(); rerender(); if (S.settings.voice) { unlockAudio(); speak("Voice coach on."); } },
@@ -1820,6 +1827,213 @@ function yearCard(y) {
   rows.forEach(([v, l], i) => { const Y = 640 + i * 230; x.fillStyle = "rgba(255,255,255,.12)"; roundRect(x, 80, Y - 120, 920, 190, 36); x.fill(); x.fillStyle = "#fff"; x.font = F(String(v).length > 12 ? 64 : 96); x.fillText(String(v).slice(0, 24), 130, Y); x.fillStyle = "rgba(255,255,255,.75)"; x.font = F(38, 500); x.fillText(l, 130, Y + 50); });
   x.fillStyle = "rgba(255,255,255,.6)"; x.font = F(34, 500); x.fillText("Tracked with Coach 💪", 90, 1840);
   return c;
+}
+
+/* ============ import from Strong ============ */
+// Strong exercise name → built-in exercise (same movement and equipment). Anything else becomes one of your own exercises.
+const STRONG_MAP = {
+  "bench press (barbell)": "bench-press", "incline bench press (barbell)": "incline-bench-press", "decline bench press (barbell)": "decline-bench-press",
+  "bench press (dumbbell)": "dumbbell-bench-press", "incline bench press (dumbbell)": "incline-dumbbell-press", "chest press (machine)": "chest-press-machine",
+  "chest fly (dumbbell)": "dumbbell-fly", "cable crossover": "cable-crossover", "pec deck (machine)": "pec-deck", "push up": "push-up", "chest dip": "chest-dip", "chest dip (assisted)": "chest-dip",
+  "pull up": "pull-up", "pull up (assisted)": "pull-up", "chin up": "chin-up", "chin up (assisted)": "chin-up",
+  "lat pulldown (cable)": "lat-pulldown", "lat pulldown - wide grip (cable)": "lat-pulldown", "lat pulldown - close grip (cable)": "close-grip-lat-pulldown",
+  "seated row (cable)": "seated-cable-row", "seated row (machine)": "machine-row", "bent over row (barbell)": "barbell-row", "bent over one arm row (dumbbell)": "one-arm-dumbbell-row",
+  "t bar row": "t-bar-row", "deadlift (barbell)": "deadlift", "rack pull (barbell)": "rack-pull", "back extension": "back-extension", "shrug (dumbbell)": "shrug",
+  "strict military press (barbell)": "overhead-press", "overhead press (barbell)": "overhead-press", "shoulder press (dumbbell)": "dumbbell-shoulder-press", "arnold press (dumbbell)": "arnold-press",
+  "lateral raise (dumbbell)": "lateral-raise", "lateral raise (cable)": "cable-lateral-raise", "front raise (dumbbell)": "front-raise", "reverse fly (dumbbell)": "rear-delt-fly", "reverse fly (machine)": "reverse-pec-deck",
+  "face pull (cable)": "face-pull", "upright row (barbell)": "upright-row",
+  "bicep curl (barbell)": "barbell-curl", "bicep curl (dumbbell)": "dumbbell-curl", "bicep curl (cable)": "cable-curl", "hammer curl (dumbbell)": "hammer-curl", "incline curl (dumbbell)": "incline-dumbbell-curl",
+  "preacher curl (barbell)": "preacher-curl", "concentration curl (dumbbell)": "concentration-curl",
+  "triceps pushdown (cable - straight bar)": "triceps-pushdown", "triceps pushdown (cable - rope)": "rope-pushdown", "triceps extension (dumbbell)": "overhead-triceps-extension",
+  "skullcrusher (barbell)": "skull-crusher", "skullcrusher (ez bar)": "skull-crusher", "bench press - close grip (barbell)": "close-grip-bench-press", "triceps dip": "triceps-dip", "triceps dip (assisted)": "triceps-dip",
+  "squat (barbell)": "back-squat", "front squat (barbell)": "front-squat", "goblet squat (kettlebell)": "goblet-squat", "goblet squat (dumbbell)": "goblet-squat",
+  "leg press": "leg-press", "hack squat": "hack-squat", "leg extension (machine)": "leg-extension", "lying leg curl (machine)": "lying-leg-curl", "seated leg curl (machine)": "seated-leg-curl",
+  "romanian deadlift (barbell)": "romanian-deadlift", "stiff leg deadlift (barbell)": "romanian-deadlift", "romanian deadlift (dumbbell)": "dumbbell-romanian-deadlift",
+  "lunge (dumbbell)": "walking-lunge", "walking lunge (dumbbell)": "walking-lunge", "bulgarian split squat": "bulgarian-split-squat",
+  "standing calf raise (machine)": "standing-calf-raise", "seated calf raise (plate loaded)": "seated-calf-raise", "seated calf raise (machine)": "seated-calf-raise",
+  "hip adductor (machine)": "adductor-machine", "hip abductor (machine)": "abductor-machine", "hip thrust (barbell)": "hip-thrust", "glute bridge": "glute-bridge", "glute kickback (cable)": "cable-kickback",
+  "plank": "plank", "crunch": "crunch", "crunches": "crunch", "hanging leg raise": "hanging-leg-raise", "cable crunch": "cable-crunch", "russian twist": "russian-twist", "ab wheel": "ab-wheel-rollout",
+  "running (treadmill)": "treadmill", "cycling (indoor)": "stationary-bike", "rowing (machine)": "rowing-machine", "stair climber": "stair-climber",
+};
+function strongGuess(name) {
+  const n = name.toLowerCase(), par = (name.match(/\(([^)]+)\)/) || [])[1] || "";
+  const kind = /running|elliptical|cycling|bike|walking \(|rowing \(machine\)|stair|treadmill|swim/.test(n) ? "cardio" : /plank|hold|wall sit/.test(n) ? "time" : null;
+  let muscle = "Full body";
+  if (kind === "cardio") muscle = "Cardio";
+  else if (/abs|crunch|torso|rotation|rouleau|around the world|sit up|leg raise|oblique/.test(n)) muscle = "Core";
+  else if (/leg curl|leg ext|squat|lunge|leg press|calf|adductor|step up/.test(n)) muscle = "Legs";
+  else if (/hip thrust|abductor|glute|kickback/.test(n)) muscle = "Glutes";
+  else if (/tricep|skull|pushdown|bench dip/.test(n)) muscle = "Triceps";
+  else if (/curl/.test(n)) muscle = "Biceps";
+  else if (/upright row|reverse fly|rear delt|face pull/.test(n)) muscle = "Shoulders";
+  else if (/chest|bench|fly|pec|push up|dip/.test(n)) muscle = "Chest";
+  else if (/row|pulldown|pull up|chin up|deadlift|back ext|shrug|pullover|hyperext/.test(n)) muscle = "Back";
+  else if (/shoulder|lateral|front raise|military|arnold|press/.test(n)) muscle = "Shoulders";
+  const p = par.toLowerCase();
+  const equipment = /barbell|smith/.test(p) ? "Barbell" : /dumbbell/.test(p) ? "Dumbbell" : /cable/.test(p) ? "Cable" : /machine|plate loaded/.test(p) || (!p && /leg press|machine/.test(n)) ? "Machine" : /assisted|bodyweight/.test(p) ? "Bodyweight" : /kettlebell/.test(p) ? "Kettlebell" : /band/.test(p) ? "Bands" : /plate/.test(p) ? "Other" : "Other";
+  return { muscle, equipment, kind };
+}
+function strongExercise(name, ctx) {
+  const key = name.trim().toLowerCase();
+  if (ctx.map[key]) return ctx.map[key];
+  let id = STRONG_MAP[key] ? "b:" + STRONG_MAP[key] : null;
+  if (id && !LIB.has(id)) id = null;
+  if (!id) { const own = S.custom.find(c => c.name.toLowerCase() === key) || ctx.newCustom.find(c => c.name.toLowerCase() === key); if (own) id = own.id; }
+  if (!id) { const g = strongGuess(name); const c = { id: "c:" + uid(), name: name.trim().slice(0, 60), muscle: g.muscle, equipment: g.equipment, cues: [], inc: g.equipment === "Machine" || g.equipment === "Cable" ? 2.5 : 2, ...(g.kind ? { kind: g.kind } : {}) }; ctx.newCustom.push(c); id = c.id; }
+  ctx.map[key] = id; return id;
+}
+const strongAssisted = n => /assisted/i.test(n);
+function strongDur(t) { t = String(t || ""); const h = +(t.match(/(\d+)\s*h/) || [0, 0])[1], m = +(t.match(/(\d+)\s*m(?!s)/) || [0, 0])[1], s = +(t.match(/(\d+)\s*s/) || [0, 0])[1]; return (h * 60 + m + s / 60) || null; }
+function parseCSV(text) {
+  const rows = []; let row = [], f = "", q = false;
+  for (let i = 0; i < text.length; i++) { const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+    else if (c === '"') q = true; else if (c === "," || c === ";") { row.push(f); f = ""; } else if (c === "\n" || c === "\r") { if (c === "\r" && text[i + 1] === "\n") i++; row.push(f); rows.push(row); row = []; f = ""; } else f += c; }
+  if (f || row.length) { row.push(f); rows.push(row); }
+  return rows.filter(r => r.some(x => x !== ""));
+}
+// returns [{name, start, dur, note, exercises:[{name, note, sets:[{w,r,wu,min,km,sec}]}]}]
+function parseStrongCSV(text) {
+  const rows = parseCSV(text.replace(/^\uFEFF/, "")); if (!rows.length) return [];
+  const H = rows[0].map(h => h.trim().toLowerCase()), col = n => H.indexOf(n);
+  const c = { date: col("date"), wname: col("workout name"), dur: col("duration"), ex: col("exercise name"), order: col("set order"), w: col("weight"), r: col("reps"), dist: col("distance"), sec: col("seconds"), note: col("notes"), wnote: col("workout notes") };
+  if (c.date < 0 || c.ex < 0) throw new Error("This doesn't look like a Strong export (no Date / Exercise Name columns).");
+  const wk = new Map();
+  rows.slice(1).forEach(r => {
+    const ord = String(r[c.order] || "").trim(); if (/rest/i.test(ord)) return;
+    const k = r[c.date] + "|" + r[c.wname];
+    if (!wk.has(k)) { const d = String(r[c.date]).match(/(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2}):(\d{2})(?::(\d{2}))?/); if (!d) return; wk.set(k, { name: (r[c.wname] || "Workout").trim(), start: new Date(+d[1], +d[2] - 1, +d[3], +d[4], +d[5], +(d[6] || 0)).getTime(), dur: strongDur(r[c.dur]), note: "", exercises: [] }); }
+    const w = wk.get(k); if (c.wnote >= 0 && r[c.wnote] && !w.note) w.note = r[c.wnote].trim();
+    const name = (r[c.ex] || "").trim(); if (!name) return;
+    let e = w.exercises[w.exercises.length - 1]; if (!e || e.name !== name) { e = { name, note: "", sets: [] }; w.exercises.push(e); }
+    if (c.note >= 0 && r[c.note] && !e.note) e.note = r[c.note].trim();
+    e.sets.push({ w: num(r[c.w]) || 0, r: Math.round(num(r[c.r]) || 0), wu: /^w/i.test(ord), km: num(r[c.dist]) || 0, sec: num(r[c.sec]) || 0 });
+  });
+  return [...wk.values()];
+}
+const MONTHS_ANY = { january: 1, jan: 1, janvier: 1, february: 2, feb: 2, "février": 2, fevrier: 2, march: 3, mar: 3, mars: 3, april: 4, apr: 4, avril: 4, may: 5, mai: 5, june: 6, jun: 6, juin: 6, july: 7, jul: 7, juillet: 7, august: 8, aug: 8, "août": 8, aout: 8, september: 9, sep: 9, sept: 9, septembre: 9, october: 10, oct: 10, octobre: 10, november: 11, nov: 11, novembre: 11, december: 12, dec: 12, "décembre": 12, decembre: 12 };
+function parseStrongText(text) {
+  const lines = text.replace(/\r/g, "").split("\n").map(l => l.trim());
+  const out = []; let w = null, e = null;
+  const dateRe = /(\d{1,2})\.?\s+([a-zéû]+)\.?\s+(\d{4}).*?(\d{1,2})[:h](\d{2})/i;
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i]; if (!l || /^https?:\/\//.test(l)) continue;
+    const dm = l.match(dateRe);
+    if (dm && MONTHS_ANY[dm[2].toLowerCase()]) { const title = (out.length || w) && w && !w.exercises.length ? w.name : (lines.slice(0, i).reverse().find(x => x && !/^https?:/.test(x)) || "Workout");
+      w = { name: title, start: new Date(+dm[3], MONTHS_ANY[dm[2].toLowerCase()] - 1, +dm[1], +dm[4], +dm[5]).getTime(), dur: null, note: "", exercises: [] }; out.push(w); e = null; continue; }
+    if (!w) continue;
+    const sm = l.match(/^(?:set\s*)?(w|warm[- ]?up|d|f)?\s*(\d+)?\s*:\s*(.+)$/i);
+    if (/^notes?\s*:/i.test(l)) { if (e) e.note = l.replace(/^notes?\s*:\s*/i, ""); else w.note = l.replace(/^notes?\s*:\s*/i, ""); continue; }
+    if (sm && e && /^(set|w|warm|d\d|f\d|\d)/i.test(l)) {
+      const body = sm[3], st = { w: 0, r: 0, wu: /^w/i.test(sm[1] || "") || /^w/i.test(l), km: 0, sec: 0 };
+      let m;
+      if ((m = body.match(/([\d.,]+)\s*(kg|lb)s?\s*[×x*]\s*(\d+)/i))) { st.w = num(m[1]) * (/lb/i.test(m[2]) ? .4536 : 1); st.r = +m[3]; }
+      else if ((m = body.match(/([+-]?[\d.,]+)\s*kg/i)) && (m = body.match(/(\d+)\s*reps?/i))) { st.r = +m[1]; }
+      else if ((m = body.match(/(\d+)\s*reps?/i))) st.r = +m[1];
+      if ((m = body.match(/([\d.,]+)\s*km/i))) st.km = num(m[1]);
+      if ((m = body.match(/(\d+):(\d{2})(?::(\d{2}))?/))) st.sec = m[3] != null ? (+m[1] * 3600 + +m[2] * 60 + +m[3]) : (+m[1] <= 3 ? (+m[1] * 3600 + +m[2] * 60) : (+m[1] * 60 + +m[2]));
+      e.sets.push(st); continue;
+    }
+    // otherwise: a new exercise name
+    e = { name: l, note: "", sets: [] }; w.exercises.push(e);
+  }
+  out.forEach(w => { w.exercises = w.exercises.filter(x => x.sets.length); const n = w.exercises.reduce((a, x) => a + x.sets.length, 0); w.dur = w.dur || Math.max(30, Math.round(n * 2.6)); });
+  return out.filter(w => w.exercises.length);
+}
+function strongPrepare(parsed) {
+  const ctx = { map: {}, newCustom: [] }, workouts = [], skipped = [];
+  parsed.sort((a, b) => a.start - b.start).forEach(pw => {
+    if (S.workouts.some(x => Math.abs(x.start - pw.start) < 3 * 60e3) || workouts.some(x => Math.abs(x.start - pw.start) < 3 * 60e3)) { skipped.push(pw); return; }
+    const exercises = pw.exercises.map(pe => {
+      const id = strongExercise(pe.name, ctx), assisted = strongAssisted(pe.name);
+      const cdef = ctx.newCustom.find(c => c.id === id), kd = cdef ? exKind(cdef) : kindOf(id);
+      const noteKg = (pe.note.match(/(\d+(?:[.,]\d+)?)\s*kg/i) || [])[1];
+      const sets = pe.sets.map(s => {
+        if (kd === "cardio") return { w: 0, r: 0, done: true, min: r1((s.sec || 0) / 60), km: r1(s.km || 0) };
+        if (kd === "time") return { w: 0, r: 0, done: true, sec: Math.round(s.sec || s.r || 0) };
+        let w = s.w; if (assisted && w) w = -w; if (!w && noteKg && kd !== "bw" && !assisted && !/^(abs|crunch)/i.test(pe.name)) w = num(noteKg);
+        return { w: r1(w * 100) / 100 || 0, r: s.r || 0, done: true, ...(s.wu ? { wu: true } : {}) };
+      }).filter(s => s.min != null || s.sec != null ? (s.min || s.sec) : s.r > 0);
+      return { exId: id, note: pe.note, sets, _maxNote: +(pe.note.match(/max\s*(\d+)/i) || [])[1] || null, _name: pe.name };
+    }).filter(e => e.sets.length);
+    if (!exercises.length) return;
+    const dur = (pw.dur || 60) * 60e3;
+    workouts.push({ id: uid(), name: pw.name.slice(0, 60), note: pw.note || "", start: pw.start, end: pw.start + dur, date: dkey(new Date(pw.start)), routineId: null, prs: 0, exercises, imported: "strong" });
+  });
+  // own exercises logged only with reps (no kg) are tracked as bodyweight
+  ctx.newCustom.forEach(c => { if (c.kind) return; const all = workouts.flatMap(w => w.exercises.filter(e => e.exId === c.id).flatMap(e => e.sets)); if (all.length && all.every(x => !x.w)) { c.kind = "bw"; c.equipment = "Bodyweight"; } });
+  const names = {}; workouts.forEach(w => names[w.name] = (names[w.name] || 0) + 1);
+  const generic = /^(entra[iî]nement|afternoon|morning|evening|lunch|midday|night|workout)\b/i;
+  const lastOf = n => [...workouts].reverse().find(w => w.name === n).date;
+  const routineNames = Object.entries(names).filter(([n, c]) => c >= 3 && !generic.test(n) && !S.routines.some(r => r.name === n) && lastOf(n) >= addDays(dkey(), -120)).map(([n]) => n).sort();
+  return { workouts, skipped, newCustom: ctx.newCustom, map: ctx.map, routineNames, makeRoutines: true };
+}
+function strongApply(pr) {
+  pr.newCustom.forEach(c => { if (!S.custom.some(x => x.id === c.id)) { S.custom.push(c); LIB.set(c.id, { ...c, custom: true, images: [], instructions: [] }); } });
+  // records, chronologically against everything already logged
+  const best = {}; [...S.workouts].forEach(w => w.exercises.forEach(e => e.sets.filter(s => !s.wu && +s.r > 0).forEach(s => { const v = loadOf(e.exId, s.w) * (1 + s.r / 30); if (v > (best[e.exId] || 0)) best[e.exId] = v; })));
+  const all = [...S.workouts, ...pr.workouts].sort((a, b) => a.start - b.start), imported = new Set(pr.workouts);
+  const seen = {};
+  all.forEach(w => { let prs = 0; w.exercises.forEach(e => { const top = Math.max(0, ...e.sets.filter(s => !s.wu && +s.r > 0).map(s => loadOf(e.exId, s.w) * (1 + s.r / 30))); if (!top) return; if (seen[e.exId] != null && top > seen[e.exId] + .01) prs++; seen[e.exId] = Math.max(seen[e.exId] || 0, top); }); if (imported.has(w)) w.prs = prs; });
+  pr.workouts.forEach(w => { w.kcal = trainingKcal(w); });
+  // coach targets from your latest sessions (only where Coach has nothing yet)
+  const lastBy = {}, lastDate = {}; pr.workouts.forEach(w => w.exercises.forEach(e => { lastBy[e.exId] = e; lastDate[e.exId] = w.date; }));
+  Object.entries(lastBy).forEach(([id, e]) => {
+    const kd = kindOf(id); if (kd === "cardio" || kd === "time") return;
+    const fresh = !S.prog[id] || S.prog[id].weight == null; const p = P(id);
+    const ws = e.sets.filter(s => !s.wu && s.r > 0); if (!ws.length) return;
+    if (e._maxNote && fresh) p.max = Math.min(60, e._maxNote);
+    else if (fresh) p.max = Math.min(60, Math.max(p.max, Math.max(...ws.map(s => s.r)) + 2));
+    if (fresh) {
+      const W = Math.max(...ws.map(s => s.w)), atW = ws.filter(s => s.w === W);
+      p.sets = Math.min(10, Math.max(1, ws.length));
+      const lo = Math.min(...atW.map(s => s.r)); p.min = Math.max(1, Math.min(lo, p.max - 2));
+      p.weight = W; p.lastTotal = atW.reduce((a, s) => a + s.r, 0);
+      p.ready = lastDate[id] >= addDays(dkey(), -45) && atW.length >= p.sets && atW.every(s => s.r >= p.max); p.topHits = p.ready ? 1 : 0;
+    }
+    if (e.note && !S.exNotes[id]) S.exNotes[id] = e.note;
+  });
+  pr.workouts.forEach(w => w.exercises.forEach(e => { delete e._maxNote; delete e._name; }));
+  S.workouts = all;
+  if (!S.deload || !S.deload.last) S.deload = { ...(S.deload || {}), last: dkey() };
+  if (pr.makeRoutines) pr.routineNames.forEach(n => { const last = [...pr.workouts].reverse().find(w => w.name === n); if (last) S.routines.push({ id: uid(), name: n, items: [...new Set(last.exercises.map(e => e.exId))] }); });
+  // last session of each routine gets linked, so "Redo" and the plan work with it
+  pr.workouts.forEach(w => { const r = S.routines.find(x => x.name === w.name); if (r) w.routineId = r.id; });
+  save();
+}
+function strongSheet() {
+  const st = { step: "pick", err: "" };
+  const sh = openSheet(() => {
+    let h = `<div class="grab"></div><div class="sheethead"><button class="navbtn" data-a="closeSheet">Cancel</button><div class="ttl">Import from Strong</div>${st.step === "review" ? `<button class="navbtn bold" data-a="strongGo">Import</button>` : `<span style="width:60px"></span>`}</div>`;
+    if (st.step === "pick") {
+      h += `<div class="sec card guide"><p><b>Your full history (best):</b> in Strong go to <b>Profile → ⚙︎ Settings → Export Strong Data</b>, save the CSV file, then choose it below.</p><p><b>Single workouts:</b> in Strong open a workout → Share → save as text or copy it, then choose the files or paste the text below. You can pick several files at once.</p><p class="muted" style="font-size:13px">Everything is read on this phone. Nothing is uploaded.</p></div>
+      <div class="sec"><button class="btn" data-a="strongFile">Choose CSV or text files</button><button class="btn gray mt" data-a="strongPaste">Paste workout text</button></div>${st.err ? `<div class="sec"><div class="card" style="color:var(--red);font-size:15px">${esc(st.err)}</div></div>` : ""}`;
+    } else if (st.step === "busy") h += `<div class="empty"><div class="spinner"></div><br>Reading your workouts…</div>`;
+    else if (st.step === "review") {
+      const pr = st.pr, ws = pr.workouts, first = ws[0], last = ws[ws.length - 1];
+      const sets = ws.reduce((a, w) => a + w.exercises.reduce((b, e) => b + e.sets.length, 0), 0);
+      const exIds = new Set(); ws.forEach(w => w.exercises.forEach(e => exIds.add(e.exId)));
+      const matched = [...exIds].filter(id => !id.startsWith("c:") || S.custom.some(c => c.id === id)).length;
+      h += `<div class="sec"><div class="coach green"><span class="cicon">${IC.check}</span><div class="cbody"><b>${ws.length} workout${ws.length === 1 ? "" : "s"} ready</b><br>${ws.length ? `${(d => `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`)(parseKey(first.date))} → ${(d => `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`)(parseKey(last.date))}<br>${sets.toLocaleString("en-GB")} sets` : "Nothing new to add."}${pr.skipped.length ? `<br>${pr.skipped.length} already in Coach — skipped.` : ""}</div></div></div>`;
+      h += `<div class="sec"><div class="group">${row({ t: "Exercises", v: String(exIds.size) })}${row({ t: "Matched to the library", s: "keep photos, how-to and video", v: String(matched) })}${row({ t: "Added as your own", s: "you can edit them afterwards", v: String(pr.newCustom.length) })}</div></div>`;
+      if (pr.routineNames.length) h += `<div class="sec"><div class="group">${row({ t: "Create routines from your Strong workouts", s: esc(pr.routineNames.join(", ")), tail: `<div class="seg" style="margin:0;width:110px">${[[true, "Yes"], [false, "No"]].map(([v, l]) => `<button class="${pr.makeRoutines === v ? "on" : ""}" data-a="strongRoutines" data-v="${v ? 1 : 0}">${l}</button>`).join("")}</div>` })}</div></div>`;
+      if (pr.newCustom.length) h += `<div class="sechead"><span>New exercises</span></div><div class="sec"><div class="group">${pr.newCustom.map(c => row({ t: esc(c.name), s: `${esc(c.muscle)} · ${esc(c.equipment)}${c.kind === "cardio" ? " · minutes & km" : ""}` })).join("")}</div></div>`;
+      h += `<div class="sec"><div class="card muted" style="font-size:14px">The coach takes your latest weights, sets and the “Max … reps” from your Strong notes as targets. Assisted exercises are stored as minus kg. Exercises you already track in Coach keep their current targets.</div></div>`;
+      h += `<div class="sec"><button class="btn green" data-a="strongGo" ${ws.length ? "" : "disabled style=\"opacity:.4\""}>Import ${ws.length} workout${ws.length === 1 ? "" : "s"}</button></div>`;
+    }
+    return h;
+  });
+  sh.st = st; return sh;
+}
+async function strongRead(texts) {
+  const sh = topSheet(); if (!sh || !sh.st) return; sh.st.step = "busy"; sh.refresh();
+  try {
+    let parsed = [];
+    texts.forEach(t => { if (/^\uFEFF?\s*"?date"?[,;]/i.test(t)) parsed.push(...parseStrongCSV(t)); else parsed.push(...parseStrongText(t)); });
+    if (!parsed.length) throw new Error("No workouts found. Use the CSV from Strong's “Export Strong Data”, or a workout shared as text.");
+    sh.st.pr = strongPrepare(parsed); sh.st.step = "review";
+  } catch (e) { sh.st.step = "pick"; sh.st.err = e.message || String(e); }
+  sh.refresh();
 }
 
 /* ============ interactive tutorial ============ */
