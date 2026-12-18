@@ -1849,6 +1849,7 @@ document.addEventListener("visibilitychange", () => setTimeout(keepAwake, 150));
 document.addEventListener("touchend", () => { if (S.active) keepAwake(); }, { passive: true });
 document.addEventListener("click", () => { if (S.active) keepAwake(); }, true);
 function tick() {
+  if (typeof syncBarPos === "function") syncBarPos();
   keepAwake();
   $$("[data-elapsed]").forEach(el => { if (S.active) el.textContent = el.closest(".coach") ? `${fmtDur(Date.now() - S.active.start)}` : fmtDur(Date.now() - S.active.start); });
   if (S.active) { const et = etaText(); $$("[data-eta]").forEach(x => { if (x.textContent !== et) x.textContent = et; }); }
@@ -2942,7 +2943,7 @@ function waterCard(k) {
   const ml = (S.water || {})[k] || 0, goal = S.settings.waterGoal || 2500, glasses = Math.round(goal / 250);
   return `<div class="sec"><div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline"><div style="font-weight:600;color:#30b0c7">💧 Water</div><div class="muted" style="font-size:15px"><b style="color:var(--text);font-size:20px">${r1(ml / 1000)}</b> / ${r1(goal / 1000)} L</div></div>
   <div class="glasses">${Array.from({ length: glasses }, (_, i) => `<span class="${i < Math.round(ml / 250) ? "on" : ""}"></span>`).join("")}</div>
-  <div style="display:flex;gap:8px;margin-top:10px"><button class="btn small gray" data-a="water" data-ml="250">+ Glass 250 ml</button><button class="btn small gray" data-a="water" data-ml="500">+ Bottle 500 ml</button><span style="flex:1"></span><button class="btn small gray" data-a="water" data-ml="-250" aria-label="Remove a glass">−</button></div></div></div>`;
+  <div style="display:flex;gap:8px;margin-top:10px">${[200, 250, 500, 700].map(ml => `<button class="btn small gray" style="flex:1;padding-left:0;padding-right:0" data-a="water" data-ml="${ml}">+${ml} ml</button>`).join("")}<button class="btn small gray" data-a="water" data-ml="-250" aria-label="Remove 250 ml">−</button></div></div></div>`;
 }
 
 /* ============ weekly report ============ */
@@ -3544,3 +3545,10 @@ function boot() {
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { if (dkey() !== foodDay && tab === "food" && foodDay < dkey()) { /* keep user's choice */ } syncGist(false); autoBackup(); } });
 }
 boot();
+
+// rest bar sits above the tab bar on the main screens, at the bottom inside sheets
+function syncBarPos() { document.body.classList.toggle("in-sheet", sheets.length > 0); }
+{ const _o = openSheet, _c = closeSheet;
+  openSheet = function (...a) { const r = _o.apply(this, a); syncBarPos(); return r; };
+  closeSheet = function (...a) { const r = _c.apply(this, a); syncBarPos(); setTimeout(syncBarPos, 450); return r; }; }
+syncBarPos();

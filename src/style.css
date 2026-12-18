@@ -552,3 +552,5 @@ ol.steps li+li{margin-top:6px}
 .colrow .cv.open{transform:rotate(90deg)}
 .colrow .cv svg{position:static}
 .pagecol .accents.sm{padding-top:2px}
+
+body:not(.in-sheet) .rest{bottom:calc(66px + var(--safe-b))}
