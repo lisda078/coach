@@ -1487,7 +1487,6 @@ function routineCard() {
   let h = `<div class="sechead"><span>My food routine</span><span>${done}/${mine.length} ${foodDay === dkey() ? "today" : "this day"}</span></div>`;
   if (menus().length > 1) h += `<div class="seg">${menus().map(x => `<button class="${x.id === dm.id ? "on" : ""}" data-a="menuPick" data-k="${x.id}">${esc(x.name)}</button>`).join("")}</div>`;
   h += `<div class="sec"><div class="group">${mine.map(line).join("") || `<div class="empty" style="padding:18px 16px">No meals in “${esc(menuName(dm.id))}” yet.</div>`}`;
-  if (others.length) h += routineShowAll ? `${row({ t: "Hide other menus", a: "routineAll", cls: "link" })}</div></div><div class="sechead"><span>Other menus</span></div><div class="sec"><div class="group">${others.map(line).join("")}` : row({ t: `Show other menus (${others.length})`, a: "routineAll", cls: "link" });
   h += `${row({ t: "Edit my routine", a: "openFoodRoutine", cls: "link" })}</div><div class="secfoot">${esc(menuName(dm.id))} — ${esc(dm.why)}.${(S.menuDay || {})[foodDay] ? ` <a href="#" data-a="menuAuto" style="color:var(--blue)">Back to automatic</a>` : ""}</div></div>`;
   return h;
 }
