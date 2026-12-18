@@ -1062,7 +1062,7 @@ SCR.settings = () => {
    ${row({ t: "Default rest", tail: inp("defaultRest", g.defaultRest, "numeric", "sec") })}
    ${row({ t: "Automatic warm-up sets", tail: `<div class="seg" style="margin:0;width:110px">${[[true, "On"], [false, "Off"]].map(([v, l]) => `<button class="${!!g.warmups === v ? "on" : ""}" data-a="setWarm" data-v="${v ? 1 : 0}">${l}</button>`).join("")}</div>` })}
    ${row({ t: "My gym's weights", s: "Dumbbells, plates, machines, cables", a: "openGymEq", chev: 1 })}
-   ${row({ t: "Workout sounds", s: "Voice reads rest & next set · Beep only · Silent", tail: `<div class="seg" style="margin:0;width:170px">${[["voice", "Voice"], ["beep", "Beep"], ["off", "Off"]].map(([v, l]) => `<button class="${soundMode() === v ? "on" : ""}" data-a="setSound" data-v="${v}">${l}</button>`).join("")}</div>` })}
+   ${row({ t: "Workout sounds", s: "Voice reads rest & next set · Beep only · Silent", tail: `<div class="seg" style="margin:0;width:170px">${[["voice", "Voice"], ["beep", "Beep"], ["off", "Off"]].map(([v, l]) => `<button class="${soundMode() === v ? "on" : ""}" data-a="setSound" data-v="${v}">${l}</button>`).join("")}</div>` })}${row({ t: "Keep screen on during workouts", s: "Stops the screen going dark so beeps and voice keep playing", tail: `<button class="switch ${S.settings.keepAwake !== false ? "on" : ""}" data-a="toggleKeepAwake"><i></i></button>` })}
    ${row({ t: "Strength standards", tail: `<div class="seg" style="margin:0;width:150px">${[["m", "Men"], ["f", "Women"]].map(([v, l]) => `<button class="${(g.sex || "m") === v ? "on" : ""}" data-a="setSex" data-v="${v}">${l}</button>`).join("")}</div>` })}
    ${row({ t: "Lighter week every", tail: `<div class="seg" style="margin:0;width:160px">${[[0, "Off"], [6, "6 wk"], [8, "8 wk"]].map(([v, l]) => `<button class="${(+g.deloadEvery || 0) === v ? "on" : ""}" data-a="setDeload" data-v="${v}">${l}</button>`).join("")}</div>` })}
   </div><div class="secfoot">With 2, you must hit the top of your rep range in two sessions in a row before the coach moves you up — safer, a bit slower.</div></div>`;
@@ -1811,7 +1811,15 @@ function startRest(sec) {
   el.innerHTML = `<div style="flex:1"><div class="rl">Rest</div><div class="rt" id="restT">${fmtDur(sec * 1000)}</div></div><button class="btn small gray" data-a="restAdj" data-d="-15">−15</button><button class="btn small gray" data-a="restAdj" data-d="15">+15</button><button class="btn small" data-a="restSkip">Skip</button><div class="bar" id="restBar" style="width:100%"></div>`;
 }
 function stopRest() { rest = null; const el = $("#rest"); if (el) el.remove(); if (focusOn) setTimeout(focusRender, 0); }
+let wakeLock = null, wakeBusy = false;
+function keepAwake() {
+  const want = !!S.active && S.settings.keepAwake !== false && !document.hidden;
+  if (want && !wakeLock && !wakeBusy && navigator.wakeLock) { wakeBusy = true; navigator.wakeLock.request("screen").then(l => { wakeLock = l; l.addEventListener("release", () => { if (wakeLock === l) wakeLock = null; }); }).catch(() => { }).finally(() => { wakeBusy = false; }); }
+  else if (!want && wakeLock) { const l = wakeLock; wakeLock = null; l.release().catch(() => { }); }
+}
+document.addEventListener("visibilitychange", () => setTimeout(keepAwake, 150));
 function tick() {
+  keepAwake();
   $$("[data-elapsed]").forEach(el => { if (S.active) el.textContent = el.closest(".coach") ? `${fmtDur(Date.now() - S.active.start)}` : fmtDur(Date.now() - S.active.start); });
   if (S.active) { const et = etaText(); $$("[data-eta]").forEach(x => { if (x.textContent !== et) x.textContent = et; }); }
   if (focusOn) { if (!S.active) focusClose(); else if (rest || $("#fRestT") || focusTickAll) { const t = $("#fRestT"); if (rest && t) { const left = rest.end - Date.now(); t.textContent = fmtDur(Math.max(0, left) + 999); const b = $("#fRestBar"); if (b) b.style.width = Math.max(0, left / 1000 / rest.total * 100) + "%"; } else focusRender(); } }
@@ -2148,6 +2156,7 @@ const A = {
     if (!days.length) { toast("Nothing logged in the last two weeks"); return; }
     const i = await actionSheet(`Copy everything into ${fmtDay(foodDay).toLowerCase()}`, days.map(x => ({ t: dayLabel(x) }))); if (i >= 0) copyItems(S.meals[days[i]], foodDay);
   },
+  toggleKeepAwake: () => { S.settings.keepAwake = S.settings.keepAwake === false; save(); keepAwake(); rerender(); toast(S.settings.keepAwake !== false ? "Screen stays on during workouts" : "Screen can sleep normally"); },
   toggleSmartRest: () => { S.settings.smartRest = S.settings.smartRest === false; save(); rerender(); },
   async reapplyRest() { if (await confirmBox("Apply recommended rest times?", "Every exercise in your routines gets the recommended rest. Custom rest times you set will be replaced.", "Apply")) { applySmartRest(false); rerender(); } },
   tabMove: d => { const o = tabOrder(), i = o.indexOf(d.k), j = i + (+d.dir); if (j < 0 || j >= o.length) return; [o[i], o[j]] = [o[j], o[i]]; tabCfg().order = o; save(); applyTabs(); rerender(); },
