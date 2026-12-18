@@ -554,3 +554,4 @@ ol.steps li+li{margin-top:6px}
 .pagecol .accents.sm{padding-top:2px}
 
 body:not(.in-sheet) .rest{bottom:calc(66px + var(--safe-b))}
+.coach.red{background:linear-gradient(135deg,#d70015,#ff3b30)}

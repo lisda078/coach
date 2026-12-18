@@ -972,7 +972,7 @@ SCR.sumHome = () => {
   let h = nav("Summary", { right: syncBtn() + `<button class="navbtn pfbtn" data-a="openBadges" aria-label="Profile"><span class="pfav">${esc(((S.settings.name || "Me").trim()[0] || "M").toUpperCase())}</span></button><button class="navbtn" data-a="openSettings" aria-label="Settings">${IC.gear}</button>` });
   h += `<div class="large">Summary</div><div class="subhead">${fmtDay(sumDay)}${d.watch ? " · ⌚ watch data" : ""}</div>`;
   const sel = parseKey(sumDay), monday = addDays(sumDay, -((sel.getDay() + 6) % 7));
-  h += syncCard();
+  h += watchCard() + syncCard();
   h += "<!--b:recovery-->" + recoveryCard(sumDay);
   h += `<!--b:week--><div class="weekstrip" data-tour="week">${Array.from({ length: 7 }, (_, i) => { const k = addDays(monday, i), dd = dayFood(k), dt = parseKey(k); const fut = k > dkey(); return `<button class="${k === sumDay ? "on" : ""}" data-a="sumDay" data-k="${k}" ${fut ? 'style="opacity:.35;pointer-events:none"' : ""}><span class="wd">${"MTWTFSS"[i]}</span>${miniRing(dd.kcal / g.kcalGoal)}<span style="font-size:11px;color:var(--sub)">${dt.getDate()}</span></button>`; }).join("")}</div>`;
   const GD = goalsFor(sumDay);
@@ -1304,6 +1304,23 @@ function syncState() {
 }
 const syncBtn = () => { const s = syncState(); return `<button class="navbtn syncdot ${s.lvl}" data-a="syncInfo" aria-label="${esc(s.short)}">${IC.cloud}</button>`; };
 function refreshSync() { $$(".syncdot").forEach(b => { const s = syncState(); b.className = `navbtn syncdot ${s.lvl}`; }); }
+// did last night's steps/calories sync arrive?
+function watchState() {
+  if (!(S.settings.gistId || "").trim()) return null;
+  const ever = Object.values(S.health || {}).some(v => v && v.src === "watch"); if (!ever) return null;
+  const y = addDays(dkey(), -1); let miss = 0;
+  for (let i = 1; i <= 7; i++) { const v = S.health[addDays(dkey(), -i)]; if (v && v.src === "watch") break; miss++; }
+  const err = S.settings.syncErr ? ` Last check failed: ${S.settings.syncErr}.` : "";
+  if (miss) return { lvl: "bad", day: y, title: miss === 1 ? `No watch data for ${fmtDay(y)}` : `No watch data for the last ${miss === 8 ? "7+" : miss} days`, text: `The night sync didn't arrive, so steps and burned calories are missing.${err}` };
+  const h = S.health[y];
+  if (h.active == null || !h.steps) return { lvl: "warn", day: y, title: `Watch sync for ${fmtDay(y)} is incomplete`, text: `${h.steps ? "" : "Steps are missing. "}${h.active == null ? "Active calories are missing, so steps don't count towards burned calories." : ""}` };
+  return { lvl: "ok", day: y };
+}
+function watchCard() {
+  const w = watchState(); if (!w || w.lvl === "ok" || S.settings.watchWarnOk === w.day) return "";
+  return `<div class="sec"><div class="coach ${w.lvl === "bad" ? "red" : "orange"}"><span class="cicon">${IC.watch || IC.cloud}</span><div class="cbody"><b>${esc(w.title)}</b><br>${esc(w.text)}<div class="cact"><button data-a="syncNow">Check again</button><button data-a="watchFix">Fix it</button><button class="ghost" data-a="watchOk">Dismiss</button></div></div></div></div>`;
+}
+function watchNudge() { try { const w = watchState(); if (!w || w.lvl === "ok" || S.settings.watchWarnOk === w.day || S.settings.watchToast === dkey()) return; S.settings.watchToast = dkey(); save(); toast(`⚠️ ${w.title} — see Summary`); try { navigator.vibrate && navigator.vibrate([120, 80, 120]); } catch (e) { } } catch (e) { } }
 function syncCard() {
   const s = syncState(); if (s.lvl !== "bad" || (S.settings.syncSnooze || 0) > Date.now()) return "";
   return `<div class="sec"><div class="coach orange"><span class="cicon">${IC.cloud}</span><div class="cbody"><b>${esc(s.short)}</b><br>${esc(s.text)}<div class="cact"><button data-a="syncFix">${(S.settings.gistId || "").trim() ? "Back up now" : "Set up backup"}</button><button class="ghost" data-a="syncSnooze">Later</button></div></div></div></div>`;
@@ -2045,11 +2062,12 @@ async function syncGist(manual) {
       if (day < addDays(dkey(), -21)) old.push(fn);
     }
     lastSeen = seen;
-    S.settings.lastSync = Date.now(); save();
+    S.settings.lastSync = Date.now(); S.settings.syncErr = ""; save();
     if (tok && old.length) { const files = {}; old.forEach(fn => files[fn] = null); gistWrite(id, tok, { files }).catch(() => { }); }
     if (manual) { const lw = Object.entries(S.health).filter(([, v]) => v.src === "watch").sort().pop(); if (n && lw) alertBox({ title: "It works ⌚", msg: `Latest: ${fmtDay(lw[0])} — ${fmtN(lw[1].steps)} steps, ${fmtN(lw[1].active)} active kcal, ${fmtN(lw[1].resting)} resting kcal.` }); else alertBox({ title: seen.length ? "Found something, but couldn't read it" : "Connected — Gist is empty", msg: seen.length ? `This is what's in your Gist — send a screenshot to Claude:<br><br><span class="kbd" style="display:block;text-align:left;white-space:pre-wrap">${esc(seen.slice(0, 4).join("\n\n"))}</span>` : "The Shortcut hasn't written anything yet. Run it once, wait a minute, then check again." }); }
     if (tab === "sum") rerender();
-  } catch (e) { if (manual) alertBox({ title: "Sync failed", msg: esc(e.message) + ". Check the Gist ID (and token, if the gist is secret and you pasted one)." }); }
+    setTimeout(watchNudge, 800);
+  } catch (e) { S.settings.syncErr = String(e.message || e).slice(0, 80); save(); setTimeout(watchNudge, 800); if (tab === "sum") rerender(); if (manual) alertBox({ title: "Sync failed", msg: esc(e.message) + ". Check the Gist ID (and token, if the gist is secret and you pasted one)." }); }
   syncing = false;
 }
 function importFromURL() {
@@ -2413,6 +2431,8 @@ const A = {
   openSettings: () => push("settings"),
   openGuide: () => { if (tab !== "sum") switchTab("sum"); push("guide"); },
   syncNow: () => syncGist(true),
+  watchOk: () => { const w = watchState(); if (w) S.settings.watchWarnOk = w.day; save(); rerender(); },
+  watchFix: async () => { const k = await actionSheet("Watch sync didn't arrive", [{ t: "Run the Shortcut now on this iPhone" }, { t: "Open the setup guide" }, { t: "Enter yesterday's numbers by hand" }]); if (k === 0) location.href = "shortcuts://"; else if (k === 1) A.openGuide(); else if (k === 2) healthSheet(addDays(dkey(), -1)); },
   async logWeight() { const last = Object.entries(S.body).sort().pop(); const v = await ask("Body weight today (kg)", last ? last[1] : S.settings.bodyWeight); if (v == null) return; const n = num(v); if (n > 20 && n < 400) { S.body[dkey()] = r1(n); S.settings.bodyWeight = r1(n); save(); rerender(); } },
   manualHealth: () => healthSheet(sumDay),
   healthSave: () => { const sh = topSheet(); const vals = {}; $$("[data-hk]", sh.el).forEach(i => { const n = num(i.value); if (!isNaN(n)) vals[i.dataset.hk] = i.dataset.hk === "sleep" ? r1(n) : Math.round(n); }); if (Object.keys(vals).length) S.health[sh.k] = { ...(S.health[sh.k] || {}), ...vals, src: "manual", at: Date.now() }; else delete S.health[sh.k]; save(); closeSheet(sh); rerender(); },
@@ -3520,6 +3540,7 @@ function boot() {
   setInterval(tick, 1000);
   loadFullLibrary();
   syncGist(false);
+  setTimeout(watchNudge, 4000);
   setTimeout(cloudInit, 50);
   edgeSwipeBack(); rowSwipe(); fixViewport(); pullRefresh();
   // one-off: build "No gym day" from the Gym day meals — same breakfast & morning snack, 100 g rice at lunch and dinner, 200 g Greek yogurt before training
