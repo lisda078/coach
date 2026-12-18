@@ -177,9 +177,9 @@ function P(id) {
 }
 const nextWeight = p => p.weight == null ? null : Math.round((p.weight + (p.inc || 2.5) * (p.bigJump ? 2 : 1)) * 100) / 100;
 const isW = s => !s.wu;
-function warmupSets(id, w) {
+function warmupSets(id, w, force) {
   w = +w; const e = EX(id);
-  if (!S.settings.warmups || !(w >= 20) || !(e.equipment === "Barbell" || w >= 40)) return [];
+  if (force ? !(w >= 8) : (!S.settings.warmups || !(w >= 20) || !(e.equipment === "Barbell" || w >= 40))) return [];
   const bar = e.equipment === "Barbell" ? (S.settings.barWeight || 20) : 0, step = e.equipment === "Barbell" ? 2.5 : e.equipment === "Dumbbell" ? 2 : 5;
   const plan = w >= 60 ? [[.5, 10], [.7, 5], [.85, 2]] : [[.5, 10], [.75, 5]];
   const out = []; plan.forEach(([pc, r]) => { const x = Math.max(bar, Math.round(w * pc / step) * step); if (x < w && !out.some(o => o.w === x)) out.push({ w: x, r: "", ph: r, done: false, wu: true }); });
@@ -1176,7 +1176,7 @@ const A = {
     const hasW = ae.sets.some(s => s.wu), wk = (ae.sets.find(s => isW(s) && !s.done) || ae.sets.filter(isW).pop() || {}).w;
     const k = await actionSheet(EX(ae.exId).name, [{ t: "Demo & how-to" }, { t: "Remove last set" }, { t: "Move up" }, { t: "Move down" }, { t: hasW ? "Remove warm-up sets" : "Add warm-up sets" }, { t: "Plate calculator" }, { t: "Swap exercise (machine busy?)" }, { t: ae.ss ? "Remove from superset" : i < S.active.exercises.length - 1 ? "Superset with next exercise" : "Superset (needs an exercise below)" }, { t: "Remove exercise", d: true }]);
     const L = S.active.exercises;
-    if (k === 4) { if (hasW) ae.sets = ae.sets.filter(s => isW(s) || s.done); else { const ws = warmupSets(ae.exId, wk); if (!ws.length) toast("Set a working weight of 20 kg+ first"); ae.sets = [...ws, ...ae.sets]; } }
+    if (k === 4) { if (hasW) ae.sets = ae.sets.filter(s => isW(s) || s.done); else { const ws = warmupSets(ae.exId, wk, true); if (!ws.length) toast(+wk > 0 ? "Too light for warm-up sets" : "Enter a working weight first"); else toast(`Added ${ws.length} warm-up sets`); ae.sets = [...ws, ...ae.sets]; } }
     if (k === 5) plateSheet(+wk || 60);
     if (k === 0) exInfoSheet(ae.exId);
     if (k === 1 && ae.sets.filter(isW).length > 1) { const j = ae.sets.map(isW).lastIndexOf(true); ae.sets.splice(j, 1); }
