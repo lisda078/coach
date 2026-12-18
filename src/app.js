@@ -256,7 +256,7 @@ function makeActiveExercise(id, tpl) {
   if (kd === "cardio" || kd === "time") {
     const prev = last ? last.e.sets.filter(s => s.done) : [];
     const n = kd === "cardio" ? Math.max(1, tpl ? tpl.sets.length : 1) : Math.max(p.sets, tpl ? tpl.sets.length : 0);
-    const sets = Array.from({ length: n }, (_, i) => kd === "cardio" ? { min: "", km: "", kmh: "", inc: "", done: false, phMin: (prev[i] && prev[i].min) || 30, phKm: (prev[i] && prev[i].km) || "", phKmh: (prev[i] && prev[i].kmh) || "", phInc: (prev[i] && prev[i].inc) || "" } : { sec: "", done: false, ph: (prev[i] && prev[i].sec) || 30 });
+    const sets = Array.from({ length: n }, (_, i) => kd === "cardio" ? { min: "", km: "", kmh: "", inc: "", done: false, phMin: (prev[i] && prev[i].min) || 30, phKm: (prev[i] && prev[i].km) || "", phKmh: (prev[i] && prev[i].kmh) || (isTread(id) ? "5" : ""), phInc: (prev[i] && prev[i].inc) || (isTread(id) ? "5" : "") } : { sec: "", done: false, ph: (prev[i] && prev[i].sec) || 30 });
     return { exId: id, note: "", sets, coach: { kind: kd, best: kd === "time" && prev.length ? Math.max(...prev.map(s => +s.sec || 0)) : null }, ...(tpl && tpl.ss ? { ss: tpl.ss } : {}) };
   }
   let w = p.weight, coach = null;
@@ -3563,3 +3563,6 @@ syncBarPos();
 
 // live kcal line under the treadmill table while typing
 function treadKcalRefresh(ei) { try { const ae = S.active && S.active.exercises[ei], el = $(`[data-tkcal="${ei}"]`); if (!ae || !el || !isTread(ae.exId)) return; const bw = S.settings.bodyWeight || 75, est = ae.sets.reduce((n, s) => n + setKcal(ae.exId, { min: s.min || s.phMin, kmh: s.kmh || s.phKmh, inc: s.inc || s.phInc }, bw), 0); el.textContent = `≈ ${Math.round(est)} kcal` + (ae.sets.some(s => nz(s.kmh || s.phKmh)) ? "" : " · add your speed for a better estimate"); } catch (e) { } }
+
+// default treadmill pace (5 km/h, 5 % incline) for workouts already running
+try { if (S.active) { let ch = false; S.active.exercises.forEach(e => { if (isTread(e.exId)) e.sets.forEach(x => { if (!x.phKmh) { x.phKmh = "5"; ch = true; } if (!x.phInc) { x.phInc = "5"; ch = true; } }); }); if (ch) save(); } } catch (e) { }
