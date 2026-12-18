@@ -541,3 +541,9 @@ ol.steps li+li{margin-top:6px}
 .ptr.spin img{animation:ptrspin .8s linear infinite}
 @keyframes ptrspin{to{transform:rotate(360deg)}}
 .view{overscroll-behavior-y:contain}
+.pagecol{border-bottom:.5px solid var(--sep)}
+.pagecol:last-child{border-bottom:0}
+.pagecol .pcl{font-weight:600;padding:12px 16px 0}
+.accents.sm{gap:10px;padding:10px 16px 14px}
+.accents.sm button{width:30px;height:30px}
+.accents button.same{background:var(--fill);color:var(--sub);font-weight:700;font-size:16px}

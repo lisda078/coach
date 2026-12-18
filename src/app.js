@@ -347,7 +347,7 @@ function push(r, p = {}) { stacks[tab].push({ r, ...p }); render("push"); view()
 function pop() { if (stacks[tab].length > 1) { stacks[tab].pop(); render("pop"); view().scrollTop = 0; } }
 function switchTab(t) {
   if (t === tab) { if (stacks[t].length > 1) { stacks[t] = [stacks[t][0]]; render("pop"); } view().scrollTo({ top: 0, behavior: "smooth" }); return; }
-  tab = t; $$(".view").forEach(v => v.classList.toggle("hidden", v.id !== "v-" + t)); $$(".tabbar button").forEach(b => b.classList.toggle("on", b.dataset.t === t)); render();
+  tab = t; applyTheme(); $$(".view").forEach(v => v.classList.toggle("hidden", v.id !== "v-" + t)); $$(".tabbar button").forEach(b => b.classList.toggle("on", b.dataset.t === t)); render();
   if (t === "sum") syncGist(false);
 }
 function onScroll(v) { const n = v.querySelector(".nav"); if (n) n.classList.toggle("scrolled", v.scrollTop > 8); }
@@ -1039,7 +1039,8 @@ SCR.settings = () => {
   let h = nav("Settings", { back: tab === "sum" ? tabName("sum") : "Back" }) + `<div class="large">Settings</div>`;
   const th = g.theme || "auto", np = canNotify() ? Notification.permission : "unsupported";
   h += `<div class="sechead"><span>Appearance</span></div><div class="seg">${[["auto", "Automatic"], ["light", "Light"], ["dark", "Dark"]].map(([k, l]) => `<button class="${th === k ? "on" : ""}" data-a="setTheme" data-k="${k}">${l}</button>`).join("")}</div>
-   <div class="sec"><div class="group"><div class="accents">${ACCENTS.map(([k, l, d]) => `<button class="${(g.accent || "blue") === k ? "on" : ""}" style="background:${isDark() ? d : l}" data-a="setAccent" data-k="${k}" aria-label="${k}"></button>`).join("")}</div></div><div class="secfoot">Accent colour for buttons, links and highlights. Automatic follows your iPhone's light/dark setting.</div></div>`;
+   <div class="sec"><div class="group"><div class="accents">${ACCENTS.map(([k, l, d]) => `<button class="${(g.accent || "blue") === k ? "on" : ""}" style="background:${isDark() ? d : l}" data-a="setAccent" data-k="${k}" aria-label="${k}"></button>`).join("")}</div></div><div class="secfoot">Accent colour for buttons, links and highlights. Automatic follows your iPhone's light/dark setting.</div></div>
+   <div class="sechead"><span>Colour per page</span></div><div class="sec"><div class="group">${tabOrder().map(k => { const cur = (g.tabAccent || {})[k] || ""; return `<div class="pagecol"><div class="pcl">${esc(tabName(k))}</div><div class="accents sm"><button class="same ${cur ? "" : "on"}" data-a="setTabAccent" data-t="${k}" data-k="" aria-label="Same as app">=</button>${ACCENTS.map(([a, l, d]) => `<button class="${cur === a ? "on" : ""}" style="background:${isDark() ? d : l}" data-a="setTabAccent" data-t="${k}" data-k="${a}" aria-label="${a}"></button>`).join("")}</div></div>`; }).join("")}</div><div class="secfoot">Give each page its own colour, e.g. Gym red, Food blue, Summary green. "=" uses the app colour above.</div></div>`;
   { const ord = tabOrder(), vis = ord.filter(tabShown).length;
     h += `<div class="sechead"><span>Tab bar</span></div><div class="sec"><div class="group">${ord.map((k, i) => `<div class="row ${tabShown(k) ? "" : "dimrow"}"><div class="grow"><input class="inl" style="text-align:left;width:100%;color:var(--text)" data-c="tabName" data-k="${k}" value="${esc(tabName(k))}" placeholder="${esc(TABS.find(x => x[0] === k)[1])}" maxlength="14"></div><button class="navbtn tight" data-a="tabMove" data-k="${k}" data-dir="-1" ${i ? "" : 'style="opacity:.25"'}>${IC.up}</button><button class="navbtn tight" data-a="tabMove" data-k="${k}" data-dir="1" ${i < ord.length - 1 ? "" : 'style="opacity:.25"'}>${IC.down}</button>${sw(tabShown(k), "tabToggle", { k }, tabShown(k) && vis <= 1)}</div>`).join("")}</div><div class="secfoot">Tap a name to rename it. At least one tab stays on. If you hide Summary, Settings moves to a ⚙︎ button at the top of your first tab.</div></div>`; }
   h += `<div class="sechead"><span>Rest timer</span></div><div class="sec"><div class="group">${row({ t: "Adapt rest to effort", s: "+30 s after a failure set or 0 reps left, −15 s with 3+ left", tail: `<button class="switch ${g.smartRest !== false ? "on" : ""}" data-a="toggleSmartRest"><i></i></button>` })}${row({ t: "Apply recommended rest times", s: "3:00 heavy · 2:00 compound · 1:15 isolation · 1:00 core", a: "reapplyRest", cls: "link" })}</div><div class="secfoot">Drop sets start straight away with no rest. You can still change any exercise's rest in its template.</div></div>`;
@@ -1224,12 +1225,14 @@ function applyTabs() {
 const gearBtn = () => tabShown("sum") ? "" : syncBtn() + `<button class="navbtn" data-a="openSettings" aria-label="Settings">${IC.gear}</button>`;
 
 /* ---- Appearance: light / dark / auto + accent colour ---- */
-const ACCENTS = [["blue", "#007aff", "#0a84ff"], ["indigo", "#5856d6", "#5e5ce6"], ["purple", "#af52de", "#bf5af2"], ["pink", "#ff2d55", "#ff375f"], ["red", "#ff3b30", "#ff453a"], ["orange", "#ff9500", "#ff9f0a"], ["green", "#28a745", "#30d158"], ["teal", "#30b0c7", "#40c8e0"], ["graphite", "#636366", "#8e8e93"]];
+const ACCENTS = [["blue", "#007aff", "#0a84ff"], ["indigo", "#5856d6", "#5e5ce6"], ["purple", "#af52de", "#bf5af2"], ["pink", "#ff2d55", "#ff375f"], ["red", "#ff3b30", "#ff453a"], ["orange", "#ff9500", "#ff9f0a"], ["green", "#28a745", "#30d158"], ["teal", "#30b0c7", "#40c8e0"], ["graphite", "#636366", "#8e8e93"], ["sky", "#32ade6", "#64d2ff"], ["navy", "#1c4fd8", "#4d7cff"], ["mint", "#00c7be", "#63e6e2"], ["lime", "#65b20a", "#8fd629"], ["forest", "#1f7a4d", "#34a86b"], ["yellow", "#d4a300", "#ffd60a"], ["gold", "#b8860b", "#e0b040"], ["coral", "#ff6f61", "#ff8a7a"], ["rose", "#e0457b", "#ff6b9a"], ["magenta", "#d02cc6", "#e95de0"], ["lavender", "#8e7cc3", "#b4a4ef"], ["brown", "#a2845e", "#ac8e68"]];
+const tabAccent = t => { const k = (S.settings.tabAccent || {})[t]; return ACCENTS.find(x => x[0] === (k || S.settings.accent)) || ACCENTS[0]; };
+const accentHex = t => { const a = tabAccent(t); return isDark() ? a[2] : a[1]; };
 function isDark() { const m = S.settings.theme || "auto"; return m === "dark" || (m === "auto" && window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches); }
 function applyTheme() {
   const root = document.documentElement, m = S.settings.theme || "auto";
   if (m === "auto") root.removeAttribute("data-theme"); else root.setAttribute("data-theme", m);
-  const ac = ACCENTS.find(x => x[0] === S.settings.accent) || ACCENTS[0], dark = isDark();
+  const ac = tabAccent(tab), dark = isDark();
   if (ac[0] === "blue") root.style.removeProperty("--blue"); else root.style.setProperty("--blue", dark ? ac[2] : ac[1]);
   $$('meta[name="theme-color"]').forEach(x => x.remove());
   const mt = document.createElement("meta"); mt.name = "theme-color"; mt.content = dark ? "#17171a" : "#f2f2f7"; document.head.appendChild(mt);
@@ -2154,6 +2157,7 @@ const A = {
   syncFix: () => { if ((S.settings.gistId || "").trim() && (secrets().gistToken || "").trim()) backupGist(true).then(() => rerender()); else { push("settings"); setTimeout(() => { const el = [...document.querySelectorAll(".sechead")].find(x => /backup/i.test(x.textContent)); el && el.scrollIntoView({ behavior: "smooth", block: "start" }); }, 350); } },
   syncSnooze: () => { S.settings.syncSnooze = Date.now() + 3 * 864e5; save(); rerender(); },
   setTheme: d => { S.settings.theme = d.k; save(); applyTheme(); rerender(); },
+  setTabAccent: d => { const m = S.settings.tabAccent = S.settings.tabAccent || {}; if (d.k) m[d.t] = d.k; else delete m[d.t]; save(); applyTheme(); rerender(); },
   setAccent: d => { S.settings.accent = d.k; save(); applyTheme(); rerender(); },
   toggleRestNotif: () => { const on = S.settings.restNotif === false; S.settings.restNotif = on; save(); if (on && canNotify() && Notification.permission === "default") Notification.requestPermission().then(() => rerender()).catch(() => { }); rerender(); },
   remCal: () => { const ics = planICS(); if (!ics) { toast("Plan at least one training day first"); return; } const url = "data:text/calendar;charset=utf-8," + encodeURIComponent(ics); const a = document.createElement("a"); a.href = url; a.target = "_blank"; a.rel = "noopener"; document.body.appendChild(a); a.click(); a.remove(); toast("Opening Calendar — tap “Add All”"); },
@@ -2673,7 +2677,7 @@ function roundRect(x, X, Y, W, H, r) { x.beginPath(); x.moveTo(X + r, Y); x.arcT
 // Post (4:5) or Instagram story (9:16), coloured with your accent
 function workoutCard(w, fmt = "post") {
   const H = fmt === "story" ? 1920 : 1350, c = document.createElement("canvas"); c.width = 1080; c.height = H; const x = c.getContext("2d");
-  const ac = ACCENTS.find(a => a[0] === S.settings.accent) || ACCENTS[0], accent = ac[2];
+  const ac = tabAccent("gym"), accent = ac[2];
   const g = x.createLinearGradient(0, 0, 1080, H); g.addColorStop(0, "#111114"); g.addColorStop(.6, "#1d1d24"); g.addColorStop(1, accent); x.fillStyle = g; x.fillRect(0, 0, 1080, H);
   const glow = x.createRadialGradient(980, 120, 20, 980, 120, 700); glow.addColorStop(0, accent + "66"); glow.addColorStop(1, "transparent"); x.fillStyle = glow; x.fillRect(0, 0, 1080, H);
   const F = (sz, wt = 700) => `${wt} ${sz}px -apple-system, "SF Pro Display", "Helvetica Neue", Arial, sans-serif`;
