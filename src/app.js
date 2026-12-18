@@ -2072,7 +2072,20 @@ async function syncGist(manual) {
 }
 function importFromURL() {
   try {
-    const q = new URLSearchParams(location.search); if (!q.has("steps") && !q.has("active")) return;
+    const q = new URLSearchParams(location.search);
+    // add a food from a link: ?food=Name&g=500&kcal=245&p=7.5&c=25&f=12.5[&meal=dinner][&date=YYYY-MM-DD] (values per 100 g)
+    if (q.has("food")) {
+      const k = q.get("date") && /^\d{4}-\d{2}-\d{2}$/.test(q.get("date")) ? q.get("date") : dkey();
+      const nn = x => parseFloat(String(q.get(x) || "").replace(",", ".")) || 0, grams = nn("g"), meal = MEALS.some(m => m[0] === q.get("meal")) ? q.get("meal") : mealNow();
+      const name = String(q.get("food")).slice(0, 80).trim();
+      if (name && grams > 0) {
+        const base = { name, kcal100: nn("kcal"), p100: nn("p"), c100: nn("c"), f100: nn("f") }, e = { id: uid(), meal, ...base, grams };
+        (S.meals[k] = S.meals[k] || []).push(e); try { rememberFood({ ...base, grams }); } catch (x) { } save();
+        setTimeout(() => toastUndo(`${name} added — ${Math.round(base.kcal100 * grams / 100)} kcal`, () => { S.meals[k] = (S.meals[k] || []).filter(x => x.id !== e.id); save(); rerender(); }), 600);
+      }
+      window.history.replaceState(null, "", location.pathname); return;
+    }
+    if (!q.has("steps") && !q.has("active")) return;
     const k = q.get("date") && /^\d{4}-\d{2}-\d{2}$/.test(q.get("date")) ? q.get("date") : dkey();
     const d = parseHealth(`steps=${q.get("steps") || ""};active=${q.get("active") || ""};resting=${q.get("resting") || ""};sleep=${q.get("sleep") || ""};rhr=${q.get("rhr") || ""}`);
     if (d) { S.health[k] = { ...(S.health[k] || {}), ...d, src: "watch", at: Date.now() }; save(); toast("Watch data imported ⌚"); }
