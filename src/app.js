@@ -178,7 +178,9 @@ function P(id) {
 const nextWeight = p => p.weight == null ? null : Math.round((p.weight + (p.inc || 2.5) * (p.bigJump ? 2 : 1)) * 100) / 100;
 const isW = s => !s.wu;
 function warmupSets(id, w, force) {
-  w = +w; const e = EX(id);
+  w = +w; const e = EX(id), pp = P(id), mode = pp.wuMode || "auto";
+  if (mode === "off" && !force) return [];
+  if (mode === "custom" && (pp.wuList || []).length) return pp.wuList.map(x => ({ w: x.pct != null && w > 0 ? Math.max(0, roundStep(w * x.pct, id)) : x.w, r: "", ph: x.r, done: false, wu: true }));
   if (force ? !(w >= 8) : (!S.settings.warmups || !(w >= 20) || !(e.equipment === "Barbell" || w >= 40))) return [];
   const bar = e.equipment === "Barbell" ? (S.settings.barWeight || 20) : 0, step = e.equipment === "Barbell" ? 2.5 : e.equipment === "Dumbbell" ? 2 : 5;
   const plan = w >= 60 ? [[.5, 10], [.7, 5], [.85, 2]] : [[.5, 10], [.75, 5]];
@@ -500,14 +502,52 @@ SCR.routine = ({ id, edit }) => {
   h += `<div class="sechead"><span>Exercises</span></div><div class="sec"><div class="group">`;
   h += r.items.map((exId, i) => {
     const e = EX(exId), p = P(exId), st = coachStatus(exId);
-    const tail = edit ? `<button class="navbtn" data-a="moveItem" data-i="${i}" data-dir="-1">${IC.up}</button><button class="navbtn" data-a="moveItem" data-i="${i}" data-dir="1">${IC.down}</button><button class="navbtn" style="color:var(--red)" data-a="removeItem" data-i="${i}">${IC.minus}</button>` : "";
-    return `<div class="row ind ${edit ? "" : "tap"}" ${edit ? "" : `data-a="openEx" data-id="${exId}"`} style="cursor:pointer">${thumb(e)}<div class="grow"><div class="t ell">${esc(e.name)}</div><div class="s">${p.sets} × ${p.min}–${p.max}${p.weight != null ? ` · ${fmtKg(p.weight)} kg` : ""} ${st.kind === "up" ? `<span class="badge p">↑ ${fmtKg(nextWeight(p))} kg</span>` : ""}</div></div>${tail}${edit ? "" : IC.chev}</div>`;
+    const tail = edit ? `<button class="navbtn tight" data-a="moveItem" data-i="${i}" data-dir="-1">${IC.up}</button><button class="navbtn tight" data-a="moveItem" data-i="${i}" data-dir="1">${IC.down}</button><button class="navbtn tight" style="color:var(--red)" data-a="removeItem" data-i="${i}">${IC.minus}</button>` : "";
+    return `<div class="row ind ${edit ? "" : "tap"}" ${edit ? `data-a="tplEx" data-id="${exId}"` : `data-a="openEx" data-id="${exId}"`} style="cursor:pointer">${thumb(e)}<div class="grow"><div class="t ell">${esc(e.name)}</div><div class="s">${p.sets} × ${p.min}–${p.max}${p.weight != null ? ` · ${fmtKg(p.weight)} kg` : ""}${edit && wuLabel(exId) ? ` · ${wuLabel(exId)}` : ""} ${st.kind === "up" ? `<span class="badge p">↑ ${fmtKg(nextWeight(p))} kg</span>` : ""}</div></div>${tail}${edit ? "" : IC.chev}</div>`;
   }).join("");
   h += row({ t: "Add exercises", a: "addToRoutine", cls: "link", lead: `<span class="ico" style="background:var(--green)">${IC.plus}</span>` });
-  h += `</div><div class="secfoot">Tap an exercise to set its sets, rep range and starting weight. The coach uses the rep range to decide when you go heavier.</div></div>`;
+  h += `</div><div class="secfoot">${edit ? "Tap an exercise to change its sets, reps, weight and warm-ups." : "Tap an exercise to set its sets, rep range and starting weight."} The coach uses the rep range to decide when you go heavier.</div></div>`;
   h += `<div class="sec"><div class="group">${row({ t: "Share this routine", a: "shareRoutine", cls: "link" })}${row({ t: "Rename routine", a: "renameRoutine", cls: "link" })}${row({ t: "Delete routine", a: "deleteRoutine", cls: "danger" })}</div></div>`;
   return h;
 };
+
+/* ---- Template exercise editor ---- */
+function wuLabel(id) {
+  const p = P(id), m = p.wuMode || "auto";
+  if (m === "off") return "";
+  const n = warmupSets(id, p.weight).length;
+  return n ? `${n} warm-up${n === 1 ? "" : "s"}` : "";
+}
+function tplExSheet(id) {
+  openSheet(() => {
+    const e = EX(id), p = P(id), m = p.wuMode || "auto", bw = kindOf(id) === "bw";
+    let h = `<div class="grab"></div><div class="sheethead"><span></span><div class="ttl ell" style="max-width:62%">${esc(e.name)}</div><button class="navbtn bold" data-a="closeSheet">Done</button></div>`;
+    h += `<div class="sechead"><span>Working sets</span></div><div class="sec"><div class="group">
+      ${row({ t: "Sets", tail: stepper("sets", id, p.sets) })}
+      ${row({ t: "Min reps", tail: stepper("min", id, p.min) })}
+      ${row({ t: "Max reps", tail: stepper("max", id, p.max) })}
+      ${row({ t: bw ? "Extra weight" : "Weight", v: p.weight == null ? "Not set" : LD(id, p.weight), a: "editWeight", d: { id }, chev: 1 })}
+      ${row({ t: "Rest between sets", v: fmtDur(p.rest * 1000), a: "editRest", d: { id }, chev: 1 })}
+    </div><div class="secfoot">${p.sets} × ${p.min}–${p.max} reps. Once you hit ${p.max} reps on every set, the coach moves you up ${fmtKg(p.inc)} kg.</div></div>`;
+    h += `<div class="sechead"><span>Warm-up sets</span></div><div class="seg">${[["auto", "Auto"], ["custom", "Custom"], ["off", "Off"]].map(([v, l]) => `<button class="${m === v ? "on" : ""}" data-a="wuMode" data-id="${esc(id)}" data-v="${v}">${l}</button>`).join("")}</div>`;
+    if (m === "off") h += `<div class="sec"><div class="secfoot" style="padding-top:0">No warm-ups for this exercise. You can still add them during a workout from the ••• menu.</div></div>`;
+    else if (m === "auto") {
+      const ws = warmupSets(id, p.weight);
+      h += `<div class="sec"><div class="group">${ws.length ? ws.map((s, i) => row({ t: `Warm-up ${i + 1}`, v: `${fmtKg(s.w)} kg × ${s.ph}` })).join("") : `<div class="empty" style="padding:18px 16px">None at this weight.</div>`}</div><div class="secfoot">Auto adds 2–3 ramp-up sets for barbell lifts and anything 40 kg or heavier, based on your working weight. Pick Custom to set your own.</div></div>`;
+    } else {
+      const list = p.wuList || [];
+      h += `<div class="sec"><div class="group">${list.map((x, i) => {
+        const kg = x.pct != null && p.weight > 0 ? roundStep(p.weight * x.pct, id) : x.w;
+        return `<div class="row wurow"><span class="wun">W${i + 1}</span><div class="grow"></div>
+          <button class="pill" style="margin-right:8px;min-width:76px;justify-content:center" data-a="wuKg" data-id="${esc(id)}" data-n="${i}">${fmtKg(kg)} kg</button>
+          <div class="stepper"><button data-a="wuReps" data-id="${esc(id)}" data-n="${i}" data-d="-1">−</button><span>${x.r} reps</span><button data-a="wuReps" data-id="${esc(id)}" data-n="${i}" data-d="1">+</button></div>
+          <button class="navbtn" style="color:var(--red);margin-left:2px" data-a="wuDel" data-id="${esc(id)}" data-n="${i}">${IC.minus}</button></div>`;
+      }).join("")}${row({ t: "Add warm-up set", a: "wuAdd", d: { id }, cls: "link", lead: `<span class="ico" style="background:var(--green)">${IC.plus}</span>` })}</div>
+      <div class="secfoot">${p.weight > 0 ? `Tap a weight to change it. Warm-ups are kept as a % of your ${fmtKg(p.weight)} kg working weight (${list.map(x => x.pct != null ? Math.round(x.pct * 100) + "%" : fmtKg(x.w) + " kg").join(", ")}), so they go up when the coach moves you heavier.` : "Set a working weight above so warm-ups can scale with it."}</div></div>`;
+    }
+    return h;
+  }, { cls: "half" });
+}
 
 /* ---- Library ---- */
 let libQ = "", libM = "All";
@@ -1134,6 +1174,12 @@ const A = {
   exInfo: d => exInfoSheet(d.id),
   openRoutine: (d, el, ev) => { if (ev.target.closest('[data-a="startRoutine"]')) return; push("routine", { id: d.id }); },
   editRoutineHold: d => { push("routine", { id: d.id, edit: true }); toast("Editing template"); },
+  tplEx: d => tplExSheet(d.id),
+  wuMode: d => { const p = P(d.id); if (d.v === "custom" && !(p.wuList || []).length) { const seed = warmupSets(d.id, p.weight || 0, true); p.wuList = seed.length ? seed.map(s => ({ w: s.w, pct: p.weight > 0 ? s.w / p.weight : null, r: s.ph })) : [{ w: p.weight > 0 ? roundStep(p.weight * .5, d.id) : 10, pct: p.weight > 0 ? .5 : null, r: 10 }]; } p.wuMode = d.v; save(); rerender(); },
+  wuAdd: d => { const p = P(d.id), L = p.wuList = p.wuList || [], last = L[L.length - 1]; const pct = last && last.pct != null ? Math.min(.9, last.pct + .2) : (p.weight > 0 ? .5 : null); L.push({ w: pct != null ? roundStep(p.weight * pct, d.id) : (last ? last.w : 10), pct, r: last ? Math.max(1, Math.round(last.r / 2)) : 10 }); save(); rerender(); },
+  wuDel: d => { const p = P(d.id); p.wuList.splice(+d.n, 1); if (!p.wuList.length) p.wuMode = "off"; save(); rerender(); },
+  wuReps: d => { const x = P(d.id).wuList[+d.n]; x.r = Math.min(30, Math.max(1, x.r + (+d.d))); save(); rerender(); },
+  async wuKg(d) { const p = P(d.id), x = p.wuList[+d.n]; const cur = x.pct != null && p.weight > 0 ? roundStep(p.weight * x.pct, d.id) : x.w; const v = await ask(`Warm-up ${+d.n + 1} (kg)`, cur); if (v == null) return; const n = num(v); if (isNaN(n) || n < 0) return; x.w = n; x.pct = p.weight > 0 ? n / p.weight : null; save(); rerender(); },
   toggleEdit: () => { cur().edit = !cur().edit; rerender(); },
   async newRoutine() { const n = await ask("New routine", "", { mode: "text", ph: "e.g. Push day" }); if (n == null) return; const r = { id: uid(), name: n.trim() || "My routine", items: [] }; S.routines.push(r); save(); if (tab !== "gym") switchTab("gym"); push("routine", { id: r.id }); A.addToRoutine(); },
   addTemplates,

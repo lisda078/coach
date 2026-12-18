@@ -163,6 +163,10 @@ textarea.note{width:100%;border:0;background:var(--card);border-radius:var(--r);
 .holdable{touch-action:manipulation;transition:transform .25s ease,background .25s}
 .holdable.holding{transform:scale(.97);background:var(--fill)}
 
+.navbtn.tight{padding:6px 5px}
+.wurow{gap:4px}
+.wun{width:34px;height:30px;border-radius:8px;background:rgba(255,159,10,.18);color:var(--orange);font-weight:700;font-size:14px;display:grid;place-items:center;flex:none}
+
 /* iOS action sheet */
 .aswrap{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.45);display:flex;flex-direction:column;justify-content:flex-end;
   padding:0 8px calc(8px + var(--safe-b));animation:fade .22s}
