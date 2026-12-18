@@ -547,3 +547,8 @@ ol.steps li+li{margin-top:6px}
 .accents.sm{gap:10px;padding:10px 16px 14px}
 .accents.sm button{width:30px;height:30px}
 .accents button.same{background:var(--fill);color:var(--sub);font-weight:700;font-size:16px}
+.colrow .dot1{width:22px;height:22px;border-radius:50%;margin:0 6px 0 8px;flex:none}
+.colrow .cv{display:flex;transition:transform .2s}
+.colrow .cv.open{transform:rotate(90deg)}
+.colrow .cv svg{position:static}
+.pagecol .accents.sm{padding-top:2px}
