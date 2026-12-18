@@ -27,6 +27,10 @@ function num(v) {
 
 /* ============ icons ============ */
 const IC = {
+  spkOn: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h3l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg>',
+  spkBeep: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h3l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 9a4 4 0 0 1 0 6"/></svg>',
+  spkOff: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h3l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 9l5 6M21 9l-5 6"/></svg>',
+  lockT: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
   focus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/></svg>',
   xmark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
   dumbbell: '<svg viewBox="0 0 28 26" fill="currentColor"><rect x="1" y="9" width="3" height="8" rx="1.2"/><rect x="4.5" y="5.5" width="4" height="15" rx="1.6"/><rect x="8.5" y="11.5" width="11" height="3" rx="1"/><rect x="19.5" y="5.5" width="4" height="15" rx="1.6"/><rect x="24" y="9" width="3" height="8" rx="1.2"/></svg>',
@@ -906,7 +910,8 @@ SCR.settings = () => {
    ${row({ t: "Default rest", tail: inp("defaultRest", g.defaultRest, "numeric", "sec") })}
    ${row({ t: "Automatic warm-up sets", tail: `<div class="seg" style="margin:0;width:110px">${[[true, "On"], [false, "Off"]].map(([v, l]) => `<button class="${!!g.warmups === v ? "on" : ""}" data-a="setWarm" data-v="${v ? 1 : 0}">${l}</button>`).join("")}</div>` })}
    ${row({ t: "Barbell weight", v: fmtKg(g.barWeight || 20) + " kg", a: "editBar", chev: 1 })}
-   ${row({ t: "Voice coach", s: "Speaks rest countdown and your next set", tail: `<div class="seg" style="margin:0;width:110px">${[[true, "On"], [false, "Off"]].map(([v, l]) => `<button class="${!!g.voice === v ? "on" : ""}" data-a="setVoice" data-v="${v ? 1 : 0}">${l}</button>`).join("")}</div>` })}
+   ${row({ t: "Workout sounds", s: "Voice reads rest & next set · Beep only · Silent", tail: `<div class="seg" style="margin:0;width:170px">${[["voice", "Voice"], ["beep", "Beep"], ["off", "Off"]].map(([v, l]) => `<button class="${soundMode() === v ? "on" : ""}" data-a="setSound" data-v="${v}">${l}</button>`).join("")}</div>` })}
+   ${row({ t: "Lock-screen rest timer", s: g.lockSetup ? (g.lockAuto ? "On for every rest" : "Tap 🔒 on the rest timer") : "Set up once (2 min)", a: "openLockGuide", chev: 1 })}
    ${row({ t: "Strength standards", tail: `<div class="seg" style="margin:0;width:150px">${[["m", "Men"], ["f", "Women"]].map(([v, l]) => `<button class="${(g.sex || "m") === v ? "on" : ""}" data-a="setSex" data-v="${v}">${l}</button>`).join("")}</div>` })}
    ${row({ t: "Lighter week every", tail: `<div class="seg" style="margin:0;width:160px">${[[0, "Off"], [6, "6 wk"], [8, "8 wk"]].map(([v, l]) => `<button class="${(+g.deloadEvery || 0) === v ? "on" : ""}" data-a="setDeload" data-v="${v}">${l}</button>`).join("")}</div>` })}
   </div><div class="secfoot">With 2, you must hit the top of your rep range in two sessions in a row before the coach moves you up — safer, a bit slower.</div></div>`;
@@ -935,6 +940,18 @@ SCR.settings = () => {
    ${row({ t: "Import backup", a: "importData", cls: "link" })}
    ${row({ t: "Delete all data", a: "resetAll", cls: "danger" })}
   </div><div class="secfoot">Everything is stored on this device${DB ? " and in your Claude account" : ""}. Export a backup now and then.</div></div>`;
+  return h;
+};
+SCR.lockGuide = () => {
+  const g = S.settings;
+  let h = nav("Lock-screen timer", { back: "Back" }) + `<div class="large">Lock-screen timer</div><div class="subhead">See your rest counting down on the lock screen and Dynamic Island — like Strong — and get the alarm even with the phone in your pocket.</div>`;
+  h += `<div class="sec card guide"><p style="margin-top:0">Web apps can't make their own live lock-screen widget (that needs a native App Store app). The trick: Coach hands the rest to the iPhone <b>Clock</b> timer, which iOS shows live on the lock screen.</p><ol>
+<li>Open <b>Shortcuts</b> → <b>+</b> → name it <span class="kbd">Coach Rest</span>.</li>
+<li>Add the action <b>Start Timer</b>. Tap its duration → choose <b>Shortcut Input</b>, and set the unit to <b>seconds</b>.</li>
+<li>Done. Come back and tap <b>Test</b> below — the Clock timer should start a 10-second countdown.</li>
+</ol><p>Then, during a workout, tap <b>🔒</b> on the rest bar before you lock your phone. iPhone briefly opens Shortcuts to start the timer — swipe back to Coach (or just lock the phone).</p></div>`;
+  h += `<div class="sec"><div class="group">${row({ t: "Shortcut name", tail: `<input class="inl" data-c="lockName" value="${esc(g.lockName || "Coach Rest")}">` })}${row({ t: "Start it on every rest", s: "Jumps to Shortcuts after each set (30 s+ rests)", tail: `<button class="switch ${g.lockAuto ? "on" : ""}" data-a="lockAutoToggle"><i></i></button>` })}</div></div>`;
+  h += `<div class="sec"><button class="btn" data-a="lockTest">Test (10 seconds)</button><div class="secfoot">${g.lockSetup ? "Set up ✓ — the 🔒 button on the rest timer now starts it." : "Testing also switches the 🔒 button on."} If you change the rest with ±15 s afterwards, the Clock timer doesn't follow — tap 🔒 again.</div></div>`;
   return h;
 };
 SCR.guide = () => {
@@ -1016,7 +1033,7 @@ function coachBanner(ae, ei) {
 }
 function wkHTML() {
   const a = S.active; if (!a) return "";
-  let h = `<div class="sheethead"><div style="display:flex"><button class="navbtn" data-a="minimizeWk">${IC.down2}</button><button class="navbtn" data-a="focusOpen" aria-label="Focus mode">${IC.focus}</button></div><div class="ttl" data-elapsed>${fmtDur(Date.now() - a.start)}</div><button class="btn small green" style="margin-right:8px" data-a="finishWk">Finish</button></div>`;
+  let h = `<div class="sheethead"><div style="display:flex"><button class="navbtn" data-a="minimizeWk">${IC.down2}</button><button class="navbtn" data-a="focusOpen" aria-label="Focus mode">${IC.focus}</button><button class="navbtn" data-a="cycleSound" aria-label="Sound">${soundIcon()}</button></div><div class="ttl" data-elapsed>${fmtDur(Date.now() - a.start)}</div><button class="btn small green" style="margin-right:8px" data-a="finishWk">Finish</button></div>`;
   h += `<div class="px mb16"><input data-i="wkName" value="${esc(a.name)}" style="border:0;background:none;font-size:28px;font-weight:700;width:100%;outline:none;letter-spacing:.3px"><input data-i="wkNote" value="${esc(a.note)}" placeholder="Workout note" style="border:0;background:none;font-size:15px;color:var(--sub);width:100%;outline:none;margin-top:2px"><div class="eta" data-eta>${etaText()}</div></div>`;
   a.exercises.forEach((ae, ei) => {
     const e = EX(ae.exId), p = P(ae.exId);
@@ -1239,14 +1256,14 @@ function focusFill(c) { // prefill weight/reps so the big numbers are real value
 }
 function focusHTML() {
   const a = S.active; if (!a) return "";
-  let h = `<div class="fhead"><button class="navbtn" data-a="focusClose">${IC.xmark}</button><div class="ttl" data-elapsed>${fmtDur(Date.now() - a.start)}</div><span data-eta class="feta"></span></div>`;
+  let h = `<div class="fhead"><div style="display:flex"><button class="navbtn" data-a="focusClose">${IC.xmark}</button><button class="navbtn" data-a="cycleSound" aria-label="Sound">${soundIcon()}</button></div><div class="ttl" data-elapsed>${fmtDur(Date.now() - a.start)}</div><span data-eta class="feta"></span></div>`;
   if (rest) {
     const left = Math.max(0, rest.end - Date.now()), c = focusCur();
     return h + `<div class="fbody"><div class="flabel">REST</div><div class="frest" id="fRestT">${fmtDur(left + 999)}</div><div class="fbar"><i id="fRestBar" style="width:${left / 1000 / rest.total * 100}%"></i></div>
       <div class="frow"><button class="fpill" data-a="restAdj" data-d="-15">−15 s</button><button class="fpill" data-a="restAdj" data-d="15">+15 s</button></div>
       ${rest.set && !rest.set.wu ? `<div class="fprev" style="margin-top:6px">Reps left in the tank?</div><div class="frow">${[0, 1, 2, 3, 4].map(v => `<button class="fpill rir ${rest.set.rir === v ? "on" : ""}" data-a="focusRir" data-v="${v}">${v === 4 ? "4+" : v}</button>`).join("")}</div>` : ""}
       ${c ? `<div class="fnext">Next: <b>${esc(EX(c.ae.exId).name)}</b><br>${c.s.wu ? "Warm-up · " : ""}${c.s.w !== "" ? esc(LD(c.ae.exId, c.s.w)) + " × " : ""}${esc(c.s.r || c.s.ph || "")}</div>` : ""}
-      <button class="fdone" data-a="restSkip">Skip rest</button></div>`;
+      <button class="fpill" data-a="lockTimer" style="display:flex;align-items:center;gap:6px">${IC.lockT} Lock-screen timer</button><button class="fdone" data-a="restSkip">Skip rest</button></div>`;
   }
   const c = focusCur();
   if (!c) return h + `<div class="fbody"><div class="frest" style="font-size:64px">🎉</div><div class="fname">All sets done</div><button class="fdone" data-a="focusFinish">Finish workout</button></div>`;
@@ -1268,6 +1285,25 @@ function focusRender() { const el = $("#focus"); if (el) el.innerHTML = focusHTM
 function focusOpen() { if (!S.active) return; focusOn = true; let el = $("#focus"); if (!el) { el = document.createElement("div"); el.id = "focus"; el.className = "focus"; document.body.appendChild(el); } focusRender(); }
 function focusClose() { focusOn = false; const el = $("#focus"); if (el) el.remove(); wkSheet && wkSheet.refresh(); }
 
+/* sound: voice → beep only → silent (one tap in the workout header) */
+const soundMode = () => S.settings.silent ? "off" : S.settings.voice ? "voice" : "beep";
+const soundIcon = () => ({ voice: IC.spkOn, beep: IC.spkBeep, off: IC.spkOff })[soundMode()];
+function cycleSound() {
+  const m = soundMode(), next = m === "voice" ? "beep" : m === "beep" ? "off" : "voice";
+  S.settings.voice = next === "voice"; S.settings.silent = next === "off"; save();
+  try { if (next !== "voice") speechSynthesis.cancel(); } catch (e) { }
+  if (next === "voice") { unlockAudio(); speak("Voice on."); } else if (next === "beep") beep();
+  toast({ voice: "Voice coach on", beep: "Voice muted — beep only", off: "All sounds off" }[next]);
+  $$("[data-a=cycleSound]").forEach(b => b.innerHTML = soundIcon());
+}
+/* lock-screen rest timer: hands the countdown to the iPhone Clock app via a tiny Shortcut — Clock timers show live on the lock screen */
+function lockTimer(auto) {
+  if (!rest) return; const sec = Math.max(5, Math.round((rest.end - Date.now()) / 1000));
+  if (!S.settings.lockSetup) { if (!auto) push2Guide(); return; }
+  location.href = `shortcuts://run-shortcut?name=${encodeURIComponent(S.settings.lockName || "Coach Rest")}&input=text&text=${sec}`;
+}
+function push2Guide() { while (sheets.length && sheets[sheets.length - 1] !== wkSheet) closeSheet(); if (wkSheet) closeSheet(wkSheet); focusOn && focusClose(); if (tab !== "sum" && tabShown("sum")) switchTab("sum"); push("lockGuide"); }
+
 /* notifications: shown when the rest ends while Coach is in the background but still running */
 function canNotify() { return "Notification" in window && "serviceWorker" in navigator; }
 function askNotify() { try { if (canNotify() && Notification.permission === "default" && S.settings.restNotif !== false && !S.settings.notifAsked) { S.settings.notifAsked = 1; save(); Notification.requestPermission().catch(() => { }); } } catch (e) { } }
@@ -1277,9 +1313,10 @@ let rest = null;
 function startRest(sec) {
   rest = { end: Date.now() + sec * 1000, total: sec, cue: {} };
   askNotify(); if (focusOn) setTimeout(focusRender, 0);
+  if (S.settings.lockAuto && S.settings.lockSetup && sec >= 30) setTimeout(() => lockTimer(true), 350);
   speak(`Rest, ${Math.round(sec)} seconds.`);
   let el = $("#rest"); if (!el) { el = document.createElement("div"); el.id = "rest"; el.className = "rest"; document.body.appendChild(el); }
-  el.innerHTML = `<div style="flex:1"><div class="rl">Rest</div><div class="rt" id="restT">${fmtDur(sec * 1000)}</div></div><button class="btn small gray" data-a="restAdj" data-d="-15">−15</button><button class="btn small gray" data-a="restAdj" data-d="15">+15</button><button class="btn small" data-a="restSkip">Skip</button><div class="bar" id="restBar" style="width:100%"></div>`;
+  el.innerHTML = `<div style="flex:1"><div class="rl">Rest</div><div class="rt" id="restT">${fmtDur(sec * 1000)}</div></div><button class="btn small gray" data-a="lockTimer" aria-label="Lock-screen timer" style="padding:0 10px">${IC.lockT}</button><button class="btn small gray" data-a="restAdj" data-d="-15">−15</button><button class="btn small gray" data-a="restAdj" data-d="15">+15</button><button class="btn small" data-a="restSkip">Skip</button><div class="bar" id="restBar" style="width:100%"></div>`;
 }
 function stopRest() { rest = null; const el = $("#rest"); if (el) el.remove(); if (focusOn) setTimeout(focusRender, 0); }
 function tick() {
@@ -1295,7 +1332,7 @@ function tick() {
   }
 }
 let actx;
-function beep() { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); const o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = 880; g.gain.value = .15; o.connect(g); g.connect(actx.destination); o.start(); o.stop(actx.currentTime + .25); } catch (e) { } }
+function beep() { if (S.settings.silent) return; try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); const o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = 880; g.gain.value = .15; o.connect(g); g.connect(actx.destination); o.start(); o.stop(actx.currentTime + .25); } catch (e) { } }
 
 function finishWorkout() {
   const a = S.active;
@@ -1509,6 +1546,7 @@ const A = {
   strongGo: () => { const sh = topSheet(), pr = sh.st.pr; if (!pr || !pr.workouts.length) return; strongApply(pr); closeSheet(sh); stacks.gym = [{ r: "gymHome" }]; rerender(); toast(`${pr.workouts.length} workouts imported 💪`); celebrate(checkBadges(), false); if (S.settings.autoBackup) backupGist(false); },
   openStrength: () => { if (tab !== "gym") switchTab("gym"); push("strength"); },
   setSex: d => { S.settings.sex = d.v; save(); rerender(); },
+  setSound: d => { S.settings.voice = d.v === "voice"; S.settings.silent = d.v === "off"; save(); rerender(); if (d.v === "voice") { unlockAudio(); speak("Voice on."); } },
   setVoice: d => { S.settings.voice = d.v === "1"; save(); rerender(); if (S.settings.voice) { unlockAudio(); speak("Voice coach on."); } },
   openShop: () => push("shop"),
   shopCount: d => { const sh = S.shop; sh.counts[d.id] = Math.max(0, Math.min(14, (+sh.counts[d.id] || 0) + (+d.d))); save(); rerender(); },
@@ -1639,6 +1677,11 @@ const A = {
     save(); wkSheet && wkSheet.refresh(); if (focusOn) focusRender();
   },
   focusOpen: () => focusOpen(),
+  cycleSound: () => cycleSound(),
+  lockTimer: () => lockTimer(false),
+  openLockGuide: () => push("lockGuide"),
+  lockTest: () => { S.settings.lockSetup = 1; save(); location.href = `shortcuts://run-shortcut?name=${encodeURIComponent(S.settings.lockName || "Coach Rest")}&input=text&text=10`; setTimeout(rerender, 500); },
+  lockAutoToggle: () => { S.settings.lockAuto = !S.settings.lockAuto; save(); rerender(); },
   focusRir: d => { if (!rest || !rest.set || !S.active) return; const s = rest.set, ae = S.active.exercises.find(x => x.sets.includes(s)); s.rir = s.rir === +d.v ? undefined : +d.v; if (s.rir === undefined) delete s.rir; if (ae) restAdjFor(ae, s); save(); focusRender(); wkSheet && wkSheet.refresh(); },
   focusClose: () => focusClose(),
   focusAdj: d => { const c = focusCur(); if (!c) return; const s = c.s; if (d.f === "w") s.w = Math.max(kindOf(c.ae.exId) === "bw" ? -200 : 0, r1((+s.w || 0) + (+d.d) * focusStep(c.ae))); else s.r = Math.max(1, (+s.r || 0) + (+d.d)); save(); focusRender(); },
@@ -2277,7 +2320,7 @@ function altHistory(e) {
 /* ============ spoken coach ============ */
 function speak(t) { try { if (!S.settings.voice || !("speechSynthesis" in window)) return; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = "en-GB"; u.rate = 1.03; speechSynthesis.speak(u); } catch (e) { } }
 function unlockAudio() { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === "suspended") actx.resume(); } catch (e) { } }
-function tone(f = 880, d = .18) { try { unlockAudio(); const o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = f; g.gain.value = .18; o.connect(g); g.connect(actx.destination); o.start(); o.stop(actx.currentTime + d); } catch (e) { } }
+function tone(f = 880, d = .18) { if (S.settings.silent) return; try { unlockAudio(); const o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = f; g.gain.value = .18; o.connect(g); g.connect(actx.destination); o.start(); o.stop(actx.currentTime + d); } catch (e) { } }
 const sayKg = w => { const n = +w || 0; return Number.isInteger(n) ? `${n}` : `${Math.floor(n)} point ${String(n).split(".")[1]}`; };
 function nextSetText() {
   const a = S.active; if (!a) return "";
@@ -2625,6 +2668,7 @@ const I = {
   foodSearch: el => { const sh = topSheet(); sh.st.q = el.value; $("#pickl", sh.el).innerHTML = pickerList(el.value); },
 };
 const C = {
+  lockName: el => { S.settings.lockName = el.value.trim() || "Coach Rest"; save(); },
   tabName: el => { tabCfg().names[el.dataset.k] = el.value.trim().slice(0, 14); save(); applyTabs(); },
   remTime: el => { if (/^\d{2}:\d{2}$/.test(el.value)) { S.settings.remTime = el.value; save(); } },
   remBefore: el => { S.settings.remBefore = +el.value; save(); },

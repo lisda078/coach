@@ -237,6 +237,8 @@ textarea.note{width:100%;border:0;background:var(--card);border-radius:var(--r);
 .fpill.rir{width:54px;padding:0}
 .fpill.on{background:var(--blue);color:#fff}
 
+.rest .btn svg,.fpill svg{width:18px;height:18px}
+
 /* iOS action sheet */
 .aswrap{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.45);display:flex;flex-direction:column;justify-content:flex-end;
   padding:0 8px calc(8px + var(--safe-b));animation:fade .22s}
@@ -351,7 +353,7 @@ ol.steps li+li{margin-top:6px}
 .fooditem .del{color:var(--red);padding:4px}
 .fooditem .del svg{width:22px;height:22px}
 .mt{margin-top:14px}.mb16{margin-bottom:16px}.px{padding:0 16px}
-.kbd{font-family:ui-monospace,Menlo,monospace;font-size:13px;background:var(--fill);border-radius:6px;padding:2px 6px;word-break:break-all}
+.kbd{white-space:nowrap;font-family:ui-monospace,Menlo,monospace;font-size:13px;background:var(--fill);border-radius:6px;padding:2px 6px;word-break:break-all}
 .guide{font-size:15px;line-height:1.5}
 .guide li{margin-bottom:8px}
 .guide pre{white-space:pre-wrap;word-break:break-all;font-family:ui-monospace,Menlo,monospace;font-size:12px;background:var(--fill);border-radius:8px;padding:8px;margin:6px 0}
