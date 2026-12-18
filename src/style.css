@@ -555,3 +555,6 @@ ol.steps li+li{margin-top:6px}
 
 body:not(.in-sheet) .rest{bottom:calc(66px + var(--safe-b))}
 .coach.red{background:linear-gradient(135deg,#d70015,#ff3b30)}
+.wdot{position:relative}.wdot svg{width:24px;height:24px}
+.wdot::after{content:"";position:absolute;right:6px;bottom:9px;width:9px;height:9px;border-radius:50%;border:2px solid var(--bg)}
+.wdot.ok{color:var(--sub)}.wdot.ok::after{background:var(--green)}.wdot.warn::after{background:var(--orange)}.wdot.bad::after{background:var(--red)}.wdot.off::after{background:var(--sub)}

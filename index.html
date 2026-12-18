@@ -562,10 +562,13 @@ ol.steps li+li{margin-top:6px}
 
 body:not(.in-sheet) .rest{bottom:calc(66px + var(--safe-b))}
 .coach.red{background:linear-gradient(135deg,#d70015,#ff3b30)}
+.wdot{position:relative}.wdot svg{width:24px;height:24px}
+.wdot::after{content:"";position:absolute;right:6px;bottom:9px;width:9px;height:9px;border-radius:50%;border:2px solid var(--bg)}
+.wdot.ok{color:var(--sub)}.wdot.ok::after{background:var(--green)}.wdot.warn::after{background:var(--orange)}.wdot.bad::after{background:var(--red)}.wdot.off::after{background:var(--sub)}
 </style></head><body>
 <div id="app"><div class="view" id="v-gym"></div><div class="view hidden" id="v-food"></div><div class="view hidden" id="v-sum"></div></div>
 <nav class="tabbar"><button class="on" data-t="gym"><svg viewBox="0 0 28 26" fill="currentColor"><rect x="1" y="9" width="3" height="8" rx="1.2"/><rect x="4.5" y="5.5" width="4" height="15" rx="1.6"/><rect x="8.5" y="11.5" width="11" height="3" rx="1"/><rect x="19.5" y="5.5" width="4" height="15" rx="1.6"/><rect x="24" y="9" width="3" height="8" rx="1.2"/></svg>Gym</button><button data-t="food"><svg viewBox="0 0 28 26" fill="currentColor"><path d="M8 2c.6 0 1 .4 1 1v6c0 .6.4 1 1 1V3c0-.6.4-1 1-1s1 .4 1 1v7c.6 0 1-.4 1-1V3c0-.6.4-1 1-1s1 .4 1 1v6.5c0 2-1.4 3.6-3.3 4l.3 9.5c0 .9-.7 1.5-1.5 1.5S9.5 24 9.5 23.1l.3-9.6C8 13 6.8 11.4 6.8 9.5V3c0-.6.6-1 1.2-1z"/><path d="M20.5 2C22.6 2 24 5.4 24 9.4c0 2.4-1 4-2.3 4.7l.3 9c0 .9-.7 1.5-1.5 1.5s-1.5-.6-1.5-1.5L19.3 2.8c0-.5.6-.8 1.2-.8z"/></svg>Food</button><button data-t="sum"><svg viewBox="0 0 28 26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="14" cy="13" r="10.5"/><circle cx="14" cy="13" r="6.2"/><circle cx="14" cy="13" r="2" fill="currentColor"/></svg>Summary</button></nav>
-<script>const BUILD = "1797612940";
+<script>const BUILD = "1797613204";
 // Built-in exercise library (works offline). The full 800+ library with photos loads on top when online.
 // [name, muscle group, equipment, free-exercise-db id (for photos), cue1|cue2|cue3, default increment kg]
 const BUILTIN = [
@@ -1643,7 +1646,7 @@ SCR.foodHome = () => {
 let sumDay = dkey();
 SCR.sumHome = () => {
   const g = S.settings, d = dayData(sumDay), now = new Date();
-  let h = nav("Summary", { right: syncBtn() + `<button class="navbtn pfbtn" data-a="openBadges" aria-label="Profile"><span class="pfav">${esc(((S.settings.name || "Me").trim()[0] || "M").toUpperCase())}</span></button><button class="navbtn" data-a="openSettings" aria-label="Settings">${IC.gear}</button>` });
+  let h = nav("Summary", { right: watchBtn() + syncBtn() + `<button class="navbtn pfbtn" data-a="openBadges" aria-label="Profile"><span class="pfav">${esc(((S.settings.name || "Me").trim()[0] || "M").toUpperCase())}</span></button><button class="navbtn" data-a="openSettings" aria-label="Settings">${IC.gear}</button>` });
   h += `<div class="large">Summary</div><div class="subhead">${fmtDay(sumDay)}${d.watch ? " · ⌚ watch data" : ""}</div>`;
   const sel = parseKey(sumDay), monday = addDays(sumDay, -((sel.getDay() + 6) % 7));
   h += watchCard() + syncCard();
@@ -1977,6 +1980,7 @@ function syncState() {
   return { lvl: "bad", short: `Backed up ${ago(last)}`, text: `Last backup ${src} was ${ago(last)} — back up now.` };
 }
 const syncBtn = () => { const s = syncState(); return `<button class="navbtn syncdot ${s.lvl}" data-a="syncInfo" aria-label="${esc(s.short)}">${IC.cloud}</button>`; };
+const watchBtn = () => { const w = watchState(), l = w ? w.lvl : "off"; return `<button class="navbtn wdot ${l}" data-a="watchInfo" aria-label="Watch sync: ${l}">${IC.watch}</button>`; };
 function refreshSync() { $$(".syncdot").forEach(b => { const s = syncState(); b.className = `navbtn syncdot ${s.lvl}`; }); }
 // did last night's steps/calories sync arrive?
 function watchState() {
@@ -3105,6 +3109,7 @@ const A = {
   openSettings: () => push("settings"),
   openGuide: () => { if (tab !== "sum") switchTab("sum"); push("guide"); },
   syncNow: () => syncGist(true),
+  watchInfo: () => { const w = watchState(); if (!w) { alertBox({ title: "Watch sync not set up", msg: "Follow the Shortcut guide to send steps and calories from your watch each night." }); return; } const lw = Object.entries(S.health).filter(([, v]) => v && v.src === "watch").sort().pop(); const last = lw ? `Latest data: ${fmtDay(lw[0])} — ${fmtN(lw[1].steps)} steps, ${lw[1].active != null ? fmtN(lw[1].active) + " active kcal" : "no active kcal"}.` : ""; if (w.lvl === "ok") alertBox({ title: "Watch sync OK ⌚", msg: last }); else { S.settings.watchWarnOk = ""; save(); rerender(); alertBox({ title: w.title, msg: `${w.text} ${last}` }); } },
   watchOk: () => { const w = watchState(); if (w) S.settings.watchWarnOk = w.day; save(); rerender(); },
   watchFix: async () => { const k = await actionSheet("Watch sync didn't arrive", [{ t: "Run the Shortcut now on this iPhone" }, { t: "Open the setup guide" }, { t: "Enter yesterday's numbers by hand" }]); if (k === 0) location.href = "shortcuts://"; else if (k === 1) A.openGuide(); else if (k === 2) healthSheet(addDays(dkey(), -1)); },
   async logWeight() { const last = Object.entries(S.body).sort().pop(); const v = await ask("Body weight today (kg)", last ? last[1] : S.settings.bodyWeight); if (v == null) return; const n = num(v); if (n > 20 && n < 400) { S.body[dkey()] = r1(n); S.settings.bodyWeight = r1(n); save(); rerender(); } },
