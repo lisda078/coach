@@ -291,6 +291,14 @@ textarea.note{width:100%;border:0;background:var(--card);border-radius:var(--r);
 .seg.seg3{display:grid;grid-template-columns:repeat(3,1fr);gap:2px}
 .seg.seg3 button{font-size:14px;padding:7px 4px}
 
+.minibtn{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 16px;border-radius:17px;background:var(--fill);color:var(--blue);font-size:15px;font-weight:600}
+.minibtn svg{width:14px;height:14px}
+.rcompact{min-height:0;padding-top:8px;padding-bottom:8px}
+.rcompact .t{font-size:16px}
+.rcompact .s{font-size:13px}
+.playmini{width:34px;height:34px;border-radius:17px;background:var(--fill);color:var(--blue);display:grid;place-items:center;flex:none}
+.playmini svg{width:13px;height:13px;margin-left:2px}
+
 /* iOS action sheet */
 .aswrap{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.45);display:flex;flex-direction:column;justify-content:flex-end;
   padding:0 8px calc(8px + var(--safe-b));animation:fade .22s}
