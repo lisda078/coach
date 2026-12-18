@@ -2105,7 +2105,6 @@ const A = {
   tabMove: d => { const o = tabOrder(), i = o.indexOf(d.k), j = i + (+d.dir); if (j < 0 || j >= o.length) return; [o[i], o[j]] = [o[j], o[i]]; tabCfg().order = o; save(); applyTabs(); rerender(); },
   tabToggle: d => { const c = tabCfg(), i = c.hide.indexOf(d.k); if (i >= 0) c.hide.splice(i, 1); else { if (tabOrder().filter(tabShown).length <= 1) return; c.hide.push(d.k); } save(); const was = tab; applyTabs(); if (was !== tab) { const st = stacks[was]; stacks[tab] = [stacks[tab][0], ...st.slice(1)]; stacks[was] = [stacks[was][0]]; } render(); },
   openGymEq: () => push("gymEq"),
-  async badgeReset() { if (!(await confirmBox("Start the badges over?", "All badges lock again and only what you do from today counts.", "Start over"))) return; S.badges = []; S.settings.badgeSince = Date.now(); S.settings.levelUpsBase = S.levelUps || 0; save(); rerender(); },
   openRoutinesList: () => push("routinesList"),
   nudgeAdd: d => { const m = (S.savedMeals || []).find(x => x.id === d.id); if (m) { const prev = foodDay; foodDay = dkey(); logRoutineMeal(m, d.k).finally(() => { foodDay = prev; rerender(); }); } },
   nudgeOff: d => { const day = dkey(), o = S.nudgeOff = S.nudgeOff || {}; Object.keys(o).forEach(k => { if (k < addDays(day, -2)) delete o[k]; }); (o[day] = o[day] || []).push(d.k); save(); rerender(); },
@@ -2616,7 +2615,7 @@ SCR.profile = () => {
     const list = BADGES.filter(b => b[5] === c), got = list.filter(b => have.has(b[0])).length;
     h += `<div class="sechead"><span>${label}</span><span>${got}/${list.length}</span></div><div class="sec badgegrid">${list.map(([id, ic, nm, desc, f]) => { const [v, goal] = f(st), on = have.has(id), pc = Math.min(1, v / goal); return `<div class="badge2 ${on ? "on" : ""}" data-a="badgeInfo" data-id="${id}"><div class="bi">${ic}</div><div class="bn">${esc(nm)}</div><div class="bd">${esc(desc)}</div>${on ? `<div class="bdone">✓ ${S.badgeAt?.[id] ? new Date(S.badgeAt[id]).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "unlocked"}</div>` : `<div class="bp"><i style="width:${Math.round(pc * 100)}%"></i></div>`}</div>`; }).join("")}</div>`;
   });
-  h += `<div class="sec"><div class="secfoot center">Counting since ${S.settings.badgeSince ? new Date(S.settings.badgeSince).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "the start"} · your imported history doesn't count.</div><div class="group">${row({ t: "Start over", s: "Lock all badges and count from today", a: "badgeReset", cls: "danger" })}</div></div>`;
+  h += `<div class="sec"><div class="secfoot center">Counting since ${S.settings.badgeSince ? new Date(S.settings.badgeSince).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "the start"} · your imported history doesn't count.</div></div>`;
   return h;
 };
 SCR.badges = SCR.profile;
