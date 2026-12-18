@@ -1464,12 +1464,32 @@ const SLOT_ORDER = { breakfast: 0, morning: 1, lunch: 2, pretrain: 3, dinner: 4,
 // always in the order of the day (breakfast → … → snacks); arrows only reorder meals within the same meal time
 const routineMeals = () => [...(S.savedMeals || [])].sort((a, b) => (SLOT_ORDER[a.slot] ?? 6) - (SLOT_ORDER[b.slot] ?? 6) || (a.order ?? 99) - (b.order ?? 99));
 const mealLoggedOn = (m, day) => (S.meals[day] || []).some(i => i.mealId === m.id);
+/* menus (folders): "Gym day", "No gym day"… — the card picks today's automatically */
+function menus() { if (!S.menus || !S.menus.length) S.menus = [{ id: "gym", name: "Gym day" }, { id: "rest", name: "No gym day" }]; return S.menus; }
+const menuOf = m => m.menu && menus().some(x => x.id === m.menu) ? m.menu : menus()[0].id;
+const menuName = id => (menus().find(x => x.id === id) || menus()[0]).name;
+function isGymDay(day) { const r = (S.plan || {})[parseKey(day).getDay()]; return S.workouts.some(w => w.date === day) || !!(r && S.routines.some(x => x.id === r)); }
+// override you picked > the menu of the routine meal you logged last that day > the plan
+function dayMenu(day) {
+  const ov = (S.menuDay || {})[day]; if (ov && menus().some(x => x.id === ov)) return { id: ov, why: "you picked it" };
+  const L = (S.meals[day] || []).filter(i => i.mealId), last = L[L.length - 1], lm = last && (S.savedMeals || []).find(m => m.id === last.mealId);
+  if (lm && menuOf(lm) !== planMenu(day)) return { id: menuOf(lm), why: `you had ${lm.name}` };
+  const p = planMenu(day); return { id: p, why: p === "gym" ? (S.workouts.some(w => w.date === day) ? "you trained today" : `training day in your plan`) : "rest day in your plan" };
+}
+function planMenu(day) { const ids = menus().map(x => x.id); return isGymDay(day) ? (ids.includes("gym") ? "gym" : ids[0]) : (ids.includes("rest") ? "rest" : ids[0]); }
+let routineShowAll = false;
 function routineCard() {
-  const ms = routineMeals(); if (!ms.length) return `<div class="sechead"><span>My food routine</span></div><div class="sec"><div class="group">${row({ ico: "list", bg: "var(--orange)", t: "Set up your food routine", s: "Your usual meals, added in one tap", a: "openFoodRoutine", chev: 1 })}</div></div>`;
-  const done = ms.filter(m => mealLoggedOn(m, foodDay)).length;
-  return `<div class="sechead"><span>My food routine</span><span>${done}/${ms.length} today</span></div><div class="sec"><div class="group">${ms.map(m => { const t = mealTotals(m), sv = Math.max(1, +m.servings || 1), on = mealLoggedOn(m, foodDay);
-    return `<div class="row ind ${on ? "dimrow" : ""}" data-a="routineTap" data-id="${m.id}" style="cursor:pointer">${foodThumb({ photo: m.photo, name: m.name }, 44)}<div class="grow"><div class="t ell">${esc(m.name)}</div><div class="s ell">${fmtN(t.k / sv)} kcal · P ${Math.round(t.p / sv)} · ${MEALS.find(x => x[0] === m.slot)?.[1] || "any time"}${m.items.some(i => i.flex) ? " · 🥦 pick veg" : ""}</div></div>${on ? `<span class="addedchip">${IC.check}</span>` : `<button class="addchip" data-a="routineAdd" data-id="${m.id}">Add</button>`}</div>`; }).join("")}
-    ${row({ t: "Edit my routine", a: "openFoodRoutine", cls: "link" })}</div></div>`;
+  const all = routineMeals(); if (!all.length) return `<div class="sechead"><span>My food routine</span></div><div class="sec"><div class="group">${row({ ico: "list", bg: "var(--orange)", t: "Set up your food routine", s: "Your usual meals, added in one tap", a: "openFoodRoutine", chev: 1 })}</div></div>`;
+  const dm = dayMenu(foodDay), mine = all.filter(m => menuOf(m) === dm.id), others = all.filter(m => menuOf(m) !== dm.id);
+  const done = mine.filter(m => mealLoggedOn(m, foodDay)).length;
+  const line = m => { const t = mealTotals(m), sv = Math.max(1, +m.servings || 1), on = mealLoggedOn(m, foodDay);
+    return `<div class="row ind ${on ? "dimrow" : ""}" data-a="routineTap" data-id="${m.id}" style="cursor:pointer">${foodThumb({ photo: m.photo, name: m.name }, 44)}<div class="grow"><div class="t ell">${esc(m.name)}</div><div class="s ell">${fmtN(t.k / sv)} kcal · P ${Math.round(t.p / sv)} · ${MEALS.find(x => x[0] === m.slot)?.[1] || "any time"}${m.items.some(i => i.flex) ? " · 🥦 pick veg" : ""}</div></div>${on ? `<span class="addedchip">${IC.check}</span>` : `<button class="addchip" data-a="routineAdd" data-id="${m.id}">Add</button>`}</div>`; };
+  let h = `<div class="sechead"><span>My food routine</span><span>${done}/${mine.length} ${foodDay === dkey() ? "today" : "this day"}</span></div>`;
+  if (menus().length > 1) h += `<div class="seg">${menus().map(x => `<button class="${x.id === dm.id ? "on" : ""}" data-a="menuPick" data-k="${x.id}">${esc(x.name)}</button>`).join("")}</div>`;
+  h += `<div class="sec"><div class="group">${mine.map(line).join("") || `<div class="empty" style="padding:18px 16px">No meals in “${esc(menuName(dm.id))}” yet.</div>`}`;
+  if (others.length) h += routineShowAll ? `${row({ t: "Hide other menus", a: "routineAll", cls: "link" })}</div></div><div class="sechead"><span>Other menus</span></div><div class="sec"><div class="group">${others.map(line).join("")}` : row({ t: `Show other menus (${others.length})`, a: "routineAll", cls: "link" });
+  h += `${row({ t: "Edit my routine", a: "openFoodRoutine", cls: "link" })}</div><div class="secfoot">${esc(menuName(dm.id))} — ${esc(dm.why)}.${(S.menuDay || {})[foodDay] ? ` <a href="#" data-a="menuAuto" style="color:var(--blue)">Back to automatic</a>` : ""}</div></div>`;
+  return h;
 }
 // fill flexible slots (vegetables…) for today, then log the meal as one entry
 async function resolveFlex(m) {
@@ -1498,8 +1518,9 @@ function mealEntry(m, items, slot) {
 async function logRoutineMeal(m, slot, adjust) {
   let items = await resolveFlex(m); if (!items) return;
   if (adjust) { const ok = await new Promise(res => { const sh = mealBuilder({ ...m, items }, { mode: "once", onSave: mm => { items = mm.items; res(true); } }); sh.onClose = () => setTimeout(() => res(false), 0); }); if (!ok) return; }
-  const e = mealEntry(m, items, slot); (S.meals[foodDay] = S.meals[foodDay] || []).push(e); save(); rerender();
-  toastUndo(`${m.name} added`, () => { S.meals[foodDay] = (S.meals[foodDay] || []).filter(x => x.id !== e.id); save(); rerender(); }); celebrate(checkBadges());
+  const before = dayMenu(foodDay).id;
+  const e = mealEntry(m, items, slot); (S.meals[foodDay] = S.meals[foodDay] || []).push(e); if (S.menuDay && S.menuDay[foodDay] && S.menuDay[foodDay] !== menuOf(m)) delete S.menuDay[foodDay]; save(); rerender();
+  toastUndo(menuOf(m) !== before ? `${m.name} added — showing ${menuName(menuOf(m))} meals now` : `${m.name} added`, () => { S.meals[foodDay] = (S.meals[foodDay] || []).filter(x => x.id !== e.id); save(); rerender(); }); celebrate(checkBadges());
 }
 // starter: build the usual day from what's in your database (names you already use win)
 function starterRoutine() {
@@ -1513,7 +1534,7 @@ function starterRoutine() {
     { name: "Meat, rice & veg", slot: "lunch", items: [I(meat, 140), I(rice, 130), veg(100)] },
     { name: "Pre-training oats", slot: "pretrain", items: [I(oats, 25), I(milk, 200), I(whey, 25)] },
     { name: "Salmon, rice & veg", slot: "dinner", items: [I(salmon, 130), I(rice, 110), veg(100)] },
-  ].map((m, i) => ({ id: uid(), servings: 1, order: i, ...m, items: m.items.filter(Boolean) }));
+  ].map((m, i) => ({ id: uid(), servings: 1, order: i, menu: "gym", ...m, items: m.items.filter(Boolean) }));
 }
 
 /* ---- My foods & meals screen ---- */
@@ -1526,10 +1547,12 @@ SCR.myFoods = () => {
   if (myTab === "foods") {
     h += `<div class="search">${IC.search}<input data-i="mySearch" placeholder="Search my foods" value="${esc(myQ)}" autocomplete="off"></div><div id="mylist">${myFoodsList()}</div>`;
   } else {
-    const ms = routineMeals();
-    h += `<div class="sec"><div class="group">${ms.map((m, i) => { const t = mealTotals(m), sv = Math.max(1, +m.servings || 1); return `<button class="row ind swipe" data-a="mealEdit" data-id="${m.id}" data-sdel="mealDel">${foodThumb({ photo: m.photo, name: m.name }, 44)}<div class="grow"><div class="t ell">${esc(m.name)}</div><div class="s ell">${MEALS.find(x => x[0] === m.slot)?.[1] || "Any time"} · ${fmtN(t.k / sv)} kcal · P ${Math.round(t.p / sv)} · C ${Math.round(t.c / sv)} · F ${Math.round(t.f / sv)}${sv > 1 ? ` · per portion` : ""}</div></div><span style="display:flex"><span class="navbtn tight" data-a="mealMove" data-id="${m.id}" data-dir="-1" ${i ? "" : 'style="opacity:.25"'}>${IC.up}</span><span class="navbtn tight" data-a="mealMove" data-id="${m.id}" data-dir="1" ${i < ms.length - 1 ? "" : 'style="opacity:.25"'}>${IC.down}</span></span></button>`; }).join("") || `<div class="empty" style="padding:22px 16px">No meals yet.</div>`}
-      ${row({ t: "New meal", a: "mealEdit", cls: "link", lead: `<span class="ico" style="background:var(--green)">${IC.plus}</span>` })}${!ms.length ? row({ t: "Start from my usual day", s: "Oats & milk · yogurt bowl · meat, rice & veg · pre-training oats · salmon, rice & veg", a: "routineStarter", cls: "link", lead: `<span class="ico" style="background:var(--orange)">${IC.spark}</span>` }) : ""}</div>
-      <div class="secfoot">Each meal is added as one line with its name and photo. Vegetables are a flexible slot — you pick what you had each time. Meals are listed in the order of your day; the arrows swap meals that share a meal time.</div></div>`;
+    const msAll = routineMeals();
+    menus().forEach(mn => { const ms = msAll.filter(m => menuOf(m) === mn.id);
+    h += `<div class="sechead"><span>${esc(mn.name)}</span><button class="mealmore" data-a="menuMenu" data-k="${mn.id}">•••</button></div><div class="sec"><div class="group">${ms.map((m, i) => { const t = mealTotals(m), sv = Math.max(1, +m.servings || 1); return `<button class="row ind swipe" data-a="mealEdit" data-id="${m.id}" data-sdel="mealDel">${foodThumb({ photo: m.photo, name: m.name }, 44)}<div class="grow"><div class="t ell">${esc(m.name)}</div><div class="s ell">${MEALS.find(x => x[0] === m.slot)?.[1] || "Any time"} · ${fmtN(t.k / sv)} kcal · P ${Math.round(t.p / sv)} · C ${Math.round(t.c / sv)} · F ${Math.round(t.f / sv)}${sv > 1 ? ` · per portion` : ""}</div></div><span style="display:flex"><span class="navbtn tight" data-a="mealMove" data-id="${m.id}" data-dir="-1" ${i ? "" : 'style="opacity:.25"'}>${IC.up}</span><span class="navbtn tight" data-a="mealMove" data-id="${m.id}" data-dir="1" ${i < ms.length - 1 ? "" : 'style="opacity:.25"'}>${IC.down}</span></span></button>`; }).join("") || `<div class="empty" style="padding:22px 16px">No meals yet.</div>`}
+      ${row({ t: `New ${mn.name.toLowerCase()} meal`, a: "mealEdit", d: { menu: mn.id }, cls: "link", lead: `<span class="ico" style="background:var(--green)">${IC.plus}</span>` })}${!msAll.length && mn === menus()[0] ? row({ t: "Start from my usual day", s: "Oats & milk · yogurt bowl · meat, rice & veg · pre-training oats · salmon, rice & veg", a: "routineStarter", cls: "link", lead: `<span class="ico" style="background:var(--orange)">${IC.spark}</span>` }) : ""}</div>
+      </div>`; });
+    h += `<div class="sec"><div class="group">${row({ t: "New menu (folder)", a: "menuNew", cls: "link", lead: `<span class="ico" style="background:var(--indigo)">${IC.plus}</span>` })}</div><div class="secfoot">The Food page shows the right menu by itself: “Gym day” on training days from your weekly plan (or when you've trained), “No gym day” otherwise — and if you log a meal from another menu, it follows you for the rest of the day. Vegetables are a flexible slot you pick each time.</div></div>`;
   }
   return h;
 };
@@ -1547,6 +1570,7 @@ function mealBuilder(m, opt = {}) {
     let h = `<div class="grab"></div><div class="sheethead"><button class="navbtn" data-a="closeSheet">Cancel</button><div class="ttl">${once ? "Just this time" : st.isNew ? "New meal" : "Edit meal"}</div><button class="navbtn bold" data-a="mealSave">${once ? "Add" : "Save"}</button></div>`;
     if (!once) {
       h += `<div class="pfhead"><button class="pfphoto" data-a="mealPhoto">${M.photo ? foodThumb({ photo: M.photo }, 96) : `<span>${IC.camera}<br>Meal<br>photo</span>`}</button><div style="flex:1;min-width:0"><input class="pfname" data-pm="name" value="${esc(M.name)}" placeholder="Meal name"><div class="muted" style="font-size:14px;margin-top:4px">Shown as one line with this photo when you log it.</div></div></div>`;
+      if (menus().length > 1) h += `<div class="sechead"><span>Menu</span></div><div class="seg">${menus().map(x => `<button class="${menuOf(M) === x.id ? "on" : ""}" data-a="mealMenu" data-k="${x.id}">${esc(x.name)}</button>`).join("")}</div>`;
       h += `<div class="sechead"><span>Usually eaten at</span></div><div class="seg seg3">${MEALS.map(([k, l]) => `<button class="${M.slot === k ? "on" : ""}" data-a="mealSlot" data-k="${k}">${l}</button>`).join("")}</div>`;
       h += `<div class="sec"><div class="group">${row({ t: "Portions this makes", s: "More than 1 for batch cooking", tail: stepper("mealSv", "x", sv) })}</div></div>`;
     } else h += `<div class="sec"><div class="secfoot" style="padding-top:0">Change amounts for today only — your saved meal stays the same.</div></div>`;
@@ -1913,7 +1937,13 @@ const A = {
   async myAdd() { const k = await actionSheet("Add to My foods", [{ t: "Scan a barcode" }, { t: "From a nutrition label" }, { t: "Create a food by hand" }, { t: "Build a meal" }]); if (k === 0) barcodeOpen(); if (k === 1) scanLabel(); if (k === 2) productEditor({}, { isNew: true }); if (k === 3) mealBuilder(); },
   myEdit: d => { const f = S.customFoods.find(x => (x.id || x.name) === d.id); if (f) { if (!f.id) f.id = uid(); productEditor(f, { isNew: false }); } },
   myDel: d => { const i = S.customFoods.findIndex(x => (x.id || x.name) === d.id); if (i < 0) return; const [f] = S.customFoods.splice(i, 1); save(); rerender(); toastUndo(`${f.name} deleted`, () => { S.customFoods.splice(i, 0, f); save(); rerender(); }); },
-  mealEdit: d => mealBuilder(d.id ? (S.savedMeals || []).find(x => x.id === d.id) : null),
+  mealEdit: d => { if (d.id) { mealBuilder((S.savedMeals || []).find(x => x.id === d.id)); return; } const sh = mealBuilder(null); sh.st.m.menu = d.menu || dayMenu(dkey()).id; sh.refresh(); },
+  mealMenu: d => { const sh = topSheet(); sh.st.m.menu = d.k; sh.refresh(); },
+  menuPick: d => { (S.menuDay = S.menuDay || {})[foodDay] = d.k; save(); rerender(); },
+  menuAuto: () => { if (S.menuDay) delete S.menuDay[foodDay]; save(); rerender(); },
+  routineAll: () => { routineShowAll = !routineShowAll; rerender(); },
+  async menuNew() { const n = await ask("Menu name", "", { mode: "text", ph: "e.g. Weekend, Cheat day" }); if (!n || !n.trim()) return; menus().push({ id: "m" + uid(), name: n.trim().slice(0, 20) }); save(); rerender(); },
+  async menuMenu(d) { const mn = menus().find(x => x.id === d.k); if (!mn) return; const k = await actionSheet(mn.name, [{ t: "Rename" }, ...(menus().length > 1 ? [{ t: "Delete menu (meals move to another)", d: true }] : [])]); if (k === 0) { const n = await ask("Rename menu", mn.name, { mode: "text" }); if (n && n.trim()) { mn.name = n.trim().slice(0, 20); save(); rerender(); } } if (k === 1) { if (!(await confirmBox(`Delete “${mn.name}”?`, "Its meals move to the first other menu.", "Delete"))) return; S.menus = menus().filter(x => x !== mn); (S.savedMeals || []).forEach(m => { if (m.menu === mn.id) m.menu = S.menus[0].id; }); save(); rerender(); } },
   mealDel: d => { const L = S.savedMeals || [], i = L.findIndex(x => x.id === d.id); if (i < 0) return; const [m] = L.splice(i, 1); save(); rerender(); toastUndo(`${m.name} deleted`, () => { L.splice(i, 0, m); save(); rerender(); }); },
   mealAddItem: () => { const sh = topSheet(); foodPicker(f => { sh.st.m.items.push({ name: f.name, kcal100: f.kcal100, p100: f.p100, c100: f.c100, f100: f.f100, grams: f.grams, ...(f.unit ? { unit: f.unit } : {}), ...(f.fid ? { fid: f.fid } : {}) }); rememberFood(f); sh.refresh(); }); },
   async mealItem(d) { const sh = topSheet(), it = sh.st.m.items[+d.k]; if (!it) return;
@@ -3186,6 +3216,7 @@ function boot() {
   syncGist(false);
   setTimeout(cloudInit, 50);
   edgeSwipeBack(); rowSwipe(); fixViewport();
+  if (!S.settings.menusV1) { menus(); (S.savedMeals || []).forEach(m => { if (!m.menu) m.menu = /no gym|rest/i.test(m.name) ? "rest" : "gym"; }); S.settings.menusV1 = 1; save(); }
   if (!S.settings.mealsV2) { const mv = { "Greek yogurt bowl": "morning", "Pre-training oats": "pretrain" }; (S.savedMeals || []).forEach(m => { if (mv[m.name] && m.slot === "snack") { m.slot = mv[m.name]; Object.values(S.meals).forEach(L => L.forEach(i => { if (i.mealId === m.id && i.meal === "snack") i.meal = m.slot; })); } }); S.settings.mealsV2 = 1; save(); }
   try { Object.keys(S.portions || {}).forEach(k => { S.portions[k] = cleanPortions(S.portions[k].filter(p => !(p.g === 100 && /^1 serving/.test(p.label)))); if (!S.portions[k].length) delete S.portions[k]; }); save(); } catch (e) { } addEventListener("online", refreshSync); addEventListener("offline", refreshSync); applyTheme(); try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme); } catch (e) { }
   checkUpdate(); document.addEventListener("visibilitychange", () => { if (!document.hidden) checkUpdate(); });
