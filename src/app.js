@@ -1055,6 +1055,7 @@ SCR.settings = () => {
    </div></div><div class="seg">${[["build", "Build muscle"], ["maintain", "Maintain"], ["lose", "Lose fat"]].map(([k, l]) => `<button class="${g.goal === k ? "on" : ""}" data-a="setGoal" data-k="${k}">${l}</button>`).join("")}</div>
    <div class="sec"><div class="group">
    ${row({ t: "Daily calories", tail: inp("kcalGoal", g.kcalGoal, "numeric", "kcal") })}
+   ${row({ t: "Recalculate my calorie goal", s: "From your body weight, burn and your planned meals", a: "recalcGoal", cls: "link" })}
    ${row({ t: "Protein", tail: inp("proteinGoal", g.proteinGoal, "numeric", "g") })}
    ${row({ t: "Rest days: eat less", s: `${fmtN(g.kcalGoal - (+(g.restDrop ?? 300)))} kcal on No gym days (fewer carbs, same protein)`, tail: inp("restDrop", g.restDrop ?? 300, "numeric", "kcal") })}
    ${row({ t: "Steps", tail: inp("stepGoal", g.stepGoal, "numeric") })}
@@ -2222,6 +2223,15 @@ const A = {
     if ((S.meals[foodDay] || []).length) { opts.push({ t: "Update the day with my latest food values" }); acts.push(() => A.refreshFood()); }
     if (!opts.length) { toast(`No ${label.toLowerCase()} in the last two weeks to copy`); return; }
     const i = await actionSheet(`${label} · copy`, opts); if (i >= 0) acts[i]();
+  },
+  async recalcGoal() {
+    const r = goalCalc(), g = S.settings, [lo, hi] = goalBand(), goalTxt = { build: "muscle growth", maintain: "maintenance", lose: "fat loss" }[g.goal] || "your goal";
+    const diff = r.plan ? Math.round(r.plan.k - r.gym) : null;
+    const msg = `<b>Gym day: ${fmtN(r.gym)} kcal</b><br>${fmtN(r.rest)} resting + ${fmtN(r.gymActive)} active + ${r.mid > 0 ? "+" : ""}${r.mid} for ${goalTxt}<br><br><b>No gym day: ${fmtN(r.off)} kcal</b><br>${fmtN(r.rest)} resting + ${fmtN(r.offActive)} active + ${r.mid > 0 ? "+" : ""}${r.mid}<br><br>Protein: ${Math.round(r.bw * 2)} g (2 g/kg at ${r1(r.bw)} kg)` +
+      (r.plan ? `<br><br><b>Your perfect gym day (${esc(r.planName)} meals)</b><br>${fmtN(r.plan.k)} kcal · P ${Math.round(r.plan.p)} · C ${Math.round(r.plan.c)} · F ${Math.round(r.plan.f)}<br>${Math.abs(diff) <= 100 ? "Matches the goal ✓" : diff > 0 ? `${fmtN(diff)} kcal above the goal` : `${fmtN(-diff)} kcal short — room for a snack`}` : "") +
+      `<br><br><span style="opacity:.7">Now: ${fmtN(g.kcalGoal)} kcal · ${g.proteinGoal} g protein. ${r.src}</span>`;
+    const a = await alertBox({ title: "Your calorie goal", msg, html: true, buttons: [{ t: "Keep current" }, { t: "Use new goal", b: true }] });
+    if (a.i === 1) { g.kcalGoal = r.gym; g.restDrop = Math.max(0, r.gym - r.off); g.proteinGoal = Math.round(r.bw * 2); save(); rerender(); toast(`Goal set: ${fmtN(r.gym)} kcal gym days · ${fmtN(r.off)} rest days`); }
   },
   refreshFood: () => { const r = refreshDayFood(foodDay); toast(r.changed ? `${r.changed} item${r.changed > 1 ? "s" : ""} updated · ${fmtN(r.before)} → ${fmtN(r.after)} kcal` : "Everything already matches your foods"); rerender(); },
   async copyDayMenu() {
@@ -3627,3 +3637,23 @@ function refreshDayFood(day) {
 }
 // one-time refresh of today after the food values were re-scanned
 try { if (!S.settings.foodRefresh1) { S.settings.foodRefresh1 = 1; const r = refreshDayFood(dkey()); save(); if (r.changed) setTimeout(() => { toast(`Today updated: ${r.changed} item${r.changed > 1 ? "s" : ""} · ${fmtN(r.before)} → ${fmtN(r.after)} kcal`); rerender(); }, 1200); } } catch (e) { }
+
+// calorie goal from measured burn (watch when available) + the goal's surplus/deficit, and the planned meals' total
+function goalCalc() {
+  const g = S.settings, bw = g.bodyWeight || 75, [lo, hi] = goalBand(), mid = Math.round((lo + hi) / 2 / 10) * 10, today = dkey();
+  const days = Array.from({ length: 21 }, (_, i) => addDays(today, -(i + 1)));
+  const wDay = new Set((S.workouts || []).map(w => (w.date || "").slice(0, 10) || dkey(new Date(w.start))));
+  const wat = days.map(k => [k, S.health[k]]).filter(([, h]) => h && h.src === "watch");
+  const restW = wat.map(([, h]) => h.resting).filter(x => x > 800), rest = restW.length >= 3 ? median(restW) : (g.restingEst || 1750);
+  const gymW = wat.filter(([k, h]) => wDay.has(k) && h.active > 0).map(([, h]) => h.active), offW = wat.filter(([k, h]) => !wDay.has(k) && h.active > 0).map(([, h]) => h.active);
+  const lastW = (S.workouts || []).filter(w => w.end).slice(-10).map(w => trainingKcal(w)).filter(x => x > 0);
+  const gymActive = gymW.length >= 3 ? median(gymW) : (lastW.length ? median(lastW) : 500) + 250, offActive = offW.length >= 3 ? median(offW) : 250;
+  const rnd = x => Math.round(x / 10) * 10;
+  const src = gymW.length >= 3 || restW.length >= 3 ? "Based on your watch data from the last 3 weeks." : "Based on your workouts and estimates — gets more accurate once watch data comes in.";
+  // perfect day = the gym-day menu's routine meals, one per meal slot
+  let plan = null, planName = "";
+  try { const mid0 = (menus().find(m => /gym/i.test(m.name) && !/no/i.test(m.name)) || menus()[0]); planName = mid0.name; const seen = new Set(), t = { k: 0, p: 0, c: 0, f: 0 };
+    routineMeals().filter(m => menuOf(m) === mid0.id).forEach(m => { if (seen.has(m.slot)) return; seen.add(m.slot); const x = mealTotals(m), sv = Math.max(1, +m.servings || 1); t.k += x.k / sv; t.p += x.p / sv; t.c += x.c / sv; t.f += x.f / sv; });
+    if (seen.size) plan = t; } catch (e) { }
+  return { bw, rest: rnd(rest), gymActive: rnd(gymActive), offActive: rnd(offActive), mid, gym: rnd(rest + gymActive + mid), off: rnd(rest + offActive + mid), plan, planName, src };
+}
