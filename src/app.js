@@ -2103,6 +2103,7 @@ const A = {
   tabMove: d => { const o = tabOrder(), i = o.indexOf(d.k), j = i + (+d.dir); if (j < 0 || j >= o.length) return; [o[i], o[j]] = [o[j], o[i]]; tabCfg().order = o; save(); applyTabs(); rerender(); },
   tabToggle: d => { const c = tabCfg(), i = c.hide.indexOf(d.k); if (i >= 0) c.hide.splice(i, 1); else { if (tabOrder().filter(tabShown).length <= 1) return; c.hide.push(d.k); } save(); const was = tab; applyTabs(); if (was !== tab) { const st = stacks[was]; stacks[tab] = [stacks[tab][0], ...st.slice(1)]; stacks[was] = [stacks[was][0]]; } render(); },
   openGymEq: () => push("gymEq"),
+  async badgeReset() { if (!(await confirmBox("Start the badges over?", "All badges lock again and only what you do from today counts.", "Start over"))) return; S.badges = []; S.settings.badgeSince = Date.now(); S.settings.levelUpsBase = S.levelUps || 0; save(); rerender(); },
   openRoutinesList: () => push("routinesList"),
   nudgeAdd: d => { const m = (S.savedMeals || []).find(x => x.id === d.id); if (m) { const prev = foodDay; foodDay = dkey(); logRoutineMeal(m, d.k).finally(() => { foodDay = prev; rerender(); }); } },
   nudgeOff: d => { const day = dkey(), o = S.nudgeOff = S.nudgeOff || {}; Object.keys(o).forEach(k => { if (k < addDays(day, -2)) delete o[k]; }); (o[day] = o[day] || []).push(d.k); save(); rerender(); },
@@ -2474,15 +2475,17 @@ function proteinTip(k) {
 }
 
 /* ============ badges & celebrations ============ */
+// badges only count what you do from the reset on (imported history doesn't count)
 function statsAll() {
-  const totalKg = S.workouts.reduce((a, w) => a + wVol(w), 0), prs = S.workouts.reduce((a, w) => a + (w.prs || 0), 0);
-  const weeks = [...new Set(S.workouts.map(w => { const d = parseKey(w.date); return dkey(new Date(d.getFullYear(), d.getMonth(), d.getDate() - (d.getDay() + 6) % 7)); }))].sort();
+  const since = S.settings.badgeSince || 0, sinceDay = since ? dkey(new Date(since)) : "", WS = S.workouts.filter(w => w.start >= since);
+  const totalKg = WS.reduce((a, w) => a + wVol(w), 0), prs = WS.reduce((a, w) => a + (w.prs || 0), 0);
+  const weeks = [...new Set(WS.map(w => { const d = parseKey(w.date); return dkey(new Date(d.getFullYear(), d.getMonth(), d.getDate() - (d.getDay() + 6) % 7)); }))].sort();
   let streak = 0, run = 0, prev = null; weeks.forEach(k => { run = prev && addDays(prev, 7) === k ? run + 1 : 1; streak = Math.max(streak, run); prev = k; });
-  const foodDays = Object.keys(S.meals).filter(k => (S.meals[k] || []).length).sort();
+  const foodDays = Object.keys(S.meals).filter(k => (S.meals[k] || []).length && k >= sinceDay).sort();
   let fRun = 0, fBest = 0, fPrev = null; foodDays.forEach(k => { fRun = fPrev && addDays(fPrev, 1) === k ? fRun + 1 : 1; fBest = Math.max(fBest, fRun); fPrev = k; });
   const protDays = foodDays.filter(k => dayFood(k).p >= S.settings.proteinGoal).length;
-  const early = S.workouts.some(w => new Date(w.start).getHours() < 8);
-  return { n: S.workouts.length, totalKg, prs, streak, fBest, protDays, ups: S.levelUps || 0, early };
+  const early = WS.some(w => new Date(w.start).getHours() < 8);
+  return { n: WS.length, totalKg, prs, streak, fBest, protDays, ups: Math.max(0, (S.levelUps || 0) - (S.settings.levelUpsBase || 0)), early };
 }
 const BADGES = [
   ["first", "🏁", "First rep", "Finish your first workout", s => [s.n, 1]],
@@ -2524,9 +2527,9 @@ function confetti() {
 }
 SCR.badges = () => {
   const st = statsAll(), have = new Set(S.badges || []);
-  let h = nav("Badges", { back: "Workouts" }) + `<div class="large">Badges</div><div class="subhead">${have.size} of ${BADGES.length} unlocked</div><div class="sec badgegrid">`;
+  let h = nav("Badges", { back: "Workouts" }) + `<div class="large">Badges</div><div class="subhead">${have.size} of ${BADGES.length} unlocked${S.settings.badgeSince ? ` · counting since ${new Date(S.settings.badgeSince).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}` : ""}</div><div class="sec badgegrid">`;
   h += BADGES.map(([id, ic, name, desc, f]) => { const [v, goal] = f(st), on = have.has(id) || v >= goal; return `<div class="badge2 ${on ? "on" : ""}"><div class="bi">${ic}</div><div class="bn">${esc(name)}</div><div class="bd">${esc(desc)}</div>${on ? "" : `<div class="bp"><i style="width:${Math.min(100, v / goal * 100)}%"></i></div>`}</div>`; }).join("");
-  return h + `</div>`;
+  return h + `</div><div class="sec"><div class="group">${row({ t: "Start over", s: "Lock all badges and count from today", a: "badgeReset", cls: "danger" })}</div></div>`;
 };
 
 /* ============ share card ============ */
@@ -3316,6 +3319,7 @@ function boot() {
   setTimeout(cloudInit, 50);
   edgeSwipeBack(); rowSwipe(); fixViewport();
   // one-off: build "No gym day" from the Gym day meals — same breakfast & morning snack, 100 g rice at lunch and dinner, 200 g Greek yogurt before training
+  if (!S.settings.badgeResetV1) { S.badges = []; S.settings.badgeSince = Date.now(); S.settings.levelUpsBase = S.levelUps || 0; S.settings.badgeResetV1 = 1; save(); }
   if (!S.settings.restMenuV1) { try {
     menus(); const gym = (S.savedMeals || []).filter(m => menuOf(m) === "gym"), hasRest = (S.savedMeals || []).some(m => menuOf(m) === "rest");
     if (gym.length && !hasRest && menus().some(x => x.id === "rest")) {
