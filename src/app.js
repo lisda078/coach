@@ -1957,7 +1957,8 @@ const A = {
   routineStarter: () => { S.savedMeals = [...(S.savedMeals || []), ...starterRoutine()]; save(); rerender(); toast("Your usual day is set up — tap a meal to check it"); },
   routineAdd: d => { const m = (S.savedMeals || []).find(x => x.id === d.id); if (m) logRoutineMeal(m); },
   async routineTap(d) { const m = (S.savedMeals || []).find(x => x.id === d.id); if (!m) return; const slot = MEALS.find(x => x[0] === m.slot);
-    const k = await actionSheet(m.name, [{ t: `Add${slot ? " to " + slot[1].toLowerCase() : ""}` }, { t: "Change amounts, just this time" }, { t: "Add to another meal time…" }, { t: "Edit this meal" }]);
+    const k = await actionSheet(m.name, [{ t: `Add${slot ? " to " + slot[1].toLowerCase() : ""}` }, { t: "Change amounts, just this time" }, { t: "Add to another meal time…" }, { t: "Edit this meal" }, ...(menus().length > 1 ? [{ t: "Copy to another menu…" }] : [])]);
+    if (k === 4) { const others = menus().filter(x => x.id !== menuOf(m)); const j = others.length === 1 ? 0 : await actionSheet("Copy to", others.map(x => ({ t: x.name }))); if (j >= 0) { const c = JSON.parse(JSON.stringify(m)); c.id = uid(); c.menu = others[j].id; c.name = m.name.replace(new RegExp(menuName(menuOf(m)), "i"), others[j].name); (S.savedMeals = S.savedMeals || []).push(c); save(); rerender(); toast(`Copied to ${others[j].name} — open it there to adjust`); } return; }
     if (k === 0) logRoutineMeal(m); if (k === 1) logRoutineMeal(m, null, true);
     if (k === 2) { const s = await actionSheet("Add to", MEALS.map(([, l]) => ({ t: l }))); if (s >= 0) logRoutineMeal(m, MEALS[s][0]); }
     if (k === 3) mealBuilder(m); },
@@ -3216,6 +3217,24 @@ function boot() {
   syncGist(false);
   setTimeout(cloudInit, 50);
   edgeSwipeBack(); rowSwipe(); fixViewport();
+  // one-off: build "No gym day" from the Gym day meals — same breakfast & morning snack, 100 g rice at lunch and dinner, 200 g Greek yogurt before training
+  if (!S.settings.restMenuV1) { try {
+    menus(); const gym = (S.savedMeals || []).filter(m => menuOf(m) === "gym"), hasRest = (S.savedMeals || []).some(m => menuOf(m) === "rest");
+    if (gym.length && !hasRest && menus().some(x => x.id === "rest")) {
+      const kind = m => /pre|workout|training/i.test(m.name) || m.slot === "pretrain" ? "pre" : /morning|snack/i.test(m.name) || m.slot === "morning" ? "morning" : /lunch/i.test(m.name) || m.slot === "lunch" ? "lunch" : /dinner/i.test(m.name) || m.slot === "dinner" ? "dinner" : /breakfast/i.test(m.name) || m.slot === "breakfast" ? "breakfast" : "other";
+      const yog = gym.flatMap(m => m.items).find(i => /greek|yog|skyr/i.test(i.name)) || allFoods().find(f => /greek yogurt/i.test(f.name));
+      gym.forEach((m, k) => {
+        const c = JSON.parse(JSON.stringify(m)); c.id = uid(); c.menu = "rest"; c.order = m.order ?? k;
+        c.name = /gym day/i.test(m.name) ? m.name.replace(/gym day/i, "No gym day") : `${m.name} (no gym)`;
+        const kd = kind(m);
+        if (kd === "lunch" || kd === "dinner") c.items.forEach(i => { if (/rice|riz/i.test(i.name)) i.grams = 100; });
+        if (kd === "pre" && yog) c.items = [{ name: yog.name, kcal100: yog.kcal100, p100: yog.p100, c100: yog.c100, f100: yog.f100, grams: 200, ...(yog.fid ? { fid: yog.fid } : yog.id ? { fid: yog.id } : {}) }];
+        S.savedMeals.push(c);
+      });
+      setTimeout(() => toast("No gym day menu created from your Gym day meals"), 1500);
+    }
+    S.settings.restMenuV1 = 1; save();
+  } catch (e) { } }
   if (!S.settings.menusV1) { menus(); (S.savedMeals || []).forEach(m => { if (!m.menu) m.menu = /no gym|rest/i.test(m.name) ? "rest" : "gym"; }); S.settings.menusV1 = 1; save(); }
   if (!S.settings.mealsV2) { const mv = { "Greek yogurt bowl": "morning", "Pre-training oats": "pretrain" }; (S.savedMeals || []).forEach(m => { if (mv[m.name] && m.slot === "snack") { m.slot = mv[m.name]; Object.values(S.meals).forEach(L => L.forEach(i => { if (i.mealId === m.id && i.meal === "snack") i.meal = m.slot; })); } }); S.settings.mealsV2 = 1; save(); }
   try { Object.keys(S.portions || {}).forEach(k => { S.portions[k] = cleanPortions(S.portions[k].filter(p => !(p.g === 100 && /^1 serving/.test(p.label)))); if (!S.portions[k].length) delete S.portions[k]; }); save(); } catch (e) { } addEventListener("online", refreshSync); addEventListener("offline", refreshSync); applyTheme(); try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme); } catch (e) { }
