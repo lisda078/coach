@@ -1625,26 +1625,41 @@ function registerSW() { try { if ("serviceWorker" in navigator && location.proto
 
 /* ============ weekly plan ============ */
 const DAYNAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-function planToday() {
-  const t = dkey(), d = new Date().getDay(), rid = (S.plan || {})[d];
-  const r = rid && S.routines.find(x => x.id === rid);
-  const doneToday = S.workouts.some(w => w.date === t);
-  const monday = addDays(t, -((d + 6) % 7)), missed = [];
-  for (let k = monday; k < t; k = addDays(k, 1)) { const wd = parseKey(k).getDay(), pr = (S.plan || {})[wd], rr = pr && S.routines.find(x => x.id === pr); if (rr && !S.workouts.some(w => w.date === k)) missed.push(`${DAYS[wd]} (${rr.name})`); }
-  return { r, doneToday, missed };
+/* Smart week: the plan sets the ORDER of this week's sessions. Whatever you've done since Monday is ticked off
+   in order, and "next" is the first one still open — whatever day it is. Unfinished sessions stay until Sunday;
+   on Monday the week starts again from the first planned routine. */
+function planWeek() {
+  const t = dkey(), d = new Date().getDay(), plan = S.plan || {};
+  const monday = addDays(t, -((d + 6) % 7));
+  const slots = [1, 2, 3, 4, 5, 6, 0].map(wd => ({ wd, r: S.routines.find(x => x.id === plan[wd]) })).filter(s => s.r);
+  const done = S.workouts.filter(w => w.date >= monday && w.date <= t).sort((a, b) => a.start - b.start);
+  const used = new Set();
+  slots.forEach(s => {
+    const w = done.find(w => !used.has(w.id) && (w.routineId === s.r.id || (!w.routineId && w.name === s.r.name)));
+    if (w) { used.add(w.id); s.done = w; }
+  });
+  const next = slots.find(s => !s.done);
+  const todayW = done.filter(w => w.date === t);
+  const restToday = !plan[d] || !S.routines.some(x => x.id === plan[d]);
+  return { slots, next: next && next.r, todayW, restToday, nDone: slots.filter(s => s.done).length };
 }
 SCR.plan = () => {
-  let h = nav("Weekly plan", { back: "Workouts" }) + `<div class="large">Weekly plan</div><div class="subhead">Pick a routine for each training day. The Gym tab then shows what's on today.</div>`;
+  let h = nav("Weekly plan", { back: "Workouts" }) + `<div class="large">Weekly plan</div><div class="subhead">Pick a routine for each training day. This sets the order of your week: if you miss a day, the Gym tab simply offers the next routine you haven't done yet, until Sunday. Every Monday it starts again from the first one.</div>`;
   h += `<div class="sec"><div class="group">${[1, 2, 3, 4, 5, 6, 0].map(d => { const r = S.routines.find(x => x.id === (S.plan || {})[d]); return row({ t: DAYNAMES[d], v: r ? esc(r.name) : `<span class="muted">Rest</span>`, a: "planDay", d: { day: d }, chev: 1 }); }).join("")}</div>${S.routines.length ? "" : `<div class="secfoot">Create a routine first — then you can plan it here.</div>`}</div>`;
   return h;
 };
 function planCard() {
   if (S.active) return "";
-  const { r, doneToday, missed } = planToday(); if (!r && !missed.length) return "";
+  const { slots, next, todayW, restToday, nDone } = planWeek(); if (!slots.length) return "";
   let h = `<div class="sec">`;
-  if (r && doneToday) h += `<div class="coach green"><span class="cicon">${IC.check}</span><div class="cbody"><b>Today: ${esc(r.name)} — done ✓</b><br>Nice. Rest up and eat well.</div></div>`;
-  else if (r) h += `<div class="coach blue"><span class="cicon">${IC.play}</span><div class="cbody"><b>Today: ${esc(r.name)}</b><br>${r.items.length} exercises${dueUps(r) ? ` · ${dueUps(r)} weight increase${dueUps(r) > 1 ? "s" : ""} waiting` : ""}<div class="cact"><button data-a="startRoutine" data-id="${r.id}">Start ${esc(r.name)}</button></div></div></div>`;
-  if (missed.length) h += `<div class="secfoot" style="padding-top:8px">Missed this week: ${esc(missed.join(", "))}</div>`;
+  const ups = next ? dueUps(next) : 0, meta = next ? `${next.items.length} exercises${ups ? ` · ${ups} weight increase${ups > 1 ? "s" : ""} waiting` : ""}` : "";
+  const startBtn = next ? `<div class="cact"><button data-a="startRoutine" data-id="${next.id}">Start ${esc(next.name)}</button></div>` : "";
+  if (!next) h += `<div class="coach green"><span class="cicon">${IC.check}</span><div class="cbody"><b>Week complete ✓</b><br>All ${slots.length} sessions done. Rest up — Monday starts again with ${esc(slots[0].r.name)}.</div></div>`;
+  else if (todayW.length) h += `<div class="coach green"><span class="cicon">${IC.check}</span><div class="cbody"><b>Today: ${esc(todayW[todayW.length - 1].name)} — done ✓</b><br>Next up: ${esc(next.name)}. Rest up and eat well.</div></div>`;
+  else if (restToday) h += `<div class="coach blue"><span class="cicon">${IC.play}</span><div class="cbody"><b>Rest day · next up: ${esc(next.name)}</b><br>${meta}. Feel like training? Go for it.${startBtn}</div></div>`;
+  else h += `<div class="coach blue"><span class="cicon">${IC.play}</span><div class="cbody"><b>Up next: ${esc(next.name)}</b><br>${meta}${startBtn}</div></div>`;
+  h += `<div class="weekdots">${slots.map(s => `<span class="${s.done ? "done" : s.r === next ? "next" : ""}">${s.done ? IC.check : ""}${esc(s.r.name)}</span>`).join("")}</div>`;
+  h += `<div class="secfoot" style="padding-top:6px">${nDone} of ${slots.length} done this week · resets Monday</div>`;
   return h + `</div>`;
 }
 const dueUps = r => r.items.filter(id => S.prog[id] && S.prog[id].ready).length;
