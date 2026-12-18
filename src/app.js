@@ -1505,14 +1505,22 @@ function menus() { if (!S.menus || !S.menus.length) S.menus = [{ id: "gym", name
 const menuOf = m => m.menu && menus().some(x => x.id === m.menu) ? m.menu : menus()[0].id;
 const menuName = id => (menus().find(x => x.id === id) || menus()[0]).name;
 function isGymDay(day) { const r = (S.plan || {})[parseKey(day).getDay()]; return S.workouts.some(w => w.date === day) || !!(r && S.routines.some(x => x.id === r)); }
-// override you picked > the menu of the routine meal you logged last that day > the plan
+// what really happened wins over the plan: you picked a menu > the latest of (your last routine meal / a workout) > planned gym day you skipped > the plan
+function planMenu(day) { const ids = menus().map(x => x.id), r = (S.plan || {})[parseKey(day).getDay()], planned = !!(r && S.routines.some(x => x.id === r)); return planned ? (ids.includes("gym") ? "gym" : ids[0]) : (ids.includes("rest") ? "rest" : ids[0]); }
+function usualTrainHour() { const hs = S.workouts.slice(-12).map(w => { const d = new Date(w.start); return d.getHours() + d.getMinutes() / 60; }); return hs.length ? median(hs) : null; }
+function trainedOn(day) { const ws = S.workouts.filter(w => w.date === day).map(w => w.start); if (S.active && dkey(new Date(S.active.start)) === day) ws.push(S.active.start); return ws.length ? Math.max(...ws) : 0; }
 function dayMenu(day) {
-  const ov = (S.menuDay || {})[day]; if (ov && menus().some(x => x.id === ov)) return { id: ov, why: "you picked it" };
+  const ids = menus().map(x => x.id), gymId = ids.includes("gym") ? "gym" : ids[0], restId = ids.includes("rest") ? "rest" : ids[0];
+  const ov = (S.menuDay || {})[day]; if (ov && ids.includes(ov)) return { id: ov, why: "you picked it" };
   const L = (S.meals[day] || []).filter(i => i.mealId), last = L[L.length - 1], lm = last && (S.savedMeals || []).find(m => m.id === last.mealId);
-  if (lm && menuOf(lm) !== planMenu(day)) return { id: menuOf(lm), why: `you had ${lm.name}` };
-  const p = planMenu(day); return { id: p, why: p === "gym" ? (S.workouts.some(w => w.date === day) ? "you trained today" : `training day in your plan`) : "rest day in your plan" };
+  const wAt = trainedOn(day), mAt = lm ? (last.at || 1) : 0;
+  if (wAt && wAt >= mAt) return { id: gymId, why: (S.workouts.some(w => w.date === day) ? "you trained today" : "you're training now") };
+  if (lm) return { id: menuOf(lm), why: `you had ${lm.name}` };
+  const planned = (() => { const r = (S.plan || {})[parseKey(day).getDay()]; return !!(r && S.routines.some(x => x.id === r)); })();
+  if (planned && day === dkey()) { const u = usualTrainHour(), n = new Date(), h = n.getHours() + n.getMinutes() / 60; if (u != null && h > Math.min(23, u + 2.5)) return { id: restId, why: `no workout today (you usually train around ${String(Math.floor(u)).padStart(2, "0")}:${String(Math.round((u % 1) * 60)).padStart(2, "0")})` }; }
+  if (planned && day < dkey()) return { id: restId, why: "no workout that day" };
+  return planned ? { id: gymId, why: "training day in your plan" } : { id: restId, why: "rest day in your plan" };
 }
-function planMenu(day) { const ids = menus().map(x => x.id); return isGymDay(day) ? (ids.includes("gym") ? "gym" : ids[0]) : (ids.includes("rest") ? "rest" : ids[0]); }
 let routineShowAll = false;
 function routineCard() {
   const all = routineMeals(); if (!all.length) return `<div class="sec"><div class="group">${row({ ico: "list", bg: "var(--orange)", t: "Set up your usual meals", s: "Then each meal suggests what you normally eat", a: "openFoodRoutine", chev: 1 })}</div></div>`;
@@ -1542,7 +1550,7 @@ async function resolveFlex(m) {
 }
 function mealEntry(m, items, slot) {
   const sv = Math.max(1, +m.servings || 1), parts = items.map(i => ({ ...i, grams: r1((+i.grams || 0) / sv) })), t = mealTotals({ items: parts }), g = Math.max(1, t.g);
-  return { id: uid(), meal: slot || m.slot || mealNow(), name: m.name, mealId: m.id, ...(m.photo ? { photo: m.photo } : {}), grams: Math.round(g), kcal100: r1(t.k / g * 100), p100: r1(t.p / g * 100), c100: r1(t.c / g * 100), f100: r1(t.f / g * 100), parts };
+  return { id: uid(), at: Date.now(), meal: slot || m.slot || mealNow(), name: m.name, mealId: m.id, ...(m.photo ? { photo: m.photo } : {}), grams: Math.round(g), kcal100: r1(t.k / g * 100), p100: r1(t.p / g * 100), c100: r1(t.c / g * 100), f100: r1(t.f / g * 100), parts };
 }
 async function logRoutineMeal(m, slot, adjust) {
   let items = await resolveFlex(m); if (!items) return;

@@ -530,7 +530,7 @@ ol.steps li+li{margin-top:6px}
 </style></head><body>
 <div id="app"><div class="view" id="v-gym"></div><div class="view hidden" id="v-food"></div><div class="view hidden" id="v-sum"></div></div>
 <nav class="tabbar"><button class="on" data-t="gym"><svg viewBox="0 0 28 26" fill="currentColor"><rect x="1" y="9" width="3" height="8" rx="1.2"/><rect x="4.5" y="5.5" width="4" height="15" rx="1.6"/><rect x="8.5" y="11.5" width="11" height="3" rx="1"/><rect x="19.5" y="5.5" width="4" height="15" rx="1.6"/><rect x="24" y="9" width="3" height="8" rx="1.2"/></svg>Gym</button><button data-t="food"><svg viewBox="0 0 28 26" fill="currentColor"><path d="M8 2c.6 0 1 .4 1 1v6c0 .6.4 1 1 1V3c0-.6.4-1 1-1s1 .4 1 1v7c.6 0 1-.4 1-1V3c0-.6.4-1 1-1s1 .4 1 1v6.5c0 2-1.4 3.6-3.3 4l.3 9.5c0 .9-.7 1.5-1.5 1.5S9.5 24 9.5 23.1l.3-9.6C8 13 6.8 11.4 6.8 9.5V3c0-.6.6-1 1.2-1z"/><path d="M20.5 2C22.6 2 24 5.4 24 9.4c0 2.4-1 4-2.3 4.7l.3 9c0 .9-.7 1.5-1.5 1.5s-1.5-.6-1.5-1.5L19.3 2.8c0-.5.6-.8 1.2-.8z"/></svg>Food</button><button data-t="sum"><svg viewBox="0 0 28 26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="14" cy="13" r="10.5"/><circle cx="14" cy="13" r="6.2"/><circle cx="14" cy="13" r="2" fill="currentColor"/></svg>Summary</button></nav>
-<script>const BUILD = "1797597522";
+<script>const BUILD = "1797597648";
 // Built-in exercise library (works offline). The full 800+ library with photos loads on top when online.
 // [name, muscle group, equipment, free-exercise-db id (for photos), cue1|cue2|cue3, default increment kg]
 const BUILTIN = [
@@ -2144,14 +2144,22 @@ function menus() { if (!S.menus || !S.menus.length) S.menus = [{ id: "gym", name
 const menuOf = m => m.menu && menus().some(x => x.id === m.menu) ? m.menu : menus()[0].id;
 const menuName = id => (menus().find(x => x.id === id) || menus()[0]).name;
 function isGymDay(day) { const r = (S.plan || {})[parseKey(day).getDay()]; return S.workouts.some(w => w.date === day) || !!(r && S.routines.some(x => x.id === r)); }
-// override you picked > the menu of the routine meal you logged last that day > the plan
+// what really happened wins over the plan: you picked a menu > the latest of (your last routine meal / a workout) > planned gym day you skipped > the plan
+function planMenu(day) { const ids = menus().map(x => x.id), r = (S.plan || {})[parseKey(day).getDay()], planned = !!(r && S.routines.some(x => x.id === r)); return planned ? (ids.includes("gym") ? "gym" : ids[0]) : (ids.includes("rest") ? "rest" : ids[0]); }
+function usualTrainHour() { const hs = S.workouts.slice(-12).map(w => { const d = new Date(w.start); return d.getHours() + d.getMinutes() / 60; }); return hs.length ? median(hs) : null; }
+function trainedOn(day) { const ws = S.workouts.filter(w => w.date === day).map(w => w.start); if (S.active && dkey(new Date(S.active.start)) === day) ws.push(S.active.start); return ws.length ? Math.max(...ws) : 0; }
 function dayMenu(day) {
-  const ov = (S.menuDay || {})[day]; if (ov && menus().some(x => x.id === ov)) return { id: ov, why: "you picked it" };
+  const ids = menus().map(x => x.id), gymId = ids.includes("gym") ? "gym" : ids[0], restId = ids.includes("rest") ? "rest" : ids[0];
+  const ov = (S.menuDay || {})[day]; if (ov && ids.includes(ov)) return { id: ov, why: "you picked it" };
   const L = (S.meals[day] || []).filter(i => i.mealId), last = L[L.length - 1], lm = last && (S.savedMeals || []).find(m => m.id === last.mealId);
-  if (lm && menuOf(lm) !== planMenu(day)) return { id: menuOf(lm), why: `you had ${lm.name}` };
-  const p = planMenu(day); return { id: p, why: p === "gym" ? (S.workouts.some(w => w.date === day) ? "you trained today" : `training day in your plan`) : "rest day in your plan" };
+  const wAt = trainedOn(day), mAt = lm ? (last.at || 1) : 0;
+  if (wAt && wAt >= mAt) return { id: gymId, why: (S.workouts.some(w => w.date === day) ? "you trained today" : "you're training now") };
+  if (lm) return { id: menuOf(lm), why: `you had ${lm.name}` };
+  const planned = (() => { const r = (S.plan || {})[parseKey(day).getDay()]; return !!(r && S.routines.some(x => x.id === r)); })();
+  if (planned && day === dkey()) { const u = usualTrainHour(), n = new Date(), h = n.getHours() + n.getMinutes() / 60; if (u != null && h > Math.min(23, u + 2.5)) return { id: restId, why: `no workout today (you usually train around ${String(Math.floor(u)).padStart(2, "0")}:${String(Math.round((u % 1) * 60)).padStart(2, "0")})` }; }
+  if (planned && day < dkey()) return { id: restId, why: "no workout that day" };
+  return planned ? { id: gymId, why: "training day in your plan" } : { id: restId, why: "rest day in your plan" };
 }
-function planMenu(day) { const ids = menus().map(x => x.id); return isGymDay(day) ? (ids.includes("gym") ? "gym" : ids[0]) : (ids.includes("rest") ? "rest" : ids[0]); }
 let routineShowAll = false;
 function routineCard() {
   const all = routineMeals(); if (!all.length) return `<div class="sec"><div class="group">${row({ ico: "list", bg: "var(--orange)", t: "Set up your usual meals", s: "Then each meal suggests what you normally eat", a: "openFoodRoutine", chev: 1 })}</div></div>`;
@@ -2181,7 +2189,7 @@ async function resolveFlex(m) {
 }
 function mealEntry(m, items, slot) {
   const sv = Math.max(1, +m.servings || 1), parts = items.map(i => ({ ...i, grams: r1((+i.grams || 0) / sv) })), t = mealTotals({ items: parts }), g = Math.max(1, t.g);
-  return { id: uid(), meal: slot || m.slot || mealNow(), name: m.name, mealId: m.id, ...(m.photo ? { photo: m.photo } : {}), grams: Math.round(g), kcal100: r1(t.k / g * 100), p100: r1(t.p / g * 100), c100: r1(t.c / g * 100), f100: r1(t.f / g * 100), parts };
+  return { id: uid(), at: Date.now(), meal: slot || m.slot || mealNow(), name: m.name, mealId: m.id, ...(m.photo ? { photo: m.photo } : {}), grams: Math.round(g), kcal100: r1(t.k / g * 100), p100: r1(t.p / g * 100), c100: r1(t.c / g * 100), f100: r1(t.f / g * 100), parts };
 }
 async function logRoutineMeal(m, slot, adjust) {
   let items = await resolveFlex(m); if (!items) return;
