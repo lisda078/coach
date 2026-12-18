@@ -520,3 +520,18 @@ ol.steps li+li{margin-top:6px}
 .snav{position:absolute;top:0;bottom:0;width:35%;z-index:1}
 .snav.l{left:0}.snav.r{right:0;width:65%}
 @media (prefers-reduced-motion:reduce){.sbars i.a{animation:none;background:#fff}.sbody{animation:none}}
+.pfbtn .pfav{width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,var(--purple),var(--blue));color:#fff;font-weight:700;font-size:14px;display:grid;place-items:center}
+.profhead{text-align:center;padding:8px 16px 18px}
+.profhead .avatar{width:84px;height:84px;border-radius:50%;margin:0 auto;background:linear-gradient(135deg,var(--purple),var(--blue));color:#fff;font-size:38px;font-weight:700;display:grid;place-items:center;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.profhead .pname{font-size:24px;font-weight:700;margin-top:10px}
+.profhead .plevel{color:var(--purple);font-weight:600;margin-top:2px}
+.profhead .pbar{height:6px;background:var(--fill);border-radius:3px;margin:12px auto 6px;max-width:240px;overflow:hidden}
+.profhead .pbar i{display:block;height:100%;background:linear-gradient(90deg,var(--purple),var(--blue))}
+.profhead .psub{font-size:13px;color:var(--sub)}
+.latest{display:flex;gap:10px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+.latest::-webkit-scrollbar{display:none}
+.latest .lb{flex:none;width:76px;background:var(--card);border-radius:14px;padding:10px 4px;text-align:center}
+.latest .lb span{font-size:30px;display:block}
+.latest .lb small{display:block;font-size:11px;font-weight:600;margin-top:4px;line-height:1.2}
+.badge2 .bdone{font-size:11px;color:var(--green);font-weight:600;margin-top:6px}
+.secfoot.center{text-align:center;padding:0 16px 10px}

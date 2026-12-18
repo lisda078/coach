@@ -527,10 +527,25 @@ ol.steps li+li{margin-top:6px}
 .snav{position:absolute;top:0;bottom:0;width:35%;z-index:1}
 .snav.l{left:0}.snav.r{right:0;width:65%}
 @media (prefers-reduced-motion:reduce){.sbars i.a{animation:none;background:#fff}.sbody{animation:none}}
+.pfbtn .pfav{width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,var(--purple),var(--blue));color:#fff;font-weight:700;font-size:14px;display:grid;place-items:center}
+.profhead{text-align:center;padding:8px 16px 18px}
+.profhead .avatar{width:84px;height:84px;border-radius:50%;margin:0 auto;background:linear-gradient(135deg,var(--purple),var(--blue));color:#fff;font-size:38px;font-weight:700;display:grid;place-items:center;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.profhead .pname{font-size:24px;font-weight:700;margin-top:10px}
+.profhead .plevel{color:var(--purple);font-weight:600;margin-top:2px}
+.profhead .pbar{height:6px;background:var(--fill);border-radius:3px;margin:12px auto 6px;max-width:240px;overflow:hidden}
+.profhead .pbar i{display:block;height:100%;background:linear-gradient(90deg,var(--purple),var(--blue))}
+.profhead .psub{font-size:13px;color:var(--sub)}
+.latest{display:flex;gap:10px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+.latest::-webkit-scrollbar{display:none}
+.latest .lb{flex:none;width:76px;background:var(--card);border-radius:14px;padding:10px 4px;text-align:center}
+.latest .lb span{font-size:30px;display:block}
+.latest .lb small{display:block;font-size:11px;font-weight:600;margin-top:4px;line-height:1.2}
+.badge2 .bdone{font-size:11px;color:var(--green);font-weight:600;margin-top:6px}
+.secfoot.center{text-align:center;padding:0 16px 10px}
 </style></head><body>
 <div id="app"><div class="view" id="v-gym"></div><div class="view hidden" id="v-food"></div><div class="view hidden" id="v-sum"></div></div>
 <nav class="tabbar"><button class="on" data-t="gym"><svg viewBox="0 0 28 26" fill="currentColor"><rect x="1" y="9" width="3" height="8" rx="1.2"/><rect x="4.5" y="5.5" width="4" height="15" rx="1.6"/><rect x="8.5" y="11.5" width="11" height="3" rx="1"/><rect x="19.5" y="5.5" width="4" height="15" rx="1.6"/><rect x="24" y="9" width="3" height="8" rx="1.2"/></svg>Gym</button><button data-t="food"><svg viewBox="0 0 28 26" fill="currentColor"><path d="M8 2c.6 0 1 .4 1 1v6c0 .6.4 1 1 1V3c0-.6.4-1 1-1s1 .4 1 1v7c.6 0 1-.4 1-1V3c0-.6.4-1 1-1s1 .4 1 1v6.5c0 2-1.4 3.6-3.3 4l.3 9.5c0 .9-.7 1.5-1.5 1.5S9.5 24 9.5 23.1l.3-9.6C8 13 6.8 11.4 6.8 9.5V3c0-.6.6-1 1.2-1z"/><path d="M20.5 2C22.6 2 24 5.4 24 9.4c0 2.4-1 4-2.3 4.7l.3 9c0 .9-.7 1.5-1.5 1.5s-1.5-.6-1.5-1.5L19.3 2.8c0-.5.6-.8 1.2-.8z"/></svg>Food</button><button data-t="sum"><svg viewBox="0 0 28 26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="14" cy="13" r="10.5"/><circle cx="14" cy="13" r="6.2"/><circle cx="14" cy="13" r="2" fill="currentColor"/></svg>Summary</button></nav>
-<script>const BUILD = "1797597779";
+<script>const BUILD = "1797597920";
 // Built-in exercise library (works offline). The full 800+ library with photos loads on top when online.
 // [name, muscle group, equipment, free-exercise-db id (for photos), cue1|cue2|cue3, default increment kg]
 const BUILTIN = [
@@ -724,7 +739,9 @@ function loadState() {
 let S = loadState();
 function secrets() { try { return JSON.parse(localStorage.getItem(LS_SECRET)) || {}; } catch (e) { return {}; } }
 function setSecret(k, v) { const s = secrets(); s[k] = v; try { localStorage.setItem(LS_SECRET, JSON.stringify(s)); } catch (e) { } }
-function save() { S.savedAt = Date.now(); try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) { } cloudQueue(); }
+function save() { S.savedAt = Date.now(); try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) { } cloudQueue(); badgeTick(); }
+let _bt = 0;
+function badgeTick() { clearTimeout(_bt); _bt = setTimeout(() => { try { if (S.active) return; const fresh = checkBadges(); if (fresh.length) { const b = BADGES.find(x => x[0] === fresh[0]); toast(`${b[1]} Badge unlocked: ${b[2]}${fresh.length > 1 ? ` (+${fresh.length - 1})` : ""}`); if (navigator.vibrate) navigator.vibrate(30); } } catch (e) { } }, 1200); }
 
 /* ---- optional cloud copy (when running inside Claude) ---- */
 let DB = null, UIDV = null, pushTimer = null; const lastPushed = {};
@@ -1309,7 +1326,7 @@ SCR.gymHome = () => {
     recap: () => row({ ico: "trophy", bg: "var(--yellow)", t: `${now.getFullYear()} recap`, s: "Your year in the gym", chev: 1, a: "openRecap" }),
     muscles: () => (() => { const m = muscleStats(7); return row({ ico: "bolt", bg: "var(--red)", t: "Muscle balance", s: m.neglected.length ? `<span style="color:var(--orange)">⚠︎ ${m.neglected.slice(0, 3).join(", ")} need${m.neglected.length === 1 ? "s" : ""} work</span>` : "Sets per muscle this week", chev: 1, a: "openMuscles" }); })(),
     strength: () => row({ ico: "trophy", bg: "var(--orange)", t: "Strength level", s: (() => { const ls = LIFTS.map(([id]) => strengthOf(id)).filter(x => x && x.has); return ls.length ? ls.map(x => `${EX(LIFTS.find(l => l[1] === x.key)[0]).name.split(" ")[0]}: ${x.name}`).slice(0, 3).join(" · ") : "How strong you are for your body weight"; })(), chev: 1, a: "openStrength" }),
-    badges: () => row({ ico: "spark", bg: "var(--purple)", t: "Badges", s: `${(S.badges || []).length} of ${BADGES.length} unlocked`, chev: 1, a: "openBadges" })
+    badges: () => row({ ico: "spark", bg: "var(--purple)", t: "Profile & badges", s: `Level ${levelInfo().lv} · ${(S.badges || []).length} of ${BADGES.length} badges`, chev: 1, a: "openBadges" })
   };
   const mItems = layOrder("gymMenu").filter(k => !layHidden("gymMenu", k)).map(k => MENU[k]()).join("");
   h += `<!--b:menu-->${mItems ? `<div class="sec" data-tour="libhist"><div class="group">${mItems}</div></div>` : ""}`;
@@ -1566,7 +1583,7 @@ SCR.foodHome = () => {
 let sumDay = dkey();
 SCR.sumHome = () => {
   const g = S.settings, d = dayData(sumDay), now = new Date();
-  let h = nav("Summary", { left: editBtn("sum"), right: syncBtn() + `<button class="navbtn" data-a="openSettings" aria-label="Settings">${IC.gear}</button>` });
+  let h = nav("Summary", { left: editBtn("sum"), right: syncBtn() + `<button class="navbtn pfbtn" data-a="openBadges" aria-label="Profile"><span class="pfav">${esc(((S.settings.name || "Me").trim()[0] || "M").toUpperCase())}</span></button><button class="navbtn" data-a="openSettings" aria-label="Settings">${IC.gear}</button>` });
   h += `<div class="large">Summary</div><div class="subhead">${fmtDay(sumDay)}${d.watch ? " · ⌚ watch data" : ""}</div>`;
   const sel = parseKey(sumDay), monday = addDays(sumDay, -((sel.getDay() + 6) % 7));
   h += syncCard();
@@ -2780,7 +2797,9 @@ const A = {
   },
   async shareRoutine() { const r = S.routines.find(x => x.id === cur().id); if (!r || !r.items.length) { toast("Add exercises first"); return; } const url = routineLink(r); try { if (navigator.share) { await navigator.share({ title: `${r.name} — Coach routine`, text: `My “${r.name}” routine for the Coach app:`, url }); return; } } catch (e) { if (e && e.name === "AbortError") return; } try { await navigator.clipboard.writeText(url); toast("Link copied — send it to your training partner"); } catch (e) { await ask("Copy this link", url, { mode: "url" }); } },
   openMuscles: () => push("muscles"),
-  openBadges: () => push("badges"),
+  openBadges: () => push("profile"),
+  async setName() { const v = await ask("Your name", S.settings.name || "", { mode: "text", ph: "Name" }); if (v == null) return; S.settings.name = v.trim(); save(); rerender(); },
+  badgeInfo: d => { const b = BADGES.find(x => x[0] === d.id); if (!b) return; const [v, goal] = b[4](statsAll()), on = (S.badges || []).includes(b[0]), when = S.badgeAt?.[b[0]] ? new Date(S.badgeAt[b[0]]).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : "", prog = goal % 1 ? `${r1(v)} / ${goal}` : `${Math.floor(Math.min(v, goal)).toLocaleString("en-GB")} / ${goal.toLocaleString("en-GB")}`; alertBox({ title: `${b[1]} ${b[2]}`, msg: `${esc(b[3])}<br><br>${on ? `Unlocked${when ? " on " + when : ""} ✓` : `Progress: <b>${prog}</b>`}` }); },
   plateOpen: d => plateSheet(+d.w),
   plateAdj: d => { const sh = topSheet(); sh.st.w = Math.max(0, r1(sh.st.w + (+d.d))); sh.refresh(); },
   async editBar() { const v = await ask("Barbell weight (kg)", S.settings.barWeight || 20, { msg: "Olympic bars are usually 20 kg, women's bars 15 kg, EZ bars about 10 kg." }); if (v == null) return; const n = num(v); if (n >= 0 && n < 60) { S.settings.barWeight = n; save(); rerender(); } },
@@ -2802,7 +2821,7 @@ const A = {
   async useSavedOld(d) { const m = S.savedMeals.find(x => x.id === d.id); if (!m) return; const sv = Math.max(1, +m.servings || 1), t = mealTotals(m); const k = await actionSheet(`${m.name} · ${fmtN(t.k / sv)} kcal${sv > 1 ? " per portion" : ""}`, [...MEALS.map(([, l]) => ({ t: `Add ${sv > 1 ? "1 portion " : ""}to ${l.toLowerCase()}` })), { t: "Edit meal" }, { t: "Delete saved meal", d: true }]); if (k < 0) return; if (k === MEALS.length) { mealBuilder(m); return; } if (k === MEALS.length + 1) { S.savedMeals = S.savedMeals.filter(x => x !== m); save(); rerender(); return; } const list = S.meals[foodDay] = S.meals[foodDay] || []; m.items.forEach(i => list.push({ ...i, grams: Math.round(i.grams / sv), id: uid(), meal: MEALS[k][0] })); save(); rerender(); toast(`${m.name} added`); celebrate(checkBadges()); },
   shareWk: d => { const w = S.workouts.find(x => x.id === d.id); if (w) shareSheet(w); },
   cardFmt: d => { const sh = topSheet(); sh.st.fmt = d.k; S.settings.cardFmt = d.k; save(); sh.refresh(); },
-  async shareCard() { const sh = topSheet(); try { const blob = await new Promise(r => sh.canvas.toBlob(r, "image/png")); const file = new File([blob], "workout.png", { type: "image/png" }); if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file], title: sh.w.name }); else toast("Press and hold the picture to save it"); } catch (e) { } },
+  async shareCard() { bump("share"); const sh = topSheet(); try { const blob = await new Promise(r => sh.canvas.toBlob(r, "image/png")); const file = new File([blob], "workout.png", { type: "image/png" }); if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file], title: sh.w.name }); else toast("Press and hold the picture to save it"); } catch (e) { } },
   openRecap: () => push("recap", { year: new Date().getFullYear() }),
   recapYear: d => { cur().year = +d.y; rerender(); },
   redoWorkout: d => { const w = S.workouts.find(x => x.id === d.id); if (!w) return; startWorkout(w.name, w.exercises.map(e => e.exId), w.routineId, w.exercises); },
@@ -2862,7 +2881,7 @@ const A = {
     if (pick === 4) { const w = s.w !== "" ? +s.w : +(P(ae.exId).weight || 0); ae.sets.splice(+d.s + 1, 0, { w: w ? Math.max(0, roundStep(w * .75, ae.exId)) : "", r: "", done: false, ph: Math.max(6, P(ae.exId).min), t: "drop" }); toast("Drop set added — about 25% lighter, no rest"); }
     save(); wkSheet && wkSheet.refresh(); if (focusOn) focusRender();
   },
-  focusOpen: () => focusOpen(),
+  focusOpen: () => { bump("focus"); focusOpen(); },
   cycleSound: () => cycleSound(),
   focusRir: d => { if (!rest || !rest.set || !S.active) return; const s = rest.set, ae = S.active.exercises.find(x => x.sets.includes(s)); s.rir = s.rir === +d.v ? undefined : +d.v; if (s.rir === undefined) delete s.rir; if (ae) restAdjFor(ae, s); save(); focusRender(); wkSheet && wkSheet.refresh(); },
   focusClose: () => focusClose(),
@@ -2912,7 +2931,7 @@ const A = {
   scanMeal: d => { const sh = topSheet(); sh.st.meal = d.k; sh.refresh(); },
   scanDel: d => { const sh = topSheet(); sh.st.items.splice(+d.k, 1); sh.refresh(); },
   scanAdd: () => { const sh = topSheet(); foodPicker(f => { sh.st.items.push({ id: uid(), ...f }); sh.refresh(); }); },
-  scanSave: () => { const sh = topSheet(), st = sh.st; if (!st.items.length) return; const list = S.meals[foodDay] = S.meals[foodDay] || []; st.items.forEach(i => { if (+i.grams > 0) { list.push({ ...i, id: uid(), meal: st.meal, grams: +i.grams }); rememberFood(i); } }); save(); closeSheet(sh); rerender(); toast("Meal added 🍽️"); celebrate(checkBadges()); },
+  scanSave: () => { bump("scan"); const sh = topSheet(), st = sh.st; if (!st.items.length) return; const list = S.meals[foodDay] = S.meals[foodDay] || []; st.items.forEach(i => { if (+i.grams > 0) { list.push({ ...i, id: uid(), meal: st.meal, grams: +i.grams }); rememberFood(i); } }); save(); closeSheet(sh); rerender(); toast("Meal added 🍽️"); celebrate(checkBadges()); },
   addFood: d => { const meal = d.meal || mealNow(); foodPicker(f => { (S.meals[foodDay] = S.meals[foodDay] || []).push({ id: uid(), meal, ...f }); rememberFood(f); save(); rerender(); toast(`Added to ${MEALS.find(m => m[0] === meal)[1].toLowerCase()}`); celebrate(checkBadges()); }); },
   async pickFood(d) {
     const sh = topSheet(); const pool = d.src === "recent" ? S.recentFoods : allFoods(); const f = pool.find(x => x.name === d.n); if (!f) return;
@@ -3118,39 +3137,143 @@ function proteinTip(k) {
 function statsAll() {
   const since = S.settings.badgeSince || 0, sinceDay = since ? dkey(new Date(since)) : "", WS = S.workouts.filter(w => w.start >= since);
   const totalKg = WS.reduce((a, w) => a + wVol(w), 0), prs = WS.reduce((a, w) => a + (w.prs || 0), 0);
-  const weeks = [...new Set(WS.map(w => { const d = parseKey(w.date); return dkey(new Date(d.getFullYear(), d.getMonth(), d.getDate() - (d.getDay() + 6) % 7)); }))].sort();
+  const weekOf = k => { const d = parseKey(k); return dkey(new Date(d.getFullYear(), d.getMonth(), d.getDate() - (d.getDay() + 6) % 7)); };
+  const weeks = [...new Set(WS.map(w => weekOf(w.date)))].sort();
   let streak = 0, run = 0, prev = null; weeks.forEach(k => { run = prev && addDays(prev, 7) === k ? run + 1 : 1; streak = Math.max(streak, run); prev = k; });
+  const runDays = keys => { let r = 0, b = 0, pv = null; [...new Set(keys)].sort().forEach(k => { r = pv && addDays(pv, 1) === k ? r + 1 : 1; b = Math.max(b, r); pv = k; }); return b; };
   const foodDays = Object.keys(S.meals).filter(k => (S.meals[k] || []).length && k >= sinceDay).sort();
-  let fRun = 0, fBest = 0, fPrev = null; foodDays.forEach(k => { fRun = fPrev && addDays(fPrev, 1) === k ? fRun + 1 : 1; fBest = Math.max(fBest, fRun); fPrev = k; });
+  const fBest = runDays(foodDays);
   const protDays = foodDays.filter(k => dayFood(k).p >= S.settings.proteinGoal).length;
-  const early = WS.some(w => new Date(w.start).getHours() < 8);
-  return { n: WS.length, totalKg, prs, streak, fBest, protDays, ups: Math.max(0, (S.levelUps || 0) - (S.settings.levelUpsBase || 0)), early };
+  const onTarget = foodDays.filter(k => { if (k >= dkey()) return false; const g = goalsFor(k).kcal, x = dayFood(k).kcal; return Math.abs(x - g) <= g * .1; });
+  const allItems = foodDays.flatMap(k => (S.meals[k] || []).map(i => ({ ...i, day: k })));
+  const vegDays = new Set(allItems.filter(i => /🥦|🥕|🥗|🥬|🍅|🥒|🫑|🌽|🍄|🧅|🫘|🌱/.test(foodEmoji(i) + (i.parts || []).map(foodEmoji).join(""))).map(i => i.day)).size;
+  const fruitDays = new Set(allItems.filter(i => /🍌|🍎|🍊|🍓|🫐|🍇|🍐|🍑|🥝|🥭|🍍|🍉|🍒/.test(foodEmoji(i) + (i.parts || []).map(foodEmoji).join(""))).map(i => i.day)).size;
+  const routineLogs = allItems.filter(i => i.mealId).length, perfectDays = foodDays.filter(k => { const ms = (S.savedMeals || []).filter(m => menuOf(m) === dayMenu(k).id); return ms.length >= 3 && ms.every(m => mealLoggedOn(m, k)); }).length;
+  const dbFoods = (S.customFoods || []).filter(f => f.db && (f.updated || 0) >= since), labels = dbFoods.filter(f => f.label).length, barcodes = dbFoods.filter(f => f.barcode).length;
+  const waterKeys = Object.keys(S.water || {}).filter(k => k >= sinceDay && S.water[k] >= (S.settings.waterGoal || 2500));
+  const hKeys = Object.keys(S.health || {}).filter(k => k >= sinceDay), stepKeys = hKeys.filter(k => (S.health[k].steps || 0) >= S.settings.stepGoal), stepMax = Math.max(0, ...hKeys.map(k => S.health[k].steps || 0)), activeDays = hKeys.filter(k => (S.health[k].active || 0) >= S.settings.activeGoal).length, sleep8 = hKeys.filter(k => (S.health[k].sleep || 0) >= 7.5).length;
+  const weighIns = Object.keys(S.body || {}).filter(k => k >= sinceDay).length, measures = Object.keys(S.measure || {}).filter(k => k >= sinceDay).length;
+  const sets = WS.flatMap(w => w.exercises.flatMap(e => e.sets.filter(s => s.done && !s.wu)));
+  const reps = sets.reduce((a, s) => a + (+s.r || 0), 0), mins = WS.reduce((a, w) => a + (w.end - w.start) / 6e4, 0);
+  const exVar = new Set(WS.flatMap(w => w.exercises.filter(e => e.sets.some(s => s.done)).map(e => e.exId))).size;
+  const e1 = re => Math.max(0, ...WS.flatMap(w => w.exercises.filter(e => re.test(EX(e.exId).name)).flatMap(e => e.sets.filter(s => s.done && !s.wu && +s.r > 0 && +s.r <= 12).map(s => (+s.w || 0) * (1 + s.r / 30)))));
+  const bw = S.settings.bodyWeight || 75, bench = e1(/^(barbell )?bench press$/i), squat = e1(/^(barbell |back )?squat$/i), dead = e1(/^(barbell |conventional )?deadlift$/i);
+  const trainDays = runDays(WS.map(w => w.date));
+  const planWeeksDone = weeks.filter(wk => { const planned = Object.values(S.plan || {}).filter(id => S.routines.some(r => r.id === id)).length; return planned && WS.filter(w => weekOf(w.date) === wk).length >= planned; }).length;
+  const bigWorkout = Math.max(0, ...WS.map(wVol)), longWorkout = Math.max(0, ...WS.map(w => (w.end - w.start) / 6e4));
+  const C = S.counters || {}, cnt = k => (C[k] || 0);
+  return { n: WS.length, totalKg, prs, streak, fBest, protDays, ups: Math.max(0, (S.levelUps || 0) - (S.settings.levelUpsBase || 0)),
+    early: WS.some(w => new Date(w.start).getHours() < 8), late: WS.some(w => new Date(w.start).getHours() >= 21), weekend: WS.filter(w => [0, 6].includes(parseKey(w.date).getDay())).length,
+    sets: sets.length, reps, mins, exVar, drops: sets.filter(s => s.t === "drop").length, fails: sets.filter(s => s.t === "fail").length, rirs: sets.filter(s => s.rir != null).length,
+    bench: bench / bw, squat: squat / bw, dead: dead / bw, benchKg: bench, trainDays, planWeeksDone, bigWorkout, longWorkout,
+    foodDays: foodDays.length, onTarget: onTarget.length, onRun: runDays(onTarget), vegDays, fruitDays, routineLogs, perfectDays, dbFoods: dbFoods.length, labels, barcodes,
+    waterDays: waterKeys.length, waterRun: runDays(waterKeys), stepDays: stepKeys.length, stepRun: runDays(stepKeys), stepMax, activeDays, sleep8, weighIns, measures,
+    shares: cnt("share"), focus: cnt("focus"), scans: cnt("scan"), recaps: cnt("recap"), reports: cnt("report"), badges: (S.badges || []).length };
 }
+const BADGE_CATS = [["gym", "Training"], ["strength", "Strength"], ["streak", "Consistency"], ["food", "Food"], ["health", "Health & body"], ["fun", "Specials"]];
 const BADGES = [
-  ["first", "🏁", "First rep", "Finish your first workout", s => [s.n, 1]],
-  ["w10", "💪", "Regular", "10 workouts", s => [s.n, 10]],
-  ["w50", "🔥", "Committed", "50 workouts", s => [s.n, 50]],
-  ["w100", "🏆", "Centurion", "100 workouts", s => [s.n, 100]],
-  ["w250", "👑", "Gym legend", "250 workouts", s => [s.n, 250]],
-  ["t1", "🧱", "One tonne", "Lift 1,000 kg in total", s => [s.totalKg, 1000]],
-  ["t10", "🚗", "Car lifter", "Lift 10 tonnes in total", s => [s.totalKg, 10000]],
-  ["t100", "🚚", "Truck lifter", "Lift 100 tonnes in total", s => [s.totalKg, 100000]],
-  ["up1", "📈", "Level up", "First successful weight increase", s => [s.ups, 1]],
-  ["up10", "🚀", "Growing", "10 successful weight increases", s => [s.ups, 10]],
-  ["pr1", "⭐", "Record breaker", "Set a personal record", s => [s.prs, 1]],
-  ["pr25", "🌟", "Record machine", "25 personal records", s => [s.prs, 25]],
-  ["st4", "📅", "Month strong", "Train 4 weeks in a row", s => [s.streak, 4]],
-  ["st12", "🗓️", "Unstoppable", "Train 12 weeks in a row", s => [s.streak, 12]],
-  ["f7", "🥗", "Food tracker", "Log food 7 days in a row", s => [s.fBest, 7]],
-  ["p7", "🍗", "Protein pro", "Hit your protein goal on 7 days", s => [s.protDays, 7]],
-  ["early", "🌅", "Early bird", "Start a workout before 8 am", s => [s.early ? 1 : 0, 1]],
+  // training
+  ["first", "🏁", "First rep", "Finish your first workout", s => [s.n, 1], "gym"],
+  ["w5", "✋", "High five", "5 workouts", s => [s.n, 5], "gym"],
+  ["w10", "💪", "Regular", "10 workouts", s => [s.n, 10], "gym"],
+  ["w25", "🎯", "Dialed in", "25 workouts", s => [s.n, 25], "gym"],
+  ["w50", "🔥", "Committed", "50 workouts", s => [s.n, 50], "gym"],
+  ["w100", "🏆", "Centurion", "100 workouts", s => [s.n, 100], "gym"],
+  ["w250", "👑", "Gym legend", "250 workouts", s => [s.n, 250], "gym"],
+  ["s500", "🧮", "Set counter", "500 working sets", s => [s.sets, 500], "gym"],
+  ["r10k", "🔁", "Rep machine", "10,000 reps", s => [s.reps, 10000], "gym"],
+  ["h24", "⏳", "A full day", "24 hours of training", s => [s.mins, 1440], "gym"],
+  ["var20", "🧭", "Explorer", "Train 20 different exercises", s => [s.exVar, 20], "gym"],
+  ["long", "🐢", "Marathon session", "A workout of 2 hours or more", s => [s.longWorkout, 120], "gym"],
+  ["drop10", "⬇️", "Drop it", "Do 10 drop sets", s => [s.drops, 10], "gym"],
+  ["fail10", "😤", "To the limit", "10 sets to failure", s => [s.fails, 10], "gym"],
+  ["rir50", "🧠", "Self-aware", "Log reps-in-reserve on 50 sets", s => [s.rirs, 50], "gym"],
+  // strength
+  ["t1", "🧱", "One tonne", "Lift 1,000 kg in total", s => [s.totalKg, 1000], "strength"],
+  ["t10", "🚗", "Car lifter", "Lift 10 tonnes in total", s => [s.totalKg, 10000], "strength"],
+  ["t100", "🚚", "Truck lifter", "Lift 100 tonnes in total", s => [s.totalKg, 100000], "strength"],
+  ["t500", "🚢", "Ship lifter", "Lift 500 tonnes in total", s => [s.totalKg, 500000], "strength"],
+  ["big10", "🏋️", "Heavy day", "10 tonnes in a single workout", s => [s.bigWorkout, 10000], "strength"],
+  ["up1", "📈", "Level up", "First successful weight increase", s => [s.ups, 1], "strength"],
+  ["up10", "🚀", "Growing", "10 weight increases", s => [s.ups, 10], "strength"],
+  ["up50", "🛰️", "Orbit", "50 weight increases", s => [s.ups, 50], "strength"],
+  ["pr1", "⭐", "Record breaker", "Set a personal record", s => [s.prs, 1], "strength"],
+  ["pr25", "🌟", "Record machine", "25 personal records", s => [s.prs, 25], "strength"],
+  ["pr100", "💫", "Record collector", "100 personal records", s => [s.prs, 100], "strength"],
+  ["bench1", "🛋️", "Bodyweight bench", "Bench press your body weight (estimated 1RM)", s => [s.bench, 1], "strength"],
+  ["bench100", "💯", "Three digits", "Estimated 100 kg bench press", s => [s.benchKg, 100], "strength"],
+  ["squat15", "🦵", "Leg day hero", "Squat 1.5× your body weight", s => [s.squat, 1.5], "strength"],
+  ["dead2", "⚓", "Double up", "Deadlift 2× your body weight", s => [s.dead, 2], "strength"],
+  // consistency
+  ["st4", "📅", "Month strong", "Train 4 weeks in a row", s => [s.streak, 4], "streak"],
+  ["st12", "🗓️", "Unstoppable", "Train 12 weeks in a row", s => [s.streak, 12], "streak"],
+  ["st26", "🌗", "Half a year", "Train 26 weeks in a row", s => [s.streak, 26], "streak"],
+  ["st52", "🌍", "Full orbit", "Train 52 weeks in a row", s => [s.streak, 52], "streak"],
+  ["plan1", "✅", "By the book", "Do every planned session in a week", s => [s.planWeeksDone, 1], "streak"],
+  ["plan4", "📗", "Plan master", "Complete your weekly plan 4 times", s => [s.planWeeksDone, 4], "streak"],
+  ["days3", "🔗", "Three-peat", "Train 3 days in a row", s => [s.trainDays, 3], "streak"],
+  ["wknd10", "🛹", "Weekend warrior", "10 weekend workouts", s => [s.weekend, 10], "streak"],
+  // food
+  ["fd1", "🍽️", "First bite", "Log your first day of food", s => [s.foodDays, 1], "food"],
+  ["f7", "🥗", "Food tracker", "Log food 7 days in a row", s => [s.fBest, 7], "food"],
+  ["f30", "📓", "Food diary", "Log food 30 days in a row", s => [s.fBest, 30], "food"],
+  ["f100", "📚", "Food archive", "Log food on 100 days", s => [s.foodDays, 100], "food"],
+  ["p7", "🍗", "Protein pro", "Hit your protein goal on 7 days", s => [s.protDays, 7], "food"],
+  ["p30", "🥩", "Protein king", "Hit your protein goal on 30 days", s => [s.protDays, 30], "food"],
+  ["kc1", "🎯", "Bullseye", "Finish a day within 10% of your calorie goal", s => [s.onTarget, 1], "food"],
+  ["kc7", "🏹", "Sharpshooter", "7 days in a row on calorie target", s => [s.onRun, 7], "food"],
+  ["veg10", "🥦", "Green machine", "Eat vegetables on 10 days", s => [s.vegDays, 10], "food"],
+  ["fruit10", "🍓", "Fruit fan", "Eat fruit on 10 days", s => [s.fruitDays, 10], "food"],
+  ["rm10", "🍱", "Meal prepper", "Log 10 meals from your routine", s => [s.routineLogs, 10], "food"],
+  ["rm100", "🧑‍🍳", "Routine chef", "Log 100 meals from your routine", s => [s.routineLogs, 100], "food"],
+  ["perfect", "🌈", "Perfect day", "Log every meal of your menu in one day", s => [s.perfectDays, 1], "food"],
+  ["db5", "🗃️", "Collector", "Add 5 foods to My foods", s => [s.dbFoods, 5], "food"],
+  ["db25", "🏛️", "Food library", "25 foods in My foods", s => [s.dbFoods, 25], "food"],
+  ["bar10", "▮▯", "Scanner", "Scan 10 barcodes", s => [s.barcodes, 10], "food"],
+  ["lab5", "🔍", "Label reader", "Read 5 nutrition labels", s => [s.labels, 5], "food"],
+  // health
+  ["wa1", "💧", "Hydrated", "Hit your water goal", s => [s.waterDays, 1], "health"],
+  ["wa7", "🌊", "Water week", "Water goal 7 days in a row", s => [s.waterRun, 7], "health"],
+  ["stp1", "👟", "Step up", "Hit your step goal", s => [s.stepDays, 1], "health"],
+  ["stp7", "🚶", "Walker", "Step goal 7 days in a row", s => [s.stepRun, 7], "health"],
+  ["stp20", "🏃", "Big walk", "20,000 steps in a day", s => [s.stepMax, 20000], "health"],
+  ["act10", "⚡", "Mover", "Hit your active-calories goal on 10 days", s => [s.activeDays, 10], "health"],
+  ["slp7", "😴", "Well rested", "7 nights of 7½ h+ sleep", s => [s.sleep8, 7], "health"],
+  ["wt10", "⚖️", "On the scale", "Log your weight 10 times", s => [s.weighIns, 10], "health"],
+  ["ms1", "📏", "Measured", "Log body measurements", s => [s.measures, 1], "health"],
+  // specials
+  ["early", "🌅", "Early bird", "Start a workout before 8 am", s => [s.early ? 1 : 0, 1], "fun"],
+  ["late", "🦉", "Night owl", "Start a workout after 9 pm", s => [s.late ? 1 : 0, 1], "fun"],
+  ["share1", "📸", "Show-off", "Share a workout card", s => [s.shares, 1], "fun"],
+  ["focus5", "🧘", "In the zone", "Use focus mode in 5 workouts", s => [s.focus, 5], "fun"],
+  ["scan1", "🤖", "AI chef", "Scan a meal with a photo", s => [s.scans, 1], "fun"],
+  ["b10", "🎖️", "Badge hunter", "Unlock 10 badges", s => [s.badges, 10], "fun"],
+  ["b30", "🏅", "Badge master", "Unlock 30 badges", s => [s.badges, 30], "fun"],
 ];
+const bump = k => { const C = S.counters = S.counters || {}; C[k] = (C[k] || 0) + 1; save(); };
 function checkBadges() {
-  const st = statsAll(), have = new Set(S.badges || []), fresh = [];
-  BADGES.forEach(([id, , name, , f]) => { const [v, goal] = f(st); if (v >= goal && !have.has(id)) { have.add(id); fresh.push(id); } });
+  const have = new Set(S.badges || []), fresh = [], at = S.badgeAt = S.badgeAt || {};
+  for (let pass = 0; pass < 2; pass++) { const st = statsAll(); st.badges = have.size; BADGES.forEach(([id, , , , f]) => { if (have.has(id)) return; const [v, goal] = f(st); if (v >= goal) { have.add(id); fresh.push(id); at[id] = Date.now(); } }); }
   if (fresh.length) { S.badges = [...have]; save(); }
   return fresh;
 }
+const PLEVELS = ["Rookie", "Regular", "Athlete", "Grinder", "Beast", "Machine", "Titan", "Legend"];
+function levelInfo() { const n = (S.badges || []).length, per = 8, lv = Math.min(PLEVELS.length - 1, Math.floor(n / per)); return { lv: lv + 1, name: PLEVELS[lv], into: n - lv * per, per, n }; }
+SCR.profile = () => {
+  const st = statsAll(), have = new Set(S.badges || []), L = levelInfo(), name = (S.settings.name || "You").trim();
+  let h = nav("Profile", { back: "Back" });
+  h += `<div class="profhead"><div class="avatar" data-a="setName">${esc(name.slice(0, 1).toUpperCase())}</div><div class="pname">${esc(name)}</div><div class="plevel">Level ${L.lv} · ${L.name}</div><div class="pbar"><i style="width:${Math.round(L.into / L.per * 100)}%"></i></div><div class="psub">${have.size} of ${BADGES.length} badges${L.lv < PLEVELS.length ? ` · ${L.per - L.into} more to ${PLEVELS[L.lv]}` : ""}</div></div>`;
+  h += `<div class="sec grid2">${[["🏋️", st.n, "workouts"], ["🧱", st.totalKg >= 1000 ? r1(st.totalKg / 1000) + " t" : fmtN(st.totalKg) + " kg", "lifted"], ["🍽️", st.foodDays, "days of food logged"], ["📅", st.streak, "week streak (best)"]].map(([i, v, l]) => `<div class="tile"><div class="tl">${i}</div><div><div class="tv">${v}</div><div class="ts">${l}</div></div></div>`).join("")}</div>`;
+  const recent = [...have].sort((a, b) => (S.badgeAt?.[b] || 0) - (S.badgeAt?.[a] || 0)).slice(0, 6);
+  if (recent.length) h += `<div class="sechead"><span>Latest</span></div><div class="sec"><div class="latest">${recent.map(id => { const b = BADGES.find(x => x[0] === id); return b ? `<div class="lb"><span>${b[1]}</span><small>${esc(b[2])}</small></div>` : ""; }).join("")}</div></div>`;
+  BADGE_CATS.forEach(([c, label]) => {
+    const list = BADGES.filter(b => b[5] === c), got = list.filter(b => have.has(b[0])).length;
+    h += `<div class="sechead"><span>${label}</span><span>${got}/${list.length}</span></div><div class="sec badgegrid">${list.map(([id, ic, nm, desc, f]) => { const [v, goal] = f(st), on = have.has(id), pc = Math.min(1, v / goal); return `<div class="badge2 ${on ? "on" : ""}" data-a="badgeInfo" data-id="${id}"><div class="bi">${ic}</div><div class="bn">${esc(nm)}</div><div class="bd">${esc(desc)}</div>${on ? `<div class="bdone">✓ ${S.badgeAt?.[id] ? new Date(S.badgeAt[id]).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "unlocked"}</div>` : `<div class="bp"><i style="width:${Math.round(pc * 100)}%"></i></div>`}</div>`; }).join("")}</div>`;
+  });
+  h += `<div class="sec"><div class="secfoot center">Counting since ${S.settings.badgeSince ? new Date(S.settings.badgeSince).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "the start"} · your imported history doesn't count.</div><div class="group">${row({ t: "Start over", s: "Lock all badges and count from today", a: "badgeReset", cls: "danger" })}</div></div>`;
+  return h;
+};
+SCR.badges = SCR.profile;
 function celebrate(fresh, extra) {
   if (!fresh.length && !extra) return;
   confetti();
@@ -3164,12 +3287,6 @@ function confetti() {
   const t0 = performance.now();
   (function f(t) { const dt = t - t0; x.clearRect(0, 0, c.width, c.height); P.forEach(p => { p.vy += .7; p.vx *= .99; p.x += p.vx; p.y += p.vy; p.r += p.vr; x.save(); x.translate(p.x, p.y); x.rotate(p.r); x.fillStyle = p.c; x.globalAlpha = Math.max(0, 1 - dt / 2600); x.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); x.restore(); }); if (dt < 2600) requestAnimationFrame(f); else c.remove(); })(t0);
 }
-SCR.badges = () => {
-  const st = statsAll(), have = new Set(S.badges || []);
-  let h = nav("Badges", { back: "Workouts" }) + `<div class="large">Badges</div><div class="subhead">${have.size} of ${BADGES.length} unlocked${S.settings.badgeSince ? ` · counting since ${new Date(S.settings.badgeSince).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}` : ""}</div><div class="sec badgegrid">`;
-  h += BADGES.map(([id, ic, name, desc, f]) => { const [v, goal] = f(st), on = have.has(id) || v >= goal; return `<div class="badge2 ${on ? "on" : ""}"><div class="bi">${ic}</div><div class="bn">${esc(name)}</div><div class="bd">${esc(desc)}</div>${on ? "" : `<div class="bp"><i style="width:${Math.min(100, v / goal * 100)}%"></i></div>`}</div>`; }).join("");
-  return h + `</div><div class="sec"><div class="group">${row({ t: "Start over", s: "Lock all badges and count from today", a: "badgeReset", cls: "danger" })}</div></div>`;
-};
 
 /* ============ share card ============ */
 function roundRect(x, X, Y, W, H, r) { x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + W, Y, X + W, Y + H, r); x.arcTo(X + W, Y + H, X, Y + H, r); x.arcTo(X, Y + H, X, Y, r); x.arcTo(X, Y, X + W, Y, r); x.closePath(); }
