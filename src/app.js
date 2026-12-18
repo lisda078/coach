@@ -353,7 +353,7 @@ function switchTab(t) {
 function onScroll(v) { const n = v.querySelector(".nav"); if (n) n.classList.toggle("scrolled", v.scrollTop > 8); }
 function nav(title, { back, right = "", left = "" } = {}) {
   const b = back ? `<button class="navbtn" data-a="pop">${IC.back}<span>${esc(back)}</span></button>` : left || "<span></span>";
-  return `<div class="nav ${back ? "small" : ""}"><div class="navrow">${b}<div class="ttl">${esc(title)}</div><div style="display:flex">${right}</div></div></div>`;
+  return `<div class="nav ${back ? "small" : ""} ${!back && !left && !right ? "bare" : ""}"><div class="navrow">${b}<div class="ttl">${esc(title)}</div><div style="display:flex">${right}</div></div></div>`;
 }
 const row = ({ ico, bg, t, s, v, chev, a, d = {}, cls = "", lead = "", tail = "", sdel, sdup }) => {
   const attrs = Object.entries(d).map(([k, x]) => ` data-${k}="${esc(x)}"`).join("") + (sdel ? ` data-sdel="${sdel}"` : "") + (sdup ? ` data-sdup="${sdup}"` : "");
