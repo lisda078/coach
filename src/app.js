@@ -2219,9 +2219,11 @@ const A = {
     if (foodDay !== dkey() && mine.length) { opts.push({ t: `Copy to today's ${label.toLowerCase()}` }); acts.push(() => copyItems(mine, dkey(), k)); }
     if (mine.length) { opts.push({ t: `Copy to another meal…` }); acts.push(async () => { const m = await actionSheet("Copy to", MEALS.filter(x => x[0] !== k).map(([, l]) => ({ t: l }))); if (m >= 0) copyItems(mine, foodDay, MEALS.filter(x => x[0] !== k)[m][0]); }); }
     days.slice(0, 7).forEach(x => { const its = S.meals[x].filter(i => i.meal === k); opts.push({ t: `From ${fmtDay(x).toLowerCase()} · ${fmtN(its.reduce((a, i) => a + i.kcal100 * i.grams / 100, 0))} kcal` }); acts.push(() => copyItems(its, foodDay, k)); });
+    if ((S.meals[foodDay] || []).length) { opts.push({ t: "Update the day with my latest food values" }); acts.push(() => A.refreshFood()); }
     if (!opts.length) { toast(`No ${label.toLowerCase()} in the last two weeks to copy`); return; }
     const i = await actionSheet(`${label} · copy`, opts); if (i >= 0) acts[i]();
   },
+  refreshFood: () => { const r = refreshDayFood(foodDay); toast(r.changed ? `${r.changed} item${r.changed > 1 ? "s" : ""} updated · ${fmtN(r.before)} → ${fmtN(r.after)} kcal` : "Everything already matches your foods"); rerender(); },
   async copyDayMenu() {
     const days = Array.from({ length: 14 }, (_, i) => addDays(foodDay, -(i + 1))).filter(x => (S.meals[x] || []).length).slice(0, 8);
     if (!days.length) { toast("Nothing logged in the last two weeks"); return; }
@@ -3604,3 +3606,24 @@ function treadKcalRefresh(ei) { try { const ae = S.active && S.active.exercises[
 
 // default treadmill pace (5 km/h, 5 % incline) for workouts already running
 try { if (S.active) { let ch = false; S.active.exercises.forEach(e => { if (isTread(e.exId)) e.sets.forEach(x => { if (!x.phKmh) { x.phKmh = "5"; ch = true; } if (!x.phInc) { x.phInc = "5"; ch = true; } }); }); if (ch) save(); } } catch (e) { }
+
+// re-read nutrition for a day's log from My foods and the saved meals (grams stay as logged)
+function refreshDayFood(day) {
+  const L = S.meals[day] || [], low = x => String(x || "").trim().toLowerCase(), N = ["kcal100", "p100", "c100", "f100"];
+  const findFood = x => (S.customFoods || []).find(f => (x.fid && f.id === x.fid)) || (S.customFoods || []).find(f => low(f.name) === low(x.name));
+  const dayK = () => L.reduce((a, i) => a + (i.kcal100 || 0) * (+i.grams || 0) / 100, 0), before = dayK(); let changed = 0;
+  const apply = (x, src) => { if (!src) return false; let d = false; N.forEach(k => { const v = +src[k] || 0; if (Math.abs((+x[k] || 0) - v) > .05) { x[k] = v; d = true; } }); return d; };
+  L.forEach(e => {
+    if (Array.isArray(e.parts) && e.parts.length) {
+      const sm = (S.savedMeals || []).find(m => m.id === e.mealId); let d = false;
+      e.parts.forEach(pt => { const it = sm && (sm.items || []).find(i => (pt.fid && i.fid === pt.fid) || low(i.name) === low(pt.name)); if (apply(pt, findFood(pt) || it)) d = true; });
+      if (d) { const t = mealTotals({ items: e.parts }), g = Math.max(1, t.g); Object.assign(e, { grams: Math.round(g), kcal100: r1(t.k / g * 100), p100: r1(t.p / g * 100), c100: r1(t.c / g * 100), f100: r1(t.f / g * 100) }); changed++; }
+    } else if (apply(e, findFood(e))) changed++;
+  });
+  // also bring the saved meals' own ingredients in line with My foods
+  (S.savedMeals || []).forEach(m => (m.items || []).forEach(i => apply(i, findFood(i))));
+  if (changed) save();
+  return { changed, before: Math.round(before), after: Math.round(dayK()) };
+}
+// one-time refresh of today after the food values were re-scanned
+try { if (!S.settings.foodRefresh1) { S.settings.foodRefresh1 = 1; const r = refreshDayFood(dkey()); save(); if (r.changed) setTimeout(() => { toast(`Today updated: ${r.changed} item${r.changed > 1 ? "s" : ""} · ${fmtN(r.before)} → ${fmtN(r.after)} kcal`); rerender(); }, 1200); } } catch (e) { }
