@@ -343,7 +343,16 @@ async function ask(title, value, { mode = "decimal", ph = "", msg = "" } = {}) {
 async function confirmBox(title, msg, okText = "Delete") { const r = await alertBox({ title, msg, buttons: [{ t: "Cancel" }, { t: okText, d: true, b: true }] }); return r.i === 1; }
 let toastT;
 function toast(msg, icon = "") { $$(".toast").forEach(t => t.remove()); const t = document.createElement("div"); t.className = "toast"; t.innerHTML = icon + `<span>${esc(msg)}</span>`; document.body.appendChild(t); clearTimeout(toastT); toastT = setTimeout(() => t.remove(), 2400); }
-async function actionSheet(title, opts) { const r = await alertBox({ title, buttons: [...opts, { t: "Cancel", b: true }], vertical: true }); return r.i < opts.length ? r.i : -1; }
+function actionSheet(title, opts) {
+  return new Promise(res => {
+    const w = document.createElement("div"); w.className = "aswrap";
+    w.innerHTML = `<div class="as"><div class="asg">${title ? `<div class="ast">${esc(title)}</div>` : ""}${opts.map((o, i) => `<button data-i="${i}" class="${o.d ? "d" : ""}">${esc(o.t)}</button>`).join("")}</div><div class="asg cancel"><button data-i="-1">Cancel</button></div></div>`;
+    let done = false;
+    const close = i => { if (done) return; done = true; w.classList.add("closing"); setTimeout(() => w.remove(), 220); res(i); };
+    w.addEventListener("click", e => { const b = e.target.closest("button"); if (b) close(+b.dataset.i); else if (e.target === w) close(-1); });
+    document.body.appendChild(w);
+  });
+}
 
 /* ============ charts ============ */
 function lineChart(pts, color, unit = "kg") {

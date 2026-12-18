@@ -3,19 +3,19 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="Coach">
-<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#17171a" media="(prefers-color-scheme: dark)">
 <link rel="apple-touch-icon" href="icon.png"><link rel="manifest" href="manifest.json">
 <title>Coach</title><meta name="claude:search" content="An iPhone-style gym tracker with a built-in progression coach. Log workouts set by set, follow routines, and get told when to increase the weight. Track meals by photo or from a food list, and see a daily summary of calories eaten, burned and steps, plus a yearly training recap. Similar to Strong or Hevy combined with a calorie counter."><style>:root{
   --bg:#f2f2f7; --card:#fff; --card2:#f2f2f7; --text:#000; --sub:#8e8e93; --sep:rgba(60,60,67,.18);
   --fill:rgba(118,118,128,.12); --blue:#007aff; --green:#34c759; --red:#ff3b30; --orange:#ff9500;
   --pink:#ff2d55; --purple:#af52de; --teal:#30b0c7; --yellow:#ffcc00; --indigo:#5856d6;
-  --bar:rgba(249,249,249,.86); --shadow:0 1px 0 rgba(0,0,0,.04);
+  --bar:rgba(249,249,249,.86); --sheet:rgba(255,255,255,.95); --shadow:0 1px 0 rgba(0,0,0,.04);
   --r:12px; --safe-b:env(safe-area-inset-bottom,0px); --safe-t:env(safe-area-inset-top,0px);
 }
 @media (prefers-color-scheme:dark){
-  :root{ --bg:#000; --card:#1c1c1e; --card2:#2c2c2e; --text:#fff; --sub:#8e8e93; --sep:rgba(84,84,88,.6);
+  :root{ --bg:#17171a; --card:#242428; --card2:#313136; --text:#fff; --sub:#8e8e93; --sep:rgba(84,84,88,.6);
     --fill:rgba(118,118,128,.24); --blue:#0a84ff; --green:#30d158; --red:#ff453a; --orange:#ff9f0a;
-    --pink:#ff375f; --purple:#bf5af2; --teal:#40c8e0; --yellow:#ffd60a; --indigo:#5e5ce6; --bar:rgba(22,22,24,.86);}
+    --pink:#ff375f; --purple:#bf5af2; --teal:#40c8e0; --yellow:#ffd60a; --indigo:#5e5ce6; --bar:rgba(30,30,34,.86); --sheet:rgba(44,44,48,.97);}
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
@@ -151,7 +151,7 @@ textarea.note{width:100%;border:0;background:var(--card);border-radius:var(--r);
 @keyframes fadeout{to{opacity:0}}
 
 /* action sheet / alert */
-.alertwrap{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.35);display:grid;place-items:center;animation:fade .2s}
+.alertwrap{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.45);display:grid;place-items:center;animation:fade .2s}
 .alert{width:270px;background:var(--bar);backdrop-filter:blur(30px);-webkit-backdrop-filter:blur(30px);border-radius:14px;text-align:center;overflow:hidden;animation:pop .25s}
 @keyframes pop{from{transform:scale(1.15);opacity:0}}
 .alert .ab{padding:19px 16px 16px}
@@ -165,6 +165,23 @@ textarea.note{width:100%;border:0;background:var(--card);border-radius:var(--r);
 .alert .abtns.v button+button{border-left:0;border-top:.5px solid var(--sep)}
 .alert .abtns button.b{font-weight:600}
 .alert .abtns button.d{color:var(--red)}
+
+/* iOS action sheet */
+.aswrap{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.45);display:flex;flex-direction:column;justify-content:flex-end;
+  padding:0 8px calc(8px + var(--safe-b));animation:fade .22s}
+.aswrap.closing{animation:fadeout .22s forwards}
+.as{display:flex;flex-direction:column;gap:8px;animation:up .32s cubic-bezier(.2,.9,.25,1)}
+.aswrap.closing .as{animation:down .22s forwards}
+.asg{background:var(--sheet);backdrop-filter:saturate(180%) blur(30px);-webkit-backdrop-filter:saturate(180%) blur(30px);border-radius:14px;overflow:hidden}
+.asg .ast{padding:14px 16px;text-align:center;font-size:13px;font-weight:600;color:var(--sub);letter-spacing:-.08px;border-bottom:.5px solid var(--sep)}
+.asg button{display:block;width:100%;min-height:57px;padding:0 16px;font-size:20px;letter-spacing:.38px;color:var(--blue);text-align:center}
+.asg button+button{border-top:.5px solid var(--sep)}
+.asg button:active{background:var(--fill)}
+.asg button.d{color:var(--red)}
+.asg button.dim{color:var(--sub)}
+.as .asg:first-child{max-height:calc(100vh - 110px - var(--safe-t) - var(--safe-b));overflow-y:auto}
+.asg.cancel{background:var(--card)}
+.asg.cancel button{font-weight:600}
 
 /* toast */
 .toast{position:fixed;left:50%;top:calc(var(--safe-t) + 10px);transform:translateX(-50%);z-index:90;background:var(--card);color:var(--text);
@@ -796,7 +813,16 @@ async function ask(title, value, { mode = "decimal", ph = "", msg = "" } = {}) {
 async function confirmBox(title, msg, okText = "Delete") { const r = await alertBox({ title, msg, buttons: [{ t: "Cancel" }, { t: okText, d: true, b: true }] }); return r.i === 1; }
 let toastT;
 function toast(msg, icon = "") { $$(".toast").forEach(t => t.remove()); const t = document.createElement("div"); t.className = "toast"; t.innerHTML = icon + `<span>${esc(msg)}</span>`; document.body.appendChild(t); clearTimeout(toastT); toastT = setTimeout(() => t.remove(), 2400); }
-async function actionSheet(title, opts) { const r = await alertBox({ title, buttons: [...opts, { t: "Cancel", b: true }], vertical: true }); return r.i < opts.length ? r.i : -1; }
+function actionSheet(title, opts) {
+  return new Promise(res => {
+    const w = document.createElement("div"); w.className = "aswrap";
+    w.innerHTML = `<div class="as"><div class="asg">${title ? `<div class="ast">${esc(title)}</div>` : ""}${opts.map((o, i) => `<button data-i="${i}" class="${o.d ? "d" : ""}">${esc(o.t)}</button>`).join("")}</div><div class="asg cancel"><button data-i="-1">Cancel</button></div></div>`;
+    let done = false;
+    const close = i => { if (done) return; done = true; w.classList.add("closing"); setTimeout(() => w.remove(), 220); res(i); };
+    w.addEventListener("click", e => { const b = e.target.closest("button"); if (b) close(+b.dataset.i); else if (e.target === w) close(-1); });
+    document.body.appendChild(w);
+  });
+}
 
 /* ============ charts ============ */
 function lineChart(pts, color, unit = "kg") {
