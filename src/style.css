@@ -21,7 +21,7 @@ input,textarea,[contenteditable],input *,textarea *,.selectable,.selectable *{-w
 img{-webkit-user-drag:none}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
   font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Helvetica Neue",Arial,sans-serif;
-  font-size:17px;letter-spacing:-.41px;-webkit-font-smoothing:antialiased;overscroll-behavior:none}
+  font-size:17px;letter-spacing:-.41px;-webkit-font-smoothing:antialiased;overscroll-behavior:none;overflow:hidden}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;letter-spacing:inherit}
 input,textarea,select{font:inherit;color:var(--text);letter-spacing:inherit}
 #app{position:fixed;inset:0;overflow:hidden}

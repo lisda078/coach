@@ -28,7 +28,7 @@ input,textarea,[contenteditable],input *,textarea *,.selectable,.selectable *{-w
 img{-webkit-user-drag:none}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
   font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Helvetica Neue",Arial,sans-serif;
-  font-size:17px;letter-spacing:-.41px;-webkit-font-smoothing:antialiased;overscroll-behavior:none}
+  font-size:17px;letter-spacing:-.41px;-webkit-font-smoothing:antialiased;overscroll-behavior:none;overflow:hidden}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;letter-spacing:inherit}
 input,textarea,select{font:inherit;color:var(--text);letter-spacing:inherit}
 #app{position:fixed;inset:0;overflow:hidden}
@@ -470,7 +470,7 @@ ol.steps li+li{margin-top:6px}
 </style></head><body>
 <div id="app"><div class="view" id="v-gym"></div><div class="view hidden" id="v-food"></div><div class="view hidden" id="v-sum"></div></div>
 <nav class="tabbar"><button class="on" data-t="gym"><svg viewBox="0 0 28 26" fill="currentColor"><rect x="1" y="9" width="3" height="8" rx="1.2"/><rect x="4.5" y="5.5" width="4" height="15" rx="1.6"/><rect x="8.5" y="11.5" width="11" height="3" rx="1"/><rect x="19.5" y="5.5" width="4" height="15" rx="1.6"/><rect x="24" y="9" width="3" height="8" rx="1.2"/></svg>Gym</button><button data-t="food"><svg viewBox="0 0 28 26" fill="currentColor"><path d="M8 2c.6 0 1 .4 1 1v6c0 .6.4 1 1 1V3c0-.6.4-1 1-1s1 .4 1 1v7c.6 0 1-.4 1-1V3c0-.6.4-1 1-1s1 .4 1 1v6.5c0 2-1.4 3.6-3.3 4l.3 9.5c0 .9-.7 1.5-1.5 1.5S9.5 24 9.5 23.1l.3-9.6C8 13 6.8 11.4 6.8 9.5V3c0-.6.6-1 1.2-1z"/><path d="M20.5 2C22.6 2 24 5.4 24 9.4c0 2.4-1 4-2.3 4.7l.3 9c0 .9-.7 1.5-1.5 1.5s-1.5-.6-1.5-1.5L19.3 2.8c0-.5.6-.8 1.2-.8z"/></svg>Food</button><button data-t="sum"><svg viewBox="0 0 28 26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="14" cy="13" r="10.5"/><circle cx="14" cy="13" r="6.2"/><circle cx="14" cy="13" r="2" fill="currentColor"/></svg>Summary</button></nav>
-<script>const BUILD = "1797592242";
+<script>const BUILD = "1797592482";
 // Built-in exercise library (works offline). The full 800+ library with photos loads on top when online.
 // [name, muscle group, equipment, free-exercise-db id (for photos), cue1|cue2|cue3, default increment kg]
 const BUILTIN = [
@@ -983,6 +983,18 @@ function rowSwipe() {
     const block = ev => { ev.stopPropagation(); ev.preventDefault(); }; document.addEventListener("click", block, true); setTimeout(() => document.removeEventListener("click", block, true), 350);
   };
   document.addEventListener("touchend", end); document.addEventListener("touchcancel", end);
+}
+
+/* iPhone sometimes leaves the whole page shifted after the keyboard or camera closes; taps then hit
+   the wrong place. Put the page back whenever nothing is being typed. */
+function fixViewport() {
+  const typing = () => { const a = document.activeElement; return a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
+  const reset = () => { if (!typing() && (window.scrollY || window.scrollX || document.documentElement.scrollTop || document.body.scrollTop)) { window.scrollTo(0, 0); document.documentElement.scrollTop = 0; document.body.scrollTop = 0; } };
+  document.addEventListener("focusout", () => setTimeout(reset, 60));
+  if (window.visualViewport) { visualViewport.addEventListener("resize", () => setTimeout(reset, 60)); visualViewport.addEventListener("scroll", () => { if (!typing()) reset(); }); }
+  window.addEventListener("scroll", () => { if (!typing()) reset(); }, { passive: true });
+  document.addEventListener("visibilitychange", () => setTimeout(reset, 100));
+  document.addEventListener("touchstart", () => { if (!typing()) reset(); }, { passive: true, capture: true });
 }
 
 /* iOS-style edge swipe back: drag from the left edge, the previous screen slides in underneath */
@@ -1838,17 +1850,18 @@ function suggestCard() {
 let zxingP = null;
 function loadZXing() { return zxingP = zxingP || new Promise((res, rej) => { if (window.ZXing) return res(window.ZXing); const s = document.createElement("script"); s.src = "https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js"; s.onload = () => window.ZXing ? res(window.ZXing) : rej(new Error("scanner didn't load")); s.onerror = () => { zxingP = null; rej(new Error("no connection to load the scanner")); }; document.head.appendChild(s); }); }
 async function offLookup(code) {
-  const mine = S.customFoods.find(f => f.barcode === code); if (mine) return mine;
+  const mine = S.customFoods.find(f => f.barcode === code);
+  if (mine && (mine.v2 || mine.unit || navigator.onLine === false)) return mine;
   const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json?fields=product_name,product_name_en,product_name_fr,product_name_de,brands,nutriments,serving_quantity,serving_size,quantity,product_quantity,product_quantity_unit,serving_quantity_unit,categories_tags`);
-  if (!r.ok && r.status !== 404) throw new Error("Open Food Facts didn't answer");
-  const j = await r.json(); if (!j || j.status !== 1 || !j.product) return null;
+  if (!r.ok && r.status !== 404) { if (mine) return mine; throw new Error("Open Food Facts didn't answer"); }
+  const j = await r.json(); if (!j || j.status !== 1 || !j.product) return mine || null;
   const p = j.product, n = p.nutriments || {}, nm = (p.product_name || p.product_name_en || p.product_name_fr || p.product_name_de || "").trim();
   let k = n["energy-kcal_100g"]; if (k == null && n["energy_100g"] != null) k = n["energy_100g"] / 4.184;
   if (k == null) return { name: nm || `Product ${code}`, barcode: code, incomplete: true };
   const brand = (p.brands || "").split(",")[0].trim();
-  const q = parseQty(p.quantity), liquid = !!(q && q.ml) || /^(ml|cl|l)$/i.test(p.product_quantity_unit || "") || /^(ml|cl|l)$/i.test(p.serving_quantity_unit || "") || (p.categories_tags || []).some(c => /beverages|drinks|boissons/.test(c));
+  const q = parseQty(p.quantity) || parseQty(p.serving_size), liquid = !!(q && q.ml) || /\b(drink|energy|cola|soda|juice|jus|lemonade|limonade|ice ?tea|eau|water|beer|bière|monster|red ?bull|smoothie|boisson)\b/i.test(nm + " " + (p.brands || "")) || /^(ml|cl|l)$/i.test(p.product_quantity_unit || "") || /^(ml|cl|l)$/i.test(p.serving_quantity_unit || "") || (p.categories_tags || []).some(c => /beverages|drinks|boissons/.test(c));
   const pack = q ? Math.round(q.v) : (+p.product_quantity || null), serving = +p.serving_quantity || null;
-  return { name: (nm || "Product") + (brand && !nm.toLowerCase().includes(brand.toLowerCase()) ? ` (${brand})` : ""), kcal100: r1(+k), p100: r1(+n.proteins_100g || 0), c100: r1(+n.carbohydrates_100g || 0), f100: r1(+n.fat_100g || 0), barcode: code, serving, pack, ...(liquid ? { unit: "ml" } : {}) };
+  return { name: (nm || "Product") + (brand && !nm.toLowerCase().includes(brand.toLowerCase()) ? ` (${brand})` : ""), kcal100: r1(+k), p100: r1(+n.proteins_100g || 0), c100: r1(+n.carbohydrates_100g || 0), f100: r1(+n.fat_100g || 0), barcode: code, serving, pack, v2: 1, ...(liquid ? { unit: "ml" } : {}), ...(mine && mine.name !== nm ? { name: mine.name } : {}) };
 }
 function barcodeOpen() {
   const picker = topSheet(); const st = { msg: "Starting camera…", reader: null };
@@ -1866,7 +1879,8 @@ function barcodeOpen() {
       S.customFoods = [f, ...S.customFoods.filter(x => x.barcode !== code && x.name !== f.name)]; save();
       closeSheet(sh);
       if (!portionsOf(f.name).length) { const ps = []; if (f.pack && f.pack <= 3000) ps.push({ label: f.unit === "ml" ? (f.pack <= 600 ? "1 can/bottle" : "1 bottle") : "1 pack", g: f.pack }); if (f.serving && f.serving !== f.pack) ps.push({ label: "1 serving", g: Math.round(f.serving) }); if (ps.length) { (S.portions = S.portions || {})[f.name] = ps.sort((x, y) => x.g - y.g); save(); } }
-      const grams = await gramsPrompt(f, f.unit === "ml" && f.pack && f.pack <= 1000 ? f.pack : f.serving || 100); if (!(grams > 0)) return;
+      const last = (S.recentFoods.find(x => x.name === f.name) || {}).grams;
+      const grams = await gramsPrompt(f, last || (f.unit === "ml" ? (f.pack && f.pack <= 1000 ? f.pack : f.serving || 330) : f.serving || 100)); if (!(grams > 0)) return;
       if (picker && picker.onPick) { closeSheet(picker); picker.onPick(withUnit(f, { name: f.name, kcal100: f.kcal100, p100: f.p100, c100: f.c100, f100: f.f100, grams })); }
     } catch (e) { msg(esc(e.message) + " — check your connection."); }
   };
@@ -3476,7 +3490,7 @@ function boot() {
   loadFullLibrary();
   syncGist(false);
   setTimeout(cloudInit, 50);
-  edgeSwipeBack(); rowSwipe(); addEventListener("online", refreshSync); addEventListener("offline", refreshSync); applyTheme(); try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme); } catch (e) { }
+  edgeSwipeBack(); rowSwipe(); fixViewport(); addEventListener("online", refreshSync); addEventListener("offline", refreshSync); applyTheme(); try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme); } catch (e) { }
   checkUpdate(); document.addEventListener("visibilitychange", () => { if (!document.hidden) checkUpdate(); });
   registerSW(); setTimeout(autoBackup, 3000);
   getSample();

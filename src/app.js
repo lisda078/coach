@@ -406,6 +406,18 @@ function rowSwipe() {
   document.addEventListener("touchend", end); document.addEventListener("touchcancel", end);
 }
 
+/* iPhone sometimes leaves the whole page shifted after the keyboard or camera closes; taps then hit
+   the wrong place. Put the page back whenever nothing is being typed. */
+function fixViewport() {
+  const typing = () => { const a = document.activeElement; return a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
+  const reset = () => { if (!typing() && (window.scrollY || window.scrollX || document.documentElement.scrollTop || document.body.scrollTop)) { window.scrollTo(0, 0); document.documentElement.scrollTop = 0; document.body.scrollTop = 0; } };
+  document.addEventListener("focusout", () => setTimeout(reset, 60));
+  if (window.visualViewport) { visualViewport.addEventListener("resize", () => setTimeout(reset, 60)); visualViewport.addEventListener("scroll", () => { if (!typing()) reset(); }); }
+  window.addEventListener("scroll", () => { if (!typing()) reset(); }, { passive: true });
+  document.addEventListener("visibilitychange", () => setTimeout(reset, 100));
+  document.addEventListener("touchstart", () => { if (!typing()) reset(); }, { passive: true, capture: true });
+}
+
 /* iOS-style edge swipe back: drag from the left edge, the previous screen slides in underneath */
 function edgeSwipeBack() {
   let st = null;
@@ -1259,17 +1271,18 @@ function suggestCard() {
 let zxingP = null;
 function loadZXing() { return zxingP = zxingP || new Promise((res, rej) => { if (window.ZXing) return res(window.ZXing); const s = document.createElement("script"); s.src = "https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js"; s.onload = () => window.ZXing ? res(window.ZXing) : rej(new Error("scanner didn't load")); s.onerror = () => { zxingP = null; rej(new Error("no connection to load the scanner")); }; document.head.appendChild(s); }); }
 async function offLookup(code) {
-  const mine = S.customFoods.find(f => f.barcode === code); if (mine) return mine;
+  const mine = S.customFoods.find(f => f.barcode === code);
+  if (mine && (mine.v2 || mine.unit || navigator.onLine === false)) return mine;
   const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json?fields=product_name,product_name_en,product_name_fr,product_name_de,brands,nutriments,serving_quantity,serving_size,quantity,product_quantity,product_quantity_unit,serving_quantity_unit,categories_tags`);
-  if (!r.ok && r.status !== 404) throw new Error("Open Food Facts didn't answer");
-  const j = await r.json(); if (!j || j.status !== 1 || !j.product) return null;
+  if (!r.ok && r.status !== 404) { if (mine) return mine; throw new Error("Open Food Facts didn't answer"); }
+  const j = await r.json(); if (!j || j.status !== 1 || !j.product) return mine || null;
   const p = j.product, n = p.nutriments || {}, nm = (p.product_name || p.product_name_en || p.product_name_fr || p.product_name_de || "").trim();
   let k = n["energy-kcal_100g"]; if (k == null && n["energy_100g"] != null) k = n["energy_100g"] / 4.184;
   if (k == null) return { name: nm || `Product ${code}`, barcode: code, incomplete: true };
   const brand = (p.brands || "").split(",")[0].trim();
-  const q = parseQty(p.quantity), liquid = !!(q && q.ml) || /^(ml|cl|l)$/i.test(p.product_quantity_unit || "") || /^(ml|cl|l)$/i.test(p.serving_quantity_unit || "") || (p.categories_tags || []).some(c => /beverages|drinks|boissons/.test(c));
+  const q = parseQty(p.quantity) || parseQty(p.serving_size), liquid = !!(q && q.ml) || /\b(drink|energy|cola|soda|juice|jus|lemonade|limonade|ice ?tea|eau|water|beer|bière|monster|red ?bull|smoothie|boisson)\b/i.test(nm + " " + (p.brands || "")) || /^(ml|cl|l)$/i.test(p.product_quantity_unit || "") || /^(ml|cl|l)$/i.test(p.serving_quantity_unit || "") || (p.categories_tags || []).some(c => /beverages|drinks|boissons/.test(c));
   const pack = q ? Math.round(q.v) : (+p.product_quantity || null), serving = +p.serving_quantity || null;
-  return { name: (nm || "Product") + (brand && !nm.toLowerCase().includes(brand.toLowerCase()) ? ` (${brand})` : ""), kcal100: r1(+k), p100: r1(+n.proteins_100g || 0), c100: r1(+n.carbohydrates_100g || 0), f100: r1(+n.fat_100g || 0), barcode: code, serving, pack, ...(liquid ? { unit: "ml" } : {}) };
+  return { name: (nm || "Product") + (brand && !nm.toLowerCase().includes(brand.toLowerCase()) ? ` (${brand})` : ""), kcal100: r1(+k), p100: r1(+n.proteins_100g || 0), c100: r1(+n.carbohydrates_100g || 0), f100: r1(+n.fat_100g || 0), barcode: code, serving, pack, v2: 1, ...(liquid ? { unit: "ml" } : {}), ...(mine && mine.name !== nm ? { name: mine.name } : {}) };
 }
 function barcodeOpen() {
   const picker = topSheet(); const st = { msg: "Starting camera…", reader: null };
@@ -1287,7 +1300,8 @@ function barcodeOpen() {
       S.customFoods = [f, ...S.customFoods.filter(x => x.barcode !== code && x.name !== f.name)]; save();
       closeSheet(sh);
       if (!portionsOf(f.name).length) { const ps = []; if (f.pack && f.pack <= 3000) ps.push({ label: f.unit === "ml" ? (f.pack <= 600 ? "1 can/bottle" : "1 bottle") : "1 pack", g: f.pack }); if (f.serving && f.serving !== f.pack) ps.push({ label: "1 serving", g: Math.round(f.serving) }); if (ps.length) { (S.portions = S.portions || {})[f.name] = ps.sort((x, y) => x.g - y.g); save(); } }
-      const grams = await gramsPrompt(f, f.unit === "ml" && f.pack && f.pack <= 1000 ? f.pack : f.serving || 100); if (!(grams > 0)) return;
+      const last = (S.recentFoods.find(x => x.name === f.name) || {}).grams;
+      const grams = await gramsPrompt(f, last || (f.unit === "ml" ? (f.pack && f.pack <= 1000 ? f.pack : f.serving || 330) : f.serving || 100)); if (!(grams > 0)) return;
       if (picker && picker.onPick) { closeSheet(picker); picker.onPick(withUnit(f, { name: f.name, kcal100: f.kcal100, p100: f.p100, c100: f.c100, f100: f.f100, grams })); }
     } catch (e) { msg(esc(e.message) + " — check your connection."); }
   };
@@ -2897,7 +2911,7 @@ function boot() {
   loadFullLibrary();
   syncGist(false);
   setTimeout(cloudInit, 50);
-  edgeSwipeBack(); rowSwipe(); addEventListener("online", refreshSync); addEventListener("offline", refreshSync); applyTheme(); try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme); } catch (e) { }
+  edgeSwipeBack(); rowSwipe(); fixViewport(); addEventListener("online", refreshSync); addEventListener("offline", refreshSync); applyTheme(); try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme); } catch (e) { }
   checkUpdate(); document.addEventListener("visibilitychange", () => { if (!document.hidden) checkUpdate(); });
   registerSW(); setTimeout(autoBackup, 3000);
   getSample();
