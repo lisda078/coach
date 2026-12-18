@@ -800,7 +800,31 @@ function openSheet(renderFn, { cls = "", onClose } = {}) {
   const sh = { wrap, el: wrap.firstChild, renderFn, onClose, refresh() { const st = sh.el.scrollTop; sh.el.innerHTML = sh.renderFn(sh); sh.el.scrollTop = st; } };
   sh.el.innerHTML = renderFn(sh);
   wrap.addEventListener("click", e => { if (e.target === wrap) closeSheet(sh); });
+  swipeToClose(sh);
   document.body.appendChild(wrap); sheets.push(sh); return sh;
+}
+/* iOS-style pull-down to dismiss: drag from the grabber/header anywhere, or from the content when it's scrolled to the top */
+function swipeToClose(sh) {
+  const el = sh.el; let y0 = 0, t0 = 0, dy = 0, drag = false, fromHead = false, active = false;
+  el.addEventListener("touchstart", e => {
+    if (!el.querySelector(".grab") || e.touches.length > 1) { active = false; return; }
+    active = true; drag = false; dy = 0; y0 = e.touches[0].clientY; t0 = Date.now();
+    fromHead = !!e.target.closest(".grab,.sheethead"); el.style.transition = "";
+  }, { passive: true });
+  el.addEventListener("touchmove", e => {
+    if (!active) return; dy = e.touches[0].clientY - y0;
+    if (!drag) { if (dy > 6 && (fromHead || el.scrollTop <= 0) && !e.target.closest("input,textarea,select")) { drag = true; y0 += dy; dy = 0; } else if (dy < -6) { active = false; return; } else return; }
+    e.preventDefault(); const d = Math.max(0, dy);
+    el.style.transform = `translateY(${d}px)`; sh.wrap.style.background = `rgba(0,0,0,${.35 * Math.max(0, 1 - d / 500)})`;
+  }, { passive: false });
+  const end = () => {
+    if (!active) return; active = false; if (!drag) return; drag = false;
+    const v = dy / Math.max(1, Date.now() - t0);
+    if (dy > 120 || (dy > 40 && v > .5)) { closeSheet(sh); return; }
+    el.style.transition = "transform .3s cubic-bezier(.2,.9,.25,1)"; el.style.transform = ""; sh.wrap.style.background = "";
+    setTimeout(() => { el.style.transition = ""; }, 320);
+  };
+  el.addEventListener("touchend", end); el.addEventListener("touchcancel", end);
 }
 function closeSheet(sh = sheets[sheets.length - 1]) {
   if (!sh) return; const i = sheets.indexOf(sh); if (i >= 0) sheets.splice(i, 1);
