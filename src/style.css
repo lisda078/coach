@@ -5,11 +5,15 @@
   --bar:rgba(249,249,249,.86); --sheet:rgba(255,255,255,.95); --shadow:0 1px 0 rgba(0,0,0,.04);
   --r:12px; --safe-b:env(safe-area-inset-bottom,0px); --safe-t:env(safe-area-inset-top,0px);
 }
+:root[data-theme="dark"]{color-scheme:dark; --bg:#17171a; --card:#242428; --card2:#313136; --text:#fff; --sub:#8e8e93; --sep:rgba(84,84,88,.6);
+    --fill:rgba(118,118,128,.24); --blue:#0a84ff; --green:#30d158; --red:#ff453a; --orange:#ff9f0a;
+    --pink:#ff375f; --purple:#bf5af2; --teal:#40c8e0; --yellow:#ffd60a; --indigo:#5e5ce6; --bar:rgba(30,30,34,.86); --sheet:rgba(44,44,48,.97);}
 @media (prefers-color-scheme:dark){
-  :root{ --bg:#17171a; --card:#242428; --card2:#313136; --text:#fff; --sub:#8e8e93; --sep:rgba(84,84,88,.6);
+  :root:not([data-theme="light"]){color-scheme:dark; --bg:#17171a; --card:#242428; --card2:#313136; --text:#fff; --sub:#8e8e93; --sep:rgba(84,84,88,.6);
     --fill:rgba(118,118,128,.24); --blue:#0a84ff; --green:#30d158; --red:#ff453a; --orange:#ff9f0a;
     --pink:#ff375f; --purple:#bf5af2; --teal:#40c8e0; --yellow:#ffd60a; --indigo:#5e5ce6; --bar:rgba(30,30,34,.86); --sheet:rgba(44,44,48,.97);}
 }
+:root[data-theme="light"]{color-scheme:light}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 /* native-app feel: no text selection / Copy-Look Up popup except where you type */
 html,body,body *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
@@ -92,7 +96,8 @@ textarea.note{width:100%;border:0;background:var(--card);border-radius:var(--r);
 .seg{display:flex;background:var(--fill);border-radius:9px;padding:2px;margin:0 16px 14px}
 .seg button{flex:1;height:30px;border-radius:7px;font-size:13px;font-weight:500}
 .seg button.on{background:var(--card);box-shadow:0 3px 8px rgba(0,0,0,.12),0 3px 1px rgba(0,0,0,.04)}
-@media (prefers-color-scheme:dark){.seg button.on{background:#636366}}
+:root[data-theme="dark"] .seg button.on{background:#636366}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .seg button.on{background:#636366}}
 
 /* tab bar */
 .tabbar{position:fixed;left:0;right:0;bottom:0;z-index:40;display:flex;justify-content:space-around;
@@ -187,6 +192,41 @@ textarea.note{width:100%;border:0;background:var(--card);border-radius:var(--r);
 .switch.on i{transform:translateX(20px)}
 .dimrow .t,.dimrow .ico{opacity:.4}
 .linkbtn{color:var(--blue);font-size:15px;padding:4px 0}
+
+.focus{position:fixed;inset:0;z-index:75;background:var(--bg);display:flex;flex-direction:column;padding:var(--safe-t) 0 var(--safe-b);animation:fade .2s}
+.fhead{display:flex;align-items:center;justify-content:space-between;height:52px;padding:0 8px;position:relative}
+.fhead .ttl{position:absolute;left:50%;transform:translateX(-50%);font-weight:600;font-variant-numeric:tabular-nums}
+.feta{font-size:13px;color:var(--sub);padding-right:10px;max-width:42%;text-align:right}
+.fbody{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 20px 20px;gap:14px;text-align:center}
+.flabel{font-size:13px;font-weight:700;letter-spacing:1px;color:var(--blue)}
+.fname{font-size:28px;font-weight:700;line-height:1.15}
+.fprev{color:var(--sub);font-size:15px;min-height:20px}
+.fnum{display:flex;align-items:center;gap:18px;width:100%;max-width:360px}
+.fnum>button{width:72px;height:72px;border-radius:36px;background:var(--fill);font-size:34px;font-weight:500;flex:none}
+.fnum>button:active{background:var(--sep)}
+.fnum>div{flex:1;display:flex;flex-direction:column;align-items:center}
+.fnum b{font-size:64px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-1px}
+.fnum span{color:var(--sub);font-size:15px;margin-top:2px}
+.fdone{margin-top:10px;width:100%;max-width:360px;height:72px;border-radius:22px;background:var(--green);color:#fff;font-size:24px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:10px}
+.fdone svg{width:26px;height:26px}
+.frest{font-size:96px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-2px;line-height:1}
+.fbar{width:100%;max-width:360px;height:8px;border-radius:4px;background:var(--fill);overflow:hidden}
+.fbar i{display:block;height:100%;background:var(--blue);border-radius:4px;transition:width 1s linear}
+.frow{display:flex;gap:12px}
+.fpill{height:44px;padding:0 20px;border-radius:22px;background:var(--fill);font-size:17px;font-weight:600}
+.fnext{color:var(--sub);font-size:17px;line-height:1.4;margin-top:8px}
+.fnext b{color:var(--text)}
+.focus .navbtn svg,.sheethead .navbtn svg{width:22px;height:22px}
+
+.eta{font-size:13px;color:var(--sub);margin-top:4px;min-height:16px}
+
+.bcwrap{position:relative;margin:0 16px 12px;border-radius:16px;overflow:hidden;background:#000;aspect-ratio:4/3}
+.bcwrap video{width:100%;height:100%;object-fit:cover;display:block}
+.bcline{position:absolute;left:12%;right:12%;top:50%;height:2px;background:#ff3b30;box-shadow:0 0 10px #ff3b30}
+
+.accents{display:flex;flex-wrap:wrap;gap:12px;padding:14px 16px}
+.accents button{width:36px;height:36px;border-radius:50%;position:relative}
+.accents button.on::after{content:"";position:absolute;inset:-5px;border-radius:50%;border:2.5px solid var(--text);opacity:.85}
 
 /* iOS action sheet */
 .aswrap{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.45);display:flex;flex-direction:column;justify-content:flex-end;
