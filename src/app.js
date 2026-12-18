@@ -1605,7 +1605,7 @@ function pickerList(q) {
   const n = norm(q);
   const recent = !n ? S.recentFoods.slice(0, 8) : [];
   const list = allFoods().filter(f => !n || norm(f.name).includes(n)).slice(0, 80);
-  const r = (f, src) => `<button class="row" data-a="pickFood" data-src="${src}" data-n="${esc(f.name)}"><div class="grow"><div class="t ell">${esc(f.name)}</div><div class="s">${Math.round(f.kcal100)} kcal · P ${r1(f.p100)} · C ${r1(f.c100)} · F ${r1(f.f100)} per 100 ${unitOf(f)}${f.grams ? ` · last ${f.grams} ${unitOf(f)}` : ""}</div></div>${f.mine ? '<span class="badge b">Mine</span>' : ""}</button>`;
+  const r = (f, src) => { const del = src === "recent" ? "delRecentFood" : f.mine ? "delMyFood" : ""; return `<button class="row ${del ? "swipe" : ""}" data-a="pickFood" data-src="${src}" data-n="${esc(f.name)}"${del ? ` data-sdel="${del}"` : ""}><div class="grow"><div class="t ell">${esc(f.name)}</div><div class="s">${Math.round(f.kcal100)} kcal · P ${r1(f.p100)} · C ${r1(f.c100)} · F ${r1(f.f100)} per 100 ${unitOf(f)}${f.grams ? ` · last ${f.grams} ${unitOf(f)}` : ""}</div></div>${f.mine ? '<span class="badge b">Mine</span>' : ""}</button>` };
   let h = "";
   if (recent.length) h += `<div class="sechead"><span>Recent</span></div><div class="sec"><div class="group">${recent.map(f => r(f, "recent")).join("")}</div></div>`;
   h += `<div class="sechead"><span>${n ? "Results" : "All foods"}</span></div><div class="sec"><div class="group">${list.map(f => r(f, "all")).join("") || `<div class="empty">Not in the list — create it below.</div>`}${row({ t: "▮▯▮ Scan a barcode", a: "barcodeOpen", cls: "link" })}${row({ t: "📷 Scan a nutrition label", a: "scanLabel", cls: "link" })}${row({ t: "Create custom food", a: "newFood", cls: "link" })}</div></div>`;
@@ -1725,6 +1725,8 @@ const A = {
   water: d => { S.water = S.water || {}; S.water[foodDay] = Math.max(0, (S.water[foodDay] || 0) + (+d.ml)); save(); rerender(); },
   scanLabel: () => scanLabel(),
   barcodeOpen: () => barcodeOpen(),
+  delRecentFood: d => { const i = S.recentFoods.findIndex(x => x.name === d.n); if (i < 0) return; const [f] = S.recentFoods.splice(i, 1); save(); const sh = topSheet(); sh && sh.refresh(); toastUndo(`${f.name} removed from recent`, () => { S.recentFoods.splice(i, 0, f); save(); const s2 = topSheet(); s2 && s2.refresh(); }); },
+  delMyFood: d => { const i = S.customFoods.findIndex(x => x.name === d.n); if (i < 0) return; const [f] = S.customFoods.splice(i, 1); const ri = S.recentFoods.findIndex(x => x.name === d.n), rf = ri >= 0 ? S.recentFoods.splice(ri, 1)[0] : null; save(); const sh = topSheet(); sh && sh.refresh(); toastUndo(`${f.name} deleted`, () => { S.customFoods.splice(i, 0, f); if (rf) S.recentFoods.splice(ri, 0, rf); save(); const s2 = topSheet(); s2 && s2.refresh(); }); },
   cfMlToggle: (d, el) => el.classList.toggle("on"),
   copyMeal: d => { const its = (S.meals[d.from] || []).filter(i => i.meal === d.meal); if (its.length) copyItems(its, d.to || foodDay, d.meal); },
   copyDay: d => { const its = S.meals[d.from] || []; if (its.length) copyItems(its, d.to || foodDay); },
