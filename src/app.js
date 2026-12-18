@@ -190,7 +190,7 @@ function weightGrid(id) {
   const p = S.prog[id];
   if (p && p.step > 0) return { min: p.stepMin ?? p.step, step: p.step, max: 999 };
   switch (eqFamily(id)) {
-    case "db": return { min: GV("dbMin"), step: GV("dbStep"), max: GV("dbMax") };
+    case "db": return gymCfg().dbList && gymCfg().dbList.length ? { list: gymCfg().dbList } : { min: GV("dbMin"), step: GV("dbStep"), max: GV("dbMax") };
     case "bb": return { min: S.settings.barWeight || 20, step: 2 * GV("plate"), max: 999 };
     case "ez": return { min: GV("ez"), step: 2 * GV("plate"), max: 999 };
     case "mach": return { min: GV("machMin"), step: GV("machStep"), max: 999 };
@@ -1010,8 +1010,12 @@ SCR.settings = () => {
 };
 SCR.gymEq = () => {
   const g = S.settings, num_ = (k, unit, mode = "decimal") => `<input class="inl" data-c="gymSet" data-k="${k}" inputmode="${mode}" value="${esc(GV(k))}" style="width:70px">${unit ? `<span class="v" style="margin-left:4px">${unit}</span>` : ""}`;
-  let h = nav("My gym", { back: "Settings" }) + `<div class="large">My gym</div><div class="subhead">The weights that actually exist at your gym. The coach, warm-ups, lighter days and the + / − buttons only ever suggest these.</div>`;
-  h += `<div class="sechead"><span>Dumbbells</span></div><div class="sec"><div class="group">${row({ t: "Lightest", tail: num_("dbMin", "kg") })}${row({ t: "Steps of", tail: num_("dbStep", "kg") })}${row({ t: "Heaviest", tail: num_("dbMax", "kg") })}</div><div class="secfoot">e.g. 2, 4, 6 … ${fmtKg(GV("dbMax"))} kg.</div></div>`;
+  let h = nav("My gym", { back: "Back" }) + `<div class="large">My gym</div><div class="subhead">The weights that actually exist at your gym. The coach, warm-ups, lighter days and the + / − buttons only ever suggest these.</div>`;
+  const sc = g.gymScanned || {};
+  h += `<div class="sechead"><span>Scan with photos</span></div><div class="sec"><div class="group">${Object.entries(GYM_SCAN).map(([k, [l]]) => row({ ico: "camera", bg: sc[k] ? "var(--green)" : "var(--blue)", t: l, s: sc[k] ? `Scanned ${ago(sc[k])} ✓` : "Take a photo where the numbers are readable", a: "gymScan", d: { k }, chev: 1 })).join("")}</div><div class="secfoot">AI reads the numbers (uses the same AI key as the meal scan). You confirm before anything changes.</div></div>`;
+  if (!g.gymEqDone) h += `<div class="sec"><button class="btn green" data-a="gymEqDone">All set — my gym is done</button><div class="secfoot">Stops the reminder when you start a workout.</div></div>`;
+  const dl = gymCfg().dbList;
+  h += `<div class="sechead"><span>Dumbbells</span></div><div class="sec"><div class="group">${dl && dl.length ? row({ t: "From your photo", s: dl.map(fmtKg).join(", ") + " kg" }) : ""}${row({ t: "Lightest", tail: num_("dbMin", "kg") })}${row({ t: "Steps of", tail: num_("dbStep", "kg") })}${row({ t: "Heaviest", tail: num_("dbMax", "kg") })}</div><div class="secfoot">${dl && dl.length ? "Using the exact weights from your photo. Editing the numbers above switches back to regular steps." : `e.g. 2, 4, 6 … ${fmtKg(GV("dbMax"))} kg.`}</div></div>`;
   h += `<div class="sechead"><span>Barbells & plates</span></div><div class="sec"><div class="group">${row({ t: "Olympic bar", v: fmtKg(g.barWeight || 20) + " kg", a: "editBar", chev: 1 })}${row({ t: "EZ bar", tail: num_("ez", "kg") })}${row({ t: "Smallest plate", tail: num_("plate", "kg") })}</div><div class="secfoot">With ${fmtKg(GV("plate"))} kg plates the bar goes up in ${fmtKg(2 * GV("plate"))} kg steps (one plate each side).</div></div>`;
   h += `<div class="sechead"><span>Machines</span></div><div class="sec"><div class="group">${row({ t: "Lightest pin", tail: num_("machMin", "kg") })}${row({ t: "Steps of", tail: num_("machStep", "kg") })}</div></div>`;
   h += `<div class="sechead"><span>Cable stacks</span></div><div class="sec"><div class="group">${row({ t: "Lightest pin", tail: num_("cableMin", "kg") })}${row({ t: "Steps of", tail: num_("cableStep", "kg") })}</div></div>`;
@@ -1064,7 +1068,7 @@ let wkSheet = null;
 function startWorkout(name, items, routineId, tpls) {
   if (S.active) { toast("Finish your current workout first"); openActive(); return; }
   S.active = { id: uid(), name, routineId: routineId || null, start: Date.now(), note: "", exercises: items.map((id, i) => makeActiveExercise(id, tpls && tpls[i])) };
-  save(); openActive(); rerender();
+  save(); openActive(); rerender(); gymRemind();
 }
 function openActive() {
   if (!S.active) return;
@@ -1473,6 +1477,7 @@ function saveWorkout(rv) {
   const fresh = checkBadges(); celebrate(fresh, w.prs > 0);
   const offer = async () => { if ($(".alertwrap")) { setTimeout(offer, 400); return; } const r = await alertBox({ title: "Workout saved 💪", msg: `${Math.round((w.end - w.start) / 60000)} min · ${fmtN(wVol(w))} kg lifted${w.prs ? ` · 🏆 ${w.prs} PR${w.prs > 1 ? "s" : ""}` : ""}`, buttons: [{ t: "Done" }, { t: "Share card", b: true }] }); if (r.i === 1) shareSheet(w); };
   setTimeout(offer, fresh.length ? 800 : w.prs ? 900 : 250);
+  if (S.settings.gymRemindAfter && !S.settings.gymEqDone) { delete S.settings.gymRemindAfter; save(); const later = async () => { if ($(".alertwrap") || sheets.length) { setTimeout(later, 600); return; } const r = await alertBox({ title: "📸 Before you leave the gym", msg: "Quick photos of the dumbbell rack, plates, a machine stack and a cable stack?", buttons: [{ t: "Later" }, { t: "Scan now", b: true }] }); if (r.i === 1) { switchTab(tabShown("sum") ? "sum" : tab); push("gymEq"); } }; setTimeout(later, 2500); }
   if (S.settings.autoBackup) backupGist(false);
 }
 
@@ -1696,6 +1701,8 @@ const A = {
   tabMove: d => { const o = tabOrder(), i = o.indexOf(d.k), j = i + (+d.dir); if (j < 0 || j >= o.length) return; [o[i], o[j]] = [o[j], o[i]]; tabCfg().order = o; save(); applyTabs(); rerender(); },
   tabToggle: d => { const c = tabCfg(), i = c.hide.indexOf(d.k); if (i >= 0) c.hide.splice(i, 1); else { if (tabOrder().filter(tabShown).length <= 1) return; c.hide.push(d.k); } save(); const was = tab; applyTabs(); if (was !== tab) { const st = stacks[was]; stacks[tab] = [stacks[tab][0], ...st.slice(1)]; stacks[was] = [stacks[was][0]]; } render(); },
   openGymEq: () => push("gymEq"),
+  gymScan: d => gymScan(d.k),
+  gymEqDone: () => { S.settings.gymEqDone = 1; save(); rerender(); toast("Thanks — weights locked in for your gym"); },
   async exStep(d) { const p = P(d.id), g = weightGrid(d.id); const v = await ask("Weight steps for this exercise (kg)", p.step || "", { msg: `Leave empty to use your gym's ${eqFamily(d.id) ? "settings" : "default"}${g && g.step ? ` (${fmtKg(g.step)} kg)` : ""}. E.g. 2.5 for a cable stack that goes 2.5, 5, 7.5…`, ph: "gym default" }); if (v == null) return; const n = num(v); if (n > 0) { p.step = n; p.stepMin = n; } else { delete p.step; delete p.stepMin; } save(); rerender(); },
   async syncInfo() { const s = syncState(), gist = (S.settings.gistId || "").trim(); const r = await alertBox({ title: { ok: "Backed up ☁️", warn: "Backup getting old", bad: "Not safe yet", off: "Offline" }[s.lvl], msg: esc(s.text), buttons: [{ t: "OK" }, { t: gist ? "Back up now" : "Backup settings", b: true }] }); if (r.i === 1) A.syncFix(); },
   syncFix: () => { if ((S.settings.gistId || "").trim() && (secrets().gistToken || "").trim()) backupGist(true).then(() => rerender()); else { push("settings"); setTimeout(() => { const el = [...document.querySelectorAll(".sechead")].find(x => /backup/i.test(x.textContent)); el && el.scrollIntoView({ behavior: "smooth", block: "start" }); }, 350); } },
@@ -2257,6 +2264,51 @@ const roundStep = (w, id) => { if (weightGrid(id)) return snapW(id, w, 0); const
 const LABEL_PROMPT = `This photo shows a food package or its nutrition label. Read the nutrition values PER 100 g (or per 100 ml). If only per-portion values are shown, convert them to per 100 g using the portion size. Reply with JSON only, no other text:
 {"name":"short product name","kcal100":0,"protein100":0,"carbs100":0,"fat100":0}
 Use the product name printed on the pack if visible, otherwise a short description.`;
+/* ---- scan your gym's weights from photos ---- */
+const GYM_SCAN = {
+  db: ["Dumbbell rack", "the dumbbell rack (all the numbers on the dumbbells)"],
+  plates: ["Weight plates", "the weight plates (plate tree or rack)"],
+  mach: ["Machine weight stack", "a weight-stack machine (the numbers on the stack plates)"],
+  cable: ["Cable stack", "a cable machine's weight stack (the numbers on the stack plates)"],
+  kb: ["Kettlebells", "the kettlebells"],
+};
+const gymPrompt = what => `This photo shows ${what} in a gym. Read every weight number you can see (in kg; if numbers are clearly in lb, convert to kg and round to 0.5). Reply with JSON only, no other text: {"weights":[2,4,6],"unit":"kg","note":"short remark if something is unclear"}. List each distinct weight once, sorted. If you can't read any number, reply {"weights":[],"note":"why"}.`;
+function gridFrom(ws) { const l = [...new Set(ws.map(Number).filter(x => x > 0))].sort((a, b) => a - b); if (!l.length) return null; const diffs = l.slice(1).map((x, i) => r1(x - l[i])); const step = diffs.length ? diffs.sort((a, b) => diffs.filter(v => v === a).length - diffs.filter(v => v === b).length).pop() : null; return { l, min: l[0], max: l[l.length - 1], step, even: new Set(l.slice(1).map((x, i) => r1(x - l[i]))).size <= 1 }; }
+function gymScan(kind) {
+  const inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*"; inp.setAttribute("capture", "environment");
+  inp.onchange = async () => {
+    const f = inp.files && inp.files[0]; if (!f) return;
+    const wait = openSheet(() => `<div class="grab"></div><div class="empty"><div class="spinner"></div><br>Reading the ${esc(GYM_SCAN[kind][0].toLowerCase())}…</div>`, { cls: "half" });
+    try {
+      const img = await fileToJpeg(f, 1600); const o = await analyzeFood(img, gymPrompt(GYM_SCAN[kind][1])); closeSheet(wait);
+      const g = gridFrom(o.weights || []);
+      if (!g) { alertBox({ title: "Couldn't read the weights", msg: esc(o.note || "Try a closer, sharper photo where the numbers are visible.") }); return; }
+      const c = gymCfg(); let msg = "", apply;
+      if (kind === "db") { msg = g.even ? `Dumbbells <b>${fmtKg(g.min)}–${fmtKg(g.max)} kg</b>${g.step ? ` in <b>${fmtKg(g.step)} kg</b> steps` : ""}.` : `Dumbbells: <b>${g.l.map(fmtKg).join(", ")} kg</b>.`; apply = () => { c.dbMin = g.min; c.dbMax = g.max; if (g.step) c.dbStep = g.step; if (g.even) delete c.dbList; else c.dbList = g.l; }; }
+      if (kind === "plates") { msg = `Plates: ${g.l.map(fmtKg).join(", ")} kg. Smallest plate <b>${fmtKg(g.min)} kg</b> → the bar goes up ${fmtKg(2 * g.min)} kg at a time.`; apply = () => { c.plate = g.min; }; }
+      if (kind === "mach") { msg = `Machine stack ${fmtKg(g.min)}–${fmtKg(g.max)} kg${g.step ? ` in <b>${fmtKg(g.step)} kg</b> steps` : ""}.`; apply = () => { c.machMin = g.min; if (g.step) c.machStep = g.step; }; }
+      if (kind === "cable") { msg = `Cable stack ${fmtKg(g.min)}–${fmtKg(g.max)} kg${g.step ? ` in <b>${fmtKg(g.step)} kg</b> steps` : ""}.`; apply = () => { c.cableMin = g.min; if (g.step) c.cableStep = g.step; }; }
+      if (kind === "kb") { msg = `Kettlebells: ${g.l.map(fmtKg).join(", ")} kg.`; apply = () => { c.kb = g.l.join(", "); }; }
+      const r = await alertBox({ title: `Found: ${GYM_SCAN[kind][0]}`, msg: msg + (o.note ? `<br><br><i>${esc(o.note)}</i>` : "") + "<br><br>Use these for your gym?", buttons: [{ t: "Cancel" }, { t: "Use them", b: true }] });
+      if (r.i === 1) { apply(); S.settings.gymScanned = { ...(S.settings.gymScanned || {}), [kind]: Date.now() }; save(); rerender(); toast("My gym updated"); }
+    } catch (e) { closeSheet(wait); alertBox({ title: "Couldn't read the photo", msg: e.message === "NOKEY" ? "Add your AI key in Settings first (the same one the meal scan uses) — or type the numbers in below." : esc(e.message) }); }
+  };
+  inp.click();
+}
+// one-time in-app reminder at the gym: shown when a workout starts, until the gym is scanned or you say never
+function gymRemind() {
+  const st = S.settings; if (st.gymRemind === "never" || st.gymEqDone) return;
+  if (st.gymRemindSkip === dkey()) return;
+  setTimeout(async () => {
+    if ($(".alertwrap")) return;
+    const r = await alertBox({ title: "📸 Scan your gym's weights", msg: "You're at the gym — perfect moment. Snap the <b>dumbbell rack</b>, the <b>plates</b>, one <b>machine stack</b> and one <b>cable stack</b>. Coach reads the numbers so every weight it suggests actually exists here.", buttons: [{ t: "Scan now", b: true }, { t: "After this workout" }, { t: "Next time" }, { t: "Don't remind me", d: true }], vertical: true });
+    if (r.i === 0) { if (wkSheet) closeSheet(wkSheet); push("gymEq"); }
+    if (r.i === 1) { st.gymRemindAfter = 1; save(); }
+    if (r.i === 2) { st.gymRemindSkip = dkey(); save(); }
+    if (r.i === 3) { st.gymRemind = "never"; save(); }
+  }, 900);
+}
+
 function scanLabel() {
   const inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*"; inp.setAttribute("capture", "environment");
   inp.onchange = async () => {
@@ -2793,7 +2845,7 @@ const I = {
   foodSearch: el => { const sh = topSheet(); sh.st.q = el.value; $("#pickl", sh.el).innerHTML = pickerList(el.value); },
 };
 const C = {
-  gymSet: el => { const k = el.dataset.k; if (k === "kb") gymCfg().kb = el.value; else { const n = num(el.value); if (n > 0) gymCfg()[k] = n; else delete gymCfg()[k]; } save(); rerender(); },
+  gymSet: el => { const k = el.dataset.k; if (/^db/.test(k)) delete gymCfg().dbList; if (k === "kb") gymCfg().kb = el.value; else { const n = num(el.value); if (n > 0) gymCfg()[k] = n; else delete gymCfg()[k]; } save(); rerender(); },
   tabName: el => { tabCfg().names[el.dataset.k] = el.value.trim().slice(0, 14); save(); applyTabs(); },
   remTime: el => { if (/^\d{2}:\d{2}$/.test(el.value)) { S.settings.remTime = el.value; save(); } },
   remBefore: el => { S.settings.remBefore = +el.value; save(); },
