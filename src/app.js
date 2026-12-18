@@ -601,7 +601,7 @@ const SCR = {};
 /* ---- Page layouts: every tab's sections can be hidden and reordered ---- */
 // [key, title, subtitle, pinned?]  pinned = can move but not hide
 const LAYOUTS = {
-  gym: { title: "Gym page", items: [["readiness", "Readiness check", "Lighter day after a short night or high resting heart rate"], ["plancard", "Weekly plan card", "Up next & this week's progress"], ["notices", "Reports & lighter-week notices", "Weekly report and deload messages"], ["heavier", "Time to go heavier", "Coach banner when a weight increase is due"], ["tiles", "This week & Coach tiles", "Workouts, kg lifted, weights ready"], ["routines", "My routines", "Always on", 1], ["start", "Empty workout button", "Small button under your routines"], ["menu", "Menu", "Weekly plan, library, history…"], ["recent", "Recent workouts", "Your last three sessions"]] },
+  gym: { title: "Gym page", items: [["readiness", "Readiness check", "Lighter day after a short night or high resting heart rate"], ["plancard", "Weekly plan card", "Up next & this week's progress"], ["notices", "Reports & lighter-week notices", "Weekly report and deload messages"], ["heavier", "Time to go heavier", "Coach banner when a weight increase is due"], ["tiles", "This week & Coach tiles", "Workouts, kg lifted, weights ready"], ["routines", "My routines & Empty workout", "Two small buttons", 1], ["menu", "Menu", "Weekly plan, library, history…"], ["recent", "Recent workouts", "Your last three sessions"]] },
   gymMenu: { title: "Menu items", items: [["plan", "Weekly plan", "list", "var(--green)"], ["lib", "Exercise library", "book", "var(--blue)"], ["history", "History", "history", "var(--teal)"], ["recap", "Year recap", "trophy", "var(--yellow)"], ["muscles", "Muscle balance", "bolt", "var(--red)"], ["strength", "Strength level", "trophy", "var(--orange)"], ["badges", "Badges", "spark", "var(--purple)"]], icons: 1 },
   food: { title: "Food page", items: [["day", "Day switcher", "Go back to earlier days"], ["calories", "Calories & macros", "Ring, kcal left, protein / carbs / fat"], ["water", "Water", "Glasses for the day"], ["myfoods", "My foods & meals", "Your product database"], ["shop", "Shopping list", "Built from your saved meals"], ["tip", "Protein tip", "Suggestion when protein is low"], ["suggest", "Meal suggestions", "Your usual meal for this time of day"], ["scan", "Scan your meal", "Photo → AI finds the foods"], ["saved", "My food routine", "Your prepared meals, one tap each"], ["meals", "Meals", "Always on", 1]] },
   sum: { title: "Summary page", items: [["week", "Week strip", "Pick a day this week"], ["rings", "Activity rings", "Eaten, active burn, steps"], ["report", "Weekly report", "Shown when a new report is ready"], ["verdict", "Coach verdict", "How the day went"], ["tiles", "Day tiles", "Eaten, burned, steps…"], ["chart", "Eaten vs burned chart", "This week"], ["last7", "Last 7 days", "Averages"], ["links", "Reports & measurements", "Weekly reports, measurements & photos"], ["bodyweight", "Body weight", "Log weight and see the trend"], ["watch", "Amazfit watch", "Sync and manual entry"]] },
@@ -654,10 +654,7 @@ SCR.gymHome = () => {
   }
   h += `<!--b:tiles--><div class="sec grid2"><div class="tile"><div class="tl" style="color:var(--orange)">${IC.flame}This week</div><div><div class="tv">${weekW.length}<small>workout${weekW.length === 1 ? "" : "s"}</small></div><div class="ts">${fmtN(vol)} kg lifted</div></div></div>
     <div class="tile" data-tour="coach"><div class="tl" style="color:var(--purple)">${IC.spark}Coach</div><div><div class="tv">${ready.length}<small>ready</small></div><div class="ts">to increase weight</div></div></div></div>`;
-  h += `<!--b:start--><div class="sec" data-tour="start" style="display:flex;justify-content:center"><button class="minibtn" data-a="startEmpty">${IC.plus}Empty workout</button></div>`;
-  h += `<!--b:routines--><div class="sechead"><span>My routines</span></div><div class="sec" data-tour="routines">`;
-  if (!S.routines.length) h += `<div class="group"><div class="empty">${IC.list}<br>No routines yet. Build your own, or start from a ready-made split.</div>${row({ t: "Create a routine", a: "newRoutine", cls: "link" })}${row({ t: "Add Push / Pull / Legs templates", a: "addTemplates", cls: "link" })}</div>`;
-  else h += `<div class="group">${S.routines.map(r => `<div class="row tap holdable rcompact" data-a="openRoutine" data-hold="editRoutineHold" data-id="${r.id}" style="cursor:pointer"><div class="grow"><div class="t ell">${esc(r.name)}</div><div class="s ell">${r.items.length ? `~${estMin(r)} min · ` : ""}${r.items.length} exercise${r.items.length === 1 ? "" : "s"}</div></div><button class="playmini" data-a="startRoutine" data-id="${r.id}" aria-label="Start ${esc(r.name)}">${IC.play}</button></div>`).join("")}</div><div class="secfoot">Hold a routine to edit its template.</div>`;
+  h += `<!--b:routines--><div class="sec grid2 qtiles" data-tour="routines"><button class="qtile" data-a="openRoutinesList">${IC.list}<b>My routines</b><span>${S.routines.length ? `${S.routines.length} routine${S.routines.length > 1 ? "s" : ""}` : "Create one"}</span></button><button class="qtile" data-a="startEmpty" data-tour="start">${IC.plus}<b>Empty workout</b><span>Start from scratch</span></button></div>`;
   const MENU = {
     plan: () => row({ ico: "list", bg: "var(--green)", t: "Weekly plan", s: (() => { const n = Object.values(S.plan || {}).filter(id => S.routines.some(r => r.id === id)).length; return n ? `${n} training day${n > 1 ? "s" : ""} a week` : "Plan which routine goes on which day"; })(), chev: 1, a: "openPlan" }),
     lib: () => row({ ico: "book", bg: "var(--blue)", t: "Exercise library", s: fullLoaded ? `${LIB.size} exercises with photos & how-to` : `${LIB.size} exercises · loading full library…`, chev: 1, a: "openLib" }),
@@ -668,7 +665,7 @@ SCR.gymHome = () => {
     badges: () => row({ ico: "spark", bg: "var(--purple)", t: "Badges", s: `${(S.badges || []).length} of ${BADGES.length} unlocked`, chev: 1, a: "openBadges" })
   };
   const mItems = layOrder("gymMenu").filter(k => !layHidden("gymMenu", k)).map(k => MENU[k]()).join("");
-  h += `</div><!--b:menu-->${mItems ? `<div class="sec" data-tour="libhist"><div class="group">${mItems}</div></div>` : ""}`;
+  h += `<!--b:menu-->${mItems ? `<div class="sec" data-tour="libhist"><div class="group">${mItems}</div></div>` : ""}`;
   const recent = S.workouts.slice(-3).reverse();
   h += "<!--b:recent-->"; if (recent.length) h += `<div class="sechead"><span>Recent</span></div><div class="sec"><div class="group">${recent.map(wRow).join("")}</div></div>`;
   h += `<!--b:_end--><div class="sec"><div class="secfoot center"><button class="linkbtn" data-a="editPage" data-t="gym">Edit this page</button></div></div>`;
@@ -1059,6 +1056,14 @@ SCR.gymEq = () => {
   h += `<div class="sechead"><span>Cable stacks</span></div><div class="sec"><div class="group">${row({ t: "Lightest pin", tail: num_("cableMin", "kg") })}${row({ t: "Steps of", tail: num_("cableStep", "kg") })}</div></div>`;
   h += `<div class="sechead"><span>Kettlebells</span></div><div class="sec"><div class="group">${row({ t: `<input class="inl" data-c="gymSet" data-k="kb" value="${esc(GV("kb"))}" style="width:100%;text-align:left;color:var(--text)">` })}</div><div class="secfoot">The weights you have, separated by commas.</div></div>`;
   h += `<div class="sec"><div class="secfoot">One machine or cable different from the rest? Set its own steps in that exercise's template (hold a routine → tap the exercise).</div></div>`;
+  return h;
+};
+SCR.routinesList = () => {
+  let h = nav("My routines", { back: "Workouts", right: `<button class="navbtn" data-a="newRoutine">${IC.plus}</button>` }) + `<div class="large">My routines</div>`;
+  h += `<div class="sec">`;
+  if (!S.routines.length) h += `<div class="group"><div class="empty">${IC.list}<br>No routines yet. Build your own, or start from a ready-made split.</div>${row({ t: "Create a routine", a: "newRoutine", cls: "link" })}${row({ t: "Add Push / Pull / Legs templates", a: "addTemplates", cls: "link" })}</div>`;
+  else h += `<div class="group">${S.routines.map(r => `<div class="row tap holdable rcompact" data-a="openRoutine" data-hold="editRoutineHold" data-id="${r.id}" style="cursor:pointer"><div class="grow"><div class="t ell">${esc(r.name)}</div><div class="s ell">${r.items.length ? `~${estMin(r)} min · ` : ""}${r.items.length} exercise${r.items.length === 1 ? "" : "s"}</div></div><button class="playmini" data-a="startRoutine" data-id="${r.id}" aria-label="Start ${esc(r.name)}">${IC.play}</button></div>`).join("")}</div><div class="secfoot">Hold a routine to edit its template. Your weekly plan decides which one is “Up next” on the Gym page.</div>`;
+  h += `</div><div class="sec"><button class="btn gray" data-a="startEmpty">${IC.plus}Start an empty workout</button></div>`;
   return h;
 };
 SCR.guide = () => {
@@ -2019,6 +2024,7 @@ const A = {
   tabMove: d => { const o = tabOrder(), i = o.indexOf(d.k), j = i + (+d.dir); if (j < 0 || j >= o.length) return; [o[i], o[j]] = [o[j], o[i]]; tabCfg().order = o; save(); applyTabs(); rerender(); },
   tabToggle: d => { const c = tabCfg(), i = c.hide.indexOf(d.k); if (i >= 0) c.hide.splice(i, 1); else { if (tabOrder().filter(tabShown).length <= 1) return; c.hide.push(d.k); } save(); const was = tab; applyTabs(); if (was !== tab) { const st = stacks[was]; stacks[tab] = [stacks[tab][0], ...st.slice(1)]; stacks[was] = [stacks[was][0]]; } render(); },
   openGymEq: () => push("gymEq"),
+  openRoutinesList: () => push("routinesList"),
   gymScan: d => gymScan(d.k),
   gymEqDone: () => { S.settings.gymEqDone = 1; save(); rerender(); toast("Thanks — weights locked in for your gym"); },
   async exStep(d) { const p = P(d.id), g = weightGrid(d.id); const v = await ask("Weight steps for this exercise (kg)", p.step || "", { msg: `Leave empty to use your gym's ${eqFamily(d.id) ? "settings" : "default"}${g && g.step ? ` (${fmtKg(g.step)} kg)` : ""}. E.g. 2.5 for a cable stack that goes 2.5, 5, 7.5…`, ph: "gym default" }); if (v == null) return; const n = num(v); if (n > 0) { p.step = n; p.stepMin = n; } else { delete p.step; delete p.stepMin; } save(); rerender(); },
