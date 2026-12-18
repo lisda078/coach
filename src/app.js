@@ -331,7 +331,7 @@ function edgeSwipeBack() {
   const W = () => window.innerWidth;
   document.addEventListener("touchstart", e => {
     st = null; const t = e.touches[0];
-    if (e.touches.length > 1 || t.clientX > 28 || stacks[tab].length < 2 || sheets.length || $(".alertwrap,.aswrap")) return;
+    if (e.touches.length > 1 || t.clientX > 44 || stacks[tab].length < 2 || sheets.length || $(".alertwrap,.aswrap")) return;
     st = { x0: t.clientX, y0: t.clientY, t0: Date.now(), dx: 0, on: false };
   }, { passive: true });
   document.addEventListener("touchmove", e => {
