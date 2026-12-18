@@ -43,7 +43,7 @@ input,textarea,select{font:inherit;color:var(--text);letter-spacing:inherit}
 .navbtn svg{width:22px;height:22px}
 .navbtn.bold{font-weight:600}
 .large{font-size:34px;font-weight:700;letter-spacing:.37px;padding:2px 16px 8px}
-.subhead{color:var(--sub);font-size:15px;padding:0 16px 10px;margin-top:-6px}
+.subhead{color:var(--sub);font-size:15px;padding:0 16px 20px;margin-top:-6px}
 
 /* lists */
 .sec{margin:0 16px 22px}
