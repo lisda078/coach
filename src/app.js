@@ -1728,16 +1728,23 @@ function estMin(r) {
   return Math.max(10, Math.round(sec / 60 / 5) * 5);
 }
 const hhmm = ms => new Date(ms).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+// cardio sets count by their minutes, not as a ~2.5 min set
+const isCardio = e => kindOf(e.exId) === "cardio";
+const cardioMins = (w, done) => w.exercises.filter(isCardio).reduce((n, e) => n + e.sets.filter(s => !!s.done === done || done == null).reduce((m, s) => m + (parseFloat(String(s.min || s.phMin || "").replace(",", ".")) || 0), 0), 0);
+const liftSets = (w, done) => w.exercises.filter(e => !isCardio(e)).reduce((n, e) => n + e.sets.filter(s => done == null || !!s.done === done).length, 0);
 function etaText() {
   const a = S.active; if (!a) return "";
-  const total = a.exercises.reduce((n, e) => n + e.sets.length, 0), done = a.exercises.reduce((n, e) => n + e.sets.filter(s => s.done).length, 0);
-  if (!total) return "";
-  const el = Date.now() - a.start, past = pastRuns(a.routineId, a.name);
-  const histPace = past.length ? median(past.map(w => (w.end - w.start) / doneSetCount(w))) : null;
+  const total = liftSets(a), done = liftSets(a, true), cardioLeft = cardioMins(a, false);
+  if (!total && !cardioLeft && !a.exercises.length) return "";
+  const el = Math.max(0, Date.now() - a.start - cardioMins(a, true) * 60000), past = pastRuns(a.routineId, a.name);
+  const pp = past.map(w => ({ ms: (w.end - w.start) - cardioMins(w, true) * 60000, n: liftSets(w, true) })).filter(x => x.n > 0 && x.ms > 0);
+  const histPace = pp.length ? median(pp.map(x => x.ms / x.n)) : null;
   const pace = done >= 3 ? (histPace ? (el / done) * .6 + histPace * .4 : el / done) : (histPace || 150e3);
-  const end = Date.now() + (total - done) * pace, proj = (end - a.start) / 60000;
+  const end = Date.now() + (total - done) * pace + cardioLeft * 60000, proj = (end - a.start) / 60000;
   const usual = past.length ? median(past.map(w => (w.end - w.start) / 60000)) : null;
-  let s = done === total ? "all sets done" : `finish ~${hhmm(end)}`;
+  if (done === total && !cardioLeft) return "all sets done";
+  let s = `finish ~${hhmm(end)}`;
+  if (cardioLeft) s += ` · incl. ${Math.round(cardioLeft)} min cardio`;
   if (usual && done >= 3 && done < total && proj > usual * 1.12) s += ` · ${Math.round(proj - usual)} min slower than usual`;
   return s;
 }

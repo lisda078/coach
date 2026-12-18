@@ -562,7 +562,7 @@ ol.steps li+li{margin-top:6px}
 </style></head><body>
 <div id="app"><div class="view" id="v-gym"></div><div class="view hidden" id="v-food"></div><div class="view hidden" id="v-sum"></div></div>
 <nav class="tabbar"><button class="on" data-t="gym"><svg viewBox="0 0 28 26" fill="currentColor"><rect x="1" y="9" width="3" height="8" rx="1.2"/><rect x="4.5" y="5.5" width="4" height="15" rx="1.6"/><rect x="8.5" y="11.5" width="11" height="3" rx="1"/><rect x="19.5" y="5.5" width="4" height="15" rx="1.6"/><rect x="24" y="9" width="3" height="8" rx="1.2"/></svg>Gym</button><button data-t="food"><svg viewBox="0 0 28 26" fill="currentColor"><path d="M8 2c.6 0 1 .4 1 1v6c0 .6.4 1 1 1V3c0-.6.4-1 1-1s1 .4 1 1v7c.6 0 1-.4 1-1V3c0-.6.4-1 1-1s1 .4 1 1v6.5c0 2-1.4 3.6-3.3 4l.3 9.5c0 .9-.7 1.5-1.5 1.5S9.5 24 9.5 23.1l.3-9.6C8 13 6.8 11.4 6.8 9.5V3c0-.6.6-1 1.2-1z"/><path d="M20.5 2C22.6 2 24 5.4 24 9.4c0 2.4-1 4-2.3 4.7l.3 9c0 .9-.7 1.5-1.5 1.5s-1.5-.6-1.5-1.5L19.3 2.8c0-.5.6-.8 1.2-.8z"/></svg>Food</button><button data-t="sum"><svg viewBox="0 0 28 26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="14" cy="13" r="10.5"/><circle cx="14" cy="13" r="6.2"/><circle cx="14" cy="13" r="2" fill="currentColor"/></svg>Summary</button></nav>
-<script>const BUILD = "1797607168";
+<script>const BUILD = "1797610642";
 // Built-in exercise library (works offline). The full 800+ library with photos loads on top when online.
 // [name, muscle group, equipment, free-exercise-db id (for photos), cue1|cue2|cue3, default increment kg]
 const BUILTIN = [
@@ -2399,16 +2399,23 @@ function estMin(r) {
   return Math.max(10, Math.round(sec / 60 / 5) * 5);
 }
 const hhmm = ms => new Date(ms).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+// cardio sets count by their minutes, not as a ~2.5 min set
+const isCardio = e => kindOf(e.exId) === "cardio";
+const cardioMins = (w, done) => w.exercises.filter(isCardio).reduce((n, e) => n + e.sets.filter(s => !!s.done === done || done == null).reduce((m, s) => m + (parseFloat(String(s.min || s.phMin || "").replace(",", ".")) || 0), 0), 0);
+const liftSets = (w, done) => w.exercises.filter(e => !isCardio(e)).reduce((n, e) => n + e.sets.filter(s => done == null || !!s.done === done).length, 0);
 function etaText() {
   const a = S.active; if (!a) return "";
-  const total = a.exercises.reduce((n, e) => n + e.sets.length, 0), done = a.exercises.reduce((n, e) => n + e.sets.filter(s => s.done).length, 0);
-  if (!total) return "";
-  const el = Date.now() - a.start, past = pastRuns(a.routineId, a.name);
-  const histPace = past.length ? median(past.map(w => (w.end - w.start) / doneSetCount(w))) : null;
+  const total = liftSets(a), done = liftSets(a, true), cardioLeft = cardioMins(a, false);
+  if (!total && !cardioLeft && !a.exercises.length) return "";
+  const el = Math.max(0, Date.now() - a.start - cardioMins(a, true) * 60000), past = pastRuns(a.routineId, a.name);
+  const pp = past.map(w => ({ ms: (w.end - w.start) - cardioMins(w, true) * 60000, n: liftSets(w, true) })).filter(x => x.n > 0 && x.ms > 0);
+  const histPace = pp.length ? median(pp.map(x => x.ms / x.n)) : null;
   const pace = done >= 3 ? (histPace ? (el / done) * .6 + histPace * .4 : el / done) : (histPace || 150e3);
-  const end = Date.now() + (total - done) * pace, proj = (end - a.start) / 60000;
+  const end = Date.now() + (total - done) * pace + cardioLeft * 60000, proj = (end - a.start) / 60000;
   const usual = past.length ? median(past.map(w => (w.end - w.start) / 60000)) : null;
-  let s = done === total ? "all sets done" : `finish ~${hhmm(end)}`;
+  if (done === total && !cardioLeft) return "all sets done";
+  let s = `finish ~${hhmm(end)}`;
+  if (cardioLeft) s += ` · incl. ${Math.round(cardioLeft)} min cardio`;
   if (usual && done >= 3 && done < total && proj > usual * 1.12) s += ` · ${Math.round(proj - usual)} min slower than usual`;
   return s;
 }
