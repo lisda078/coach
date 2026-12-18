@@ -2127,7 +2127,7 @@ function boot() {
   document.addEventListener("pointermove", e => { if (holdEl && Math.hypot(e.clientX - holdXY[0], e.clientY - holdXY[1]) > 10) holdEnd(); });
   ["pointerup", "pointercancel"].forEach(t => document.addEventListener(t, holdEnd));
   document.addEventListener("scroll", holdEnd, true);
-  document.addEventListener("selectstart", e => { if (e.target.closest && e.target.closest("[data-hold]")) e.preventDefault(); });
+  document.addEventListener("selectstart", e => { const n = e.target.nodeType === 1 ? e.target : e.target.parentElement; if (n && n.closest("[data-hold]")) e.preventDefault(); });
   document.addEventListener("contextmenu", e => { if (e.target.closest("[data-hold]")) e.preventDefault(); });
   document.addEventListener("click", e => {
     if (holdFired) { holdFired = false; e.preventDefault(); e.stopPropagation(); return; }
