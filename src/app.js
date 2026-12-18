@@ -879,8 +879,8 @@ SCR.workout = ({ id }) => {
 
 /* ---- Food ---- */
 let foodDay = dkey();
-const MEALS = [["breakfast", "Breakfast"], ["lunch", "Lunch"], ["dinner", "Dinner"], ["snack", "Snacks"]];
-const mealNow = () => { const h = new Date().getHours(); return h < 11 ? "breakfast" : h < 16 ? "lunch" : h < 22 ? "dinner" : "snack"; };
+const MEALS = [["breakfast", "Breakfast"], ["morning", "Morning snack"], ["lunch", "Lunch"], ["pretrain", "Pre-training"], ["dinner", "Dinner"], ["snack", "Snacks"]];
+const mealNow = () => { const d = new Date(), h = d.getHours() + d.getMinutes() / 60; return h < 9.5 ? "breakfast" : h < 11.5 ? "morning" : h < 14.5 ? "lunch" : h < 18 ? "pretrain" : h < 22 ? "dinner" : "snack"; };
 SCR.foodHome = () => {
   const items = S.meals[foodDay] || [], t = dayFood(foodDay), g = S.settings;
   const left = Math.round(g.kcalGoal - t.kcal);
@@ -1460,7 +1460,7 @@ function dbSaveFood(f) {
 /* ---- Food routine: prepared meals logged as ONE entry (name + photo) ---- */
 const VEG_GENERIC = { name: "Mixed vegetables", kcal100: 30, p100: 2, c100: 5, f100: .3 };
 const VEG_NAMES = ["Broccoli", "Green beans", "Carrots", "Courgette / zucchini", "Spinach", "Bell pepper", "Tomato", "Cucumber", "Mixed salad", "Mushrooms", "Onion", "Peas", "Sweetcorn", "Cauliflower", "Asparagus"];
-const SLOT_ORDER = { breakfast: 0, snack: 1, lunch: 2, dinner: 3 };
+const SLOT_ORDER = { breakfast: 0, morning: 1, lunch: 2, pretrain: 3, dinner: 4, snack: 5 };
 const routineMeals = () => [...(S.savedMeals || [])].sort((a, b) => (a.order ?? 99) - (b.order ?? 99) || (SLOT_ORDER[a.slot] ?? 5) - (SLOT_ORDER[b.slot] ?? 5));
 const mealLoggedOn = (m, day) => (S.meals[day] || []).some(i => i.mealId === m.id);
 function routineCard() {
@@ -1508,9 +1508,9 @@ function starterRoutine() {
   const oats = find("oats", "oat"), milk = find("semi-skimmed milk", "milk"), yog = find("greek yog", "skyr"), mus = find("muesli", "müsli", "granola"), nuts = find("nut mix", "mixed nuts", "walnut", "almonds"), whey = find("protein powder", "whey"), meat = find("chicken breast, cooked"), rice = find("basmati rice, cooked", "white rice, cooked"), salmon = find("salmon");
   return [
     { name: "Oats & milk", slot: "breakfast", items: [I(oats, 40), I(milk, 200)] },
-    { name: "Greek yogurt bowl", slot: "snack", items: [I(yog, 170), I(mus, 25), I(nuts, 10)] },
+    { name: "Greek yogurt bowl", slot: "morning", items: [I(yog, 170), I(mus, 25), I(nuts, 10)] },
     { name: "Meat, rice & veg", slot: "lunch", items: [I(meat, 140), I(rice, 130), veg(100)] },
-    { name: "Pre-training oats", slot: "snack", items: [I(oats, 25), I(milk, 200), I(whey, 25)] },
+    { name: "Pre-training oats", slot: "pretrain", items: [I(oats, 25), I(milk, 200), I(whey, 25)] },
     { name: "Salmon, rice & veg", slot: "dinner", items: [I(salmon, 130), I(rice, 110), veg(100)] },
   ].map((m, i) => ({ id: uid(), servings: 1, order: i, ...m, items: m.items.filter(Boolean) }));
 }
@@ -1546,7 +1546,7 @@ function mealBuilder(m, opt = {}) {
     let h = `<div class="grab"></div><div class="sheethead"><button class="navbtn" data-a="closeSheet">Cancel</button><div class="ttl">${once ? "Just this time" : st.isNew ? "New meal" : "Edit meal"}</div><button class="navbtn bold" data-a="mealSave">${once ? "Add" : "Save"}</button></div>`;
     if (!once) {
       h += `<div class="pfhead"><button class="pfphoto" data-a="mealPhoto">${M.photo ? foodThumb({ photo: M.photo }, 96) : `<span>${IC.camera}<br>Meal<br>photo</span>`}</button><div style="flex:1;min-width:0"><input class="pfname" data-pm="name" value="${esc(M.name)}" placeholder="Meal name"><div class="muted" style="font-size:14px;margin-top:4px">Shown as one line with this photo when you log it.</div></div></div>`;
-      h += `<div class="sechead"><span>Usually eaten at</span></div><div class="seg">${MEALS.map(([k, l]) => `<button class="${M.slot === k ? "on" : ""}" data-a="mealSlot" data-k="${k}">${l}</button>`).join("")}</div>`;
+      h += `<div class="sechead"><span>Usually eaten at</span></div><div class="seg seg3">${MEALS.map(([k, l]) => `<button class="${M.slot === k ? "on" : ""}" data-a="mealSlot" data-k="${k}">${l}</button>`).join("")}</div>`;
       h += `<div class="sec"><div class="group">${row({ t: "Portions this makes", s: "More than 1 for batch cooking", tail: stepper("mealSv", "x", sv) })}</div></div>`;
     } else h += `<div class="sec"><div class="secfoot" style="padding-top:0">Change amounts for today only — your saved meal stays the same.</div></div>`;
     h += `<div class="sec"><div class="mealtot"><div><b>${fmtN(t.k / sv)}</b><span>kcal</span></div><div><b>${Math.round(t.p / sv)}</b><span>protein</span></div><div><b>${Math.round(t.c / sv)}</b><span>carbs</span></div><div><b>${Math.round(t.f / sv)}</b><span>fat</span></div></div><div class="secfoot center">${sv > 1 ? `Per portion · whole recipe ${fmtN(t.k)} kcal, ${fmtN(t.g)} g` : `Whole meal · ${fmtN(t.g)} g`}</div></div>`;
@@ -3185,6 +3185,7 @@ function boot() {
   syncGist(false);
   setTimeout(cloudInit, 50);
   edgeSwipeBack(); rowSwipe(); fixViewport();
+  if (!S.settings.mealsV2) { const mv = { "Greek yogurt bowl": "morning", "Pre-training oats": "pretrain" }; (S.savedMeals || []).forEach(m => { if (mv[m.name] && m.slot === "snack") { m.slot = mv[m.name]; Object.values(S.meals).forEach(L => L.forEach(i => { if (i.mealId === m.id && i.meal === "snack") i.meal = m.slot; })); } }); S.settings.mealsV2 = 1; save(); }
   try { Object.keys(S.portions || {}).forEach(k => { S.portions[k] = cleanPortions(S.portions[k].filter(p => !(p.g === 100 && /^1 serving/.test(p.label)))); if (!S.portions[k].length) delete S.portions[k]; }); save(); } catch (e) { } addEventListener("online", refreshSync); addEventListener("offline", refreshSync); applyTheme(); try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme); } catch (e) { }
   checkUpdate(); document.addEventListener("visibilitychange", () => { if (!document.hidden) checkUpdate(); });
   registerSW(); setTimeout(autoBackup, 3000);

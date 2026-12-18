@@ -295,6 +295,9 @@ textarea.note{width:100%;border:0;background:var(--card);border-radius:var(--r);
 .addedchip{width:32px;height:32px;border-radius:16px;background:rgba(48,209,88,.18);color:var(--green);display:grid;place-items:center;flex:none}
 .addedchip svg{width:16px;height:16px}
 
+.seg.seg3{display:grid;grid-template-columns:repeat(3,1fr);gap:2px}
+.seg.seg3 button{font-size:14px;padding:7px 4px}
+
 /* iOS action sheet */
 .aswrap{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.45);display:flex;flex-direction:column;justify-content:flex-end;
   padding:0 8px calc(8px + var(--safe-b));animation:fade .22s}
@@ -491,7 +494,7 @@ ol.steps li+li{margin-top:6px}
 </style></head><body>
 <div id="app"><div class="view" id="v-gym"></div><div class="view hidden" id="v-food"></div><div class="view hidden" id="v-sum"></div></div>
 <nav class="tabbar"><button class="on" data-t="gym"><svg viewBox="0 0 28 26" fill="currentColor"><rect x="1" y="9" width="3" height="8" rx="1.2"/><rect x="4.5" y="5.5" width="4" height="15" rx="1.6"/><rect x="8.5" y="11.5" width="11" height="3" rx="1"/><rect x="19.5" y="5.5" width="4" height="15" rx="1.6"/><rect x="24" y="9" width="3" height="8" rx="1.2"/></svg>Gym</button><button data-t="food"><svg viewBox="0 0 28 26" fill="currentColor"><path d="M8 2c.6 0 1 .4 1 1v6c0 .6.4 1 1 1V3c0-.6.4-1 1-1s1 .4 1 1v7c.6 0 1-.4 1-1V3c0-.6.4-1 1-1s1 .4 1 1v6.5c0 2-1.4 3.6-3.3 4l.3 9.5c0 .9-.7 1.5-1.5 1.5S9.5 24 9.5 23.1l.3-9.6C8 13 6.8 11.4 6.8 9.5V3c0-.6.6-1 1.2-1z"/><path d="M20.5 2C22.6 2 24 5.4 24 9.4c0 2.4-1 4-2.3 4.7l.3 9c0 .9-.7 1.5-1.5 1.5s-1.5-.6-1.5-1.5L19.3 2.8c0-.5.6-.8 1.2-.8z"/></svg>Food</button><button data-t="sum"><svg viewBox="0 0 28 26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="14" cy="13" r="10.5"/><circle cx="14" cy="13" r="6.2"/><circle cx="14" cy="13" r="2" fill="currentColor"/></svg>Summary</button></nav>
-<script>const BUILD = "1797594405";
+<script>const BUILD = "1797594590";
 // Built-in exercise library (works offline). The full 800+ library with photos loads on top when online.
 // [name, muscle group, equipment, free-exercise-db id (for photos), cue1|cue2|cue3, default increment kg]
 const BUILTIN = [
@@ -1479,8 +1482,8 @@ SCR.workout = ({ id }) => {
 
 /* ---- Food ---- */
 let foodDay = dkey();
-const MEALS = [["breakfast", "Breakfast"], ["lunch", "Lunch"], ["dinner", "Dinner"], ["snack", "Snacks"]];
-const mealNow = () => { const h = new Date().getHours(); return h < 11 ? "breakfast" : h < 16 ? "lunch" : h < 22 ? "dinner" : "snack"; };
+const MEALS = [["breakfast", "Breakfast"], ["morning", "Morning snack"], ["lunch", "Lunch"], ["pretrain", "Pre-training"], ["dinner", "Dinner"], ["snack", "Snacks"]];
+const mealNow = () => { const d = new Date(), h = d.getHours() + d.getMinutes() / 60; return h < 9.5 ? "breakfast" : h < 11.5 ? "morning" : h < 14.5 ? "lunch" : h < 18 ? "pretrain" : h < 22 ? "dinner" : "snack"; };
 SCR.foodHome = () => {
   const items = S.meals[foodDay] || [], t = dayFood(foodDay), g = S.settings;
   const left = Math.round(g.kcalGoal - t.kcal);
@@ -2060,7 +2063,7 @@ function dbSaveFood(f) {
 /* ---- Food routine: prepared meals logged as ONE entry (name + photo) ---- */
 const VEG_GENERIC = { name: "Mixed vegetables", kcal100: 30, p100: 2, c100: 5, f100: .3 };
 const VEG_NAMES = ["Broccoli", "Green beans", "Carrots", "Courgette / zucchini", "Spinach", "Bell pepper", "Tomato", "Cucumber", "Mixed salad", "Mushrooms", "Onion", "Peas", "Sweetcorn", "Cauliflower", "Asparagus"];
-const SLOT_ORDER = { breakfast: 0, snack: 1, lunch: 2, dinner: 3 };
+const SLOT_ORDER = { breakfast: 0, morning: 1, lunch: 2, pretrain: 3, dinner: 4, snack: 5 };
 const routineMeals = () => [...(S.savedMeals || [])].sort((a, b) => (a.order ?? 99) - (b.order ?? 99) || (SLOT_ORDER[a.slot] ?? 5) - (SLOT_ORDER[b.slot] ?? 5));
 const mealLoggedOn = (m, day) => (S.meals[day] || []).some(i => i.mealId === m.id);
 function routineCard() {
@@ -2108,9 +2111,9 @@ function starterRoutine() {
   const oats = find("oats", "oat"), milk = find("semi-skimmed milk", "milk"), yog = find("greek yog", "skyr"), mus = find("muesli", "müsli", "granola"), nuts = find("nut mix", "mixed nuts", "walnut", "almonds"), whey = find("protein powder", "whey"), meat = find("chicken breast, cooked"), rice = find("basmati rice, cooked", "white rice, cooked"), salmon = find("salmon");
   return [
     { name: "Oats & milk", slot: "breakfast", items: [I(oats, 40), I(milk, 200)] },
-    { name: "Greek yogurt bowl", slot: "snack", items: [I(yog, 170), I(mus, 25), I(nuts, 10)] },
+    { name: "Greek yogurt bowl", slot: "morning", items: [I(yog, 170), I(mus, 25), I(nuts, 10)] },
     { name: "Meat, rice & veg", slot: "lunch", items: [I(meat, 140), I(rice, 130), veg(100)] },
-    { name: "Pre-training oats", slot: "snack", items: [I(oats, 25), I(milk, 200), I(whey, 25)] },
+    { name: "Pre-training oats", slot: "pretrain", items: [I(oats, 25), I(milk, 200), I(whey, 25)] },
     { name: "Salmon, rice & veg", slot: "dinner", items: [I(salmon, 130), I(rice, 110), veg(100)] },
   ].map((m, i) => ({ id: uid(), servings: 1, order: i, ...m, items: m.items.filter(Boolean) }));
 }
@@ -2146,7 +2149,7 @@ function mealBuilder(m, opt = {}) {
     let h = `<div class="grab"></div><div class="sheethead"><button class="navbtn" data-a="closeSheet">Cancel</button><div class="ttl">${once ? "Just this time" : st.isNew ? "New meal" : "Edit meal"}</div><button class="navbtn bold" data-a="mealSave">${once ? "Add" : "Save"}</button></div>`;
     if (!once) {
       h += `<div class="pfhead"><button class="pfphoto" data-a="mealPhoto">${M.photo ? foodThumb({ photo: M.photo }, 96) : `<span>${IC.camera}<br>Meal<br>photo</span>`}</button><div style="flex:1;min-width:0"><input class="pfname" data-pm="name" value="${esc(M.name)}" placeholder="Meal name"><div class="muted" style="font-size:14px;margin-top:4px">Shown as one line with this photo when you log it.</div></div></div>`;
-      h += `<div class="sechead"><span>Usually eaten at</span></div><div class="seg">${MEALS.map(([k, l]) => `<button class="${M.slot === k ? "on" : ""}" data-a="mealSlot" data-k="${k}">${l}</button>`).join("")}</div>`;
+      h += `<div class="sechead"><span>Usually eaten at</span></div><div class="seg seg3">${MEALS.map(([k, l]) => `<button class="${M.slot === k ? "on" : ""}" data-a="mealSlot" data-k="${k}">${l}</button>`).join("")}</div>`;
       h += `<div class="sec"><div class="group">${row({ t: "Portions this makes", s: "More than 1 for batch cooking", tail: stepper("mealSv", "x", sv) })}</div></div>`;
     } else h += `<div class="sec"><div class="secfoot" style="padding-top:0">Change amounts for today only — your saved meal stays the same.</div></div>`;
     h += `<div class="sec"><div class="mealtot"><div><b>${fmtN(t.k / sv)}</b><span>kcal</span></div><div><b>${Math.round(t.p / sv)}</b><span>protein</span></div><div><b>${Math.round(t.c / sv)}</b><span>carbs</span></div><div><b>${Math.round(t.f / sv)}</b><span>fat</span></div></div><div class="secfoot center">${sv > 1 ? `Per portion · whole recipe ${fmtN(t.k)} kcal, ${fmtN(t.g)} g` : `Whole meal · ${fmtN(t.g)} g`}</div></div>`;
@@ -3785,6 +3788,7 @@ function boot() {
   syncGist(false);
   setTimeout(cloudInit, 50);
   edgeSwipeBack(); rowSwipe(); fixViewport();
+  if (!S.settings.mealsV2) { const mv = { "Greek yogurt bowl": "morning", "Pre-training oats": "pretrain" }; (S.savedMeals || []).forEach(m => { if (mv[m.name] && m.slot === "snack") { m.slot = mv[m.name]; Object.values(S.meals).forEach(L => L.forEach(i => { if (i.mealId === m.id && i.meal === "snack") i.meal = m.slot; })); } }); S.settings.mealsV2 = 1; save(); }
   try { Object.keys(S.portions || {}).forEach(k => { S.portions[k] = cleanPortions(S.portions[k].filter(p => !(p.g === 100 && /^1 serving/.test(p.label)))); if (!S.portions[k].length) delete S.portions[k]; }); save(); } catch (e) { } addEventListener("online", refreshSync); addEventListener("offline", refreshSync); applyTheme(); try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme); } catch (e) { }
   checkUpdate(); document.addEventListener("visibilitychange", () => { if (!document.hidden) checkUpdate(); });
   registerSW(); setTimeout(autoBackup, 3000);
