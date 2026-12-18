@@ -487,7 +487,7 @@ ol.steps li+li{margin-top:6px}
 </style></head><body>
 <div id="app"><div class="view" id="v-gym"></div><div class="view hidden" id="v-food"></div><div class="view hidden" id="v-sum"></div></div>
 <nav class="tabbar"><button class="on" data-t="gym"><svg viewBox="0 0 28 26" fill="currentColor"><rect x="1" y="9" width="3" height="8" rx="1.2"/><rect x="4.5" y="5.5" width="4" height="15" rx="1.6"/><rect x="8.5" y="11.5" width="11" height="3" rx="1"/><rect x="19.5" y="5.5" width="4" height="15" rx="1.6"/><rect x="24" y="9" width="3" height="8" rx="1.2"/></svg>Gym</button><button data-t="food"><svg viewBox="0 0 28 26" fill="currentColor"><path d="M8 2c.6 0 1 .4 1 1v6c0 .6.4 1 1 1V3c0-.6.4-1 1-1s1 .4 1 1v7c.6 0 1-.4 1-1V3c0-.6.4-1 1-1s1 .4 1 1v6.5c0 2-1.4 3.6-3.3 4l.3 9.5c0 .9-.7 1.5-1.5 1.5S9.5 24 9.5 23.1l.3-9.6C8 13 6.8 11.4 6.8 9.5V3c0-.6.6-1 1.2-1z"/><path d="M20.5 2C22.6 2 24 5.4 24 9.4c0 2.4-1 4-2.3 4.7l.3 9c0 .9-.7 1.5-1.5 1.5s-1.5-.6-1.5-1.5L19.3 2.8c0-.5.6-.8 1.2-.8z"/></svg>Food</button><button data-t="sum"><svg viewBox="0 0 28 26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="14" cy="13" r="10.5"/><circle cx="14" cy="13" r="6.2"/><circle cx="14" cy="13" r="2" fill="currentColor"/></svg>Summary</button></nav>
-<script>const BUILD = "1797593516";
+<script>const BUILD = "1797593824";
 // Built-in exercise library (works offline). The full 800+ library with photos loads on top when online.
 // [name, muscle group, equipment, free-exercise-db id (for photos), cue1|cue2|cue3, default increment kg]
 const BUILTIN = [
@@ -1834,18 +1834,28 @@ const withUnit = (f, o) => f && f.unit === "ml" ? { ...o, unit: "ml" } : o;
 function parseQty(q) { const m = String(q || "").replace(",", ".").match(/([\d.]+)\s*(ml|cl|dl|l|g|kg)\b/i); if (!m) return null; const v = +m[1], u = m[2].toLowerCase(); return u === "ml" ? { v, ml: 1 } : u === "cl" ? { v: v * 10, ml: 1 } : u === "dl" ? { v: v * 100, ml: 1 } : u === "l" ? { v: v * 1000, ml: 1 } : u === "kg" ? { v: v * 1000 } : { v }; }
 
 /* ---- quick portions: "1 scoop", "1 slice"… saved per food ---- */
-const portionsOf = name => ((S.portions = S.portions || {})[name] || []);
+// one button per amount: a name you chose beats an automatic one ("1 serving", "1 pack")
+function cleanPortions(list) { const by = new Map(); (list || []).forEach(p => { const g = Math.round(+p.g); if (!(g > 0)) return; const cur = by.get(g); if (!cur || (cur.auto && !p.auto) || (/^1 (serving|pack|bottle)/.test(cur.label) && !/^1 (serving|pack|bottle)/.test(p.label) && !p.auto)) by.set(g, { ...p, g }); }); return [...by.values()].sort((x, y) => x.g - y.g); }
+const portionsOf = name => { const P_ = S.portions = S.portions || {}; if (P_[name]) P_[name] = cleanPortions(P_[name]); return P_[name] || []; };
 // returns grams (number) or null; offers the food's saved portions as one-tap buttons
 async function gramsPrompt(f, def) {
   for (;;) {
-    const ps = portionsOf(f.name);
-    const u = unitOf(f), btns = [...ps.map(p => ({ t: `${p.label} · ${fmtN(p.g)} ${u}` })), ...(ps.length ? [{ t: "Edit portions…" }] : []), { t: "Save as a portion…" }, { t: "Cancel" }, { t: "Add", b: true }];
+    const ps = portionsOf(f.name), u = unitOf(f);
+    const btns = [...ps.map(p => ({ t: `${p.label} · ${fmtN(p.g)} ${u}` })), { t: "Portions…" }, { t: "Cancel" }, { t: "Add", b: true }];
     const r = await alertBox({ title: f.name, msg: `${Math.round(f.kcal100)} kcal · P ${r1(f.p100)} · C ${r1(f.c100)} · F ${r1(f.f100)} per 100 ${u}<br>Amount in <b>${u === "ml" ? "ml" : "grams"}</b>:`, input: { value: def ?? f.grams ?? 100, mode: "numeric", ph: u === "ml" ? "ml" : "grams" }, buttons: btns, vertical: true });
     const n = Math.round(num(r.v || ""));
     if (r.i < ps.length) return ps[r.i].g;
-    const k = r.i - ps.length - (ps.length ? 1 : 0);
-    if (ps.length && r.i === ps.length) { const j = await actionSheet("Delete a portion", ps.map(p => ({ t: `${p.label} · ${fmtN(p.g)} ${u}`, d: true }))); if (j >= 0) { ps.splice(j, 1); save(); } def = n > 0 ? n : def; continue; }
-    if (k === 0) { if (!(n > 0)) { toast(`Type the ${u === "ml" ? "ml" : "grams"} first`); continue; } const l = await ask(`Name for ${fmtN(n)} ${u}`, "", { mode: "text", ph: "e.g. 1 scoop, 1 slice, 1 plate" }); if (l && l.trim()) { (S.portions[f.name] = portionsOf(f.name)).push({ label: l.trim().slice(0, 24), g: n }); S.portions[f.name] = S.portions[f.name].sort((x, y) => x.g - y.g); save(); toast(`Saved “${l.trim()}”`); } def = n; continue; }
+    const k = r.i - ps.length;
+    if (k === 0) {
+      const opts = [...(n > 0 ? [{ t: `Save ${fmtN(n)} ${u} as a portion` }] : []), ...ps.map(p => ({ t: `Delete “${p.label}” (${fmtN(p.g)} ${u})`, d: true }))];
+      if (!opts.length) { toast(`Type an amount first, then save it as a portion`); continue; }
+      const j = await actionSheet("Portions", opts);
+      if (j >= 0) {
+        if (n > 0 && j === 0) { const l = await ask(`Name for ${fmtN(n)} ${u}`, "", { mode: "text", ph: "e.g. 1 can, 1 scoop, 1 plate" }); if (l && l.trim()) { S.portions[f.name] = cleanPortions([...portionsOf(f.name), { label: l.trim().slice(0, 24), g: n }]); save(); toast(`Saved “${l.trim()}”`); } }
+        else { const p = ps[j - (n > 0 ? 1 : 0)]; S.portions[f.name] = ps.filter(x => x !== p); if (!S.portions[f.name].length) delete S.portions[f.name]; save(); }
+      }
+      def = n > 0 ? n : def; continue;
+    }
     if (k === 1) return null;
     return n > 0 ? n : null;
   }
@@ -2036,10 +2046,10 @@ function dbSaveFood(f) {
   S.recentFoods.forEach(r => { if (r.name === clean.name || r.name === oldName || (r.fid && r.fid === clean.id)) Object.assign(r, { name: clean.name, kcal100: clean.kcal100, p100: clean.p100, c100: clean.c100, f100: clean.f100, fid: clean.id }, clean.unit ? { unit: "ml" } : {}); if (!clean.unit && r.fid === clean.id) delete r.unit; });
   S.portions = S.portions || {};
   if (oldName && oldName !== clean.name && S.portions[oldName]) { S.portions[clean.name] = S.portions[oldName]; delete S.portions[oldName]; }
-  const ps = (S.portions[clean.name] || []).filter(p => !p.auto);
+  const ps = (S.portions[clean.name] || []).filter(p => !p.auto && !/^1 (serving|pack|bottle)/.test(p.label));
   if (clean.pack && clean.pack <= 3000) ps.push({ label: clean.unit === "ml" ? "1 bottle/can" : "1 pack", g: clean.pack, auto: 1 });
-  if (clean.serving && clean.serving !== clean.pack) ps.push({ label: "1 serving", g: clean.serving, auto: 1 });
-  S.portions[clean.name] = ps.sort((x, y) => x.g - y.g); if (!ps.length) delete S.portions[clean.name];
+  if (clean.serving && clean.serving !== clean.pack && clean.serving !== 100) ps.push({ label: "1 serving", g: clean.serving, auto: 1 });
+  S.portions[clean.name] = cleanPortions(ps); if (!S.portions[clean.name].length) delete S.portions[clean.name];
   save(); return clean;
 }
 
@@ -3682,7 +3692,8 @@ function boot() {
   loadFullLibrary();
   syncGist(false);
   setTimeout(cloudInit, 50);
-  edgeSwipeBack(); rowSwipe(); fixViewport(); addEventListener("online", refreshSync); addEventListener("offline", refreshSync); applyTheme(); try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme); } catch (e) { }
+  edgeSwipeBack(); rowSwipe(); fixViewport();
+  try { Object.keys(S.portions || {}).forEach(k => { S.portions[k] = cleanPortions(S.portions[k].filter(p => !(p.g === 100 && /^1 serving/.test(p.label)))); if (!S.portions[k].length) delete S.portions[k]; }); save(); } catch (e) { } addEventListener("online", refreshSync); addEventListener("offline", refreshSync); applyTheme(); try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme); } catch (e) { }
   checkUpdate(); document.addEventListener("visibilitychange", () => { if (!document.hidden) checkUpdate(); });
   registerSW(); setTimeout(autoBackup, 3000);
   getSample();
