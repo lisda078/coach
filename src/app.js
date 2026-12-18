@@ -1461,7 +1461,8 @@ function dbSaveFood(f) {
 const VEG_GENERIC = { name: "Mixed vegetables", kcal100: 30, p100: 2, c100: 5, f100: .3 };
 const VEG_NAMES = ["Broccoli", "Green beans", "Carrots", "Courgette / zucchini", "Spinach", "Bell pepper", "Tomato", "Cucumber", "Mixed salad", "Mushrooms", "Onion", "Peas", "Sweetcorn", "Cauliflower", "Asparagus"];
 const SLOT_ORDER = { breakfast: 0, morning: 1, lunch: 2, pretrain: 3, dinner: 4, snack: 5 };
-const routineMeals = () => [...(S.savedMeals || [])].sort((a, b) => (a.order ?? 99) - (b.order ?? 99) || (SLOT_ORDER[a.slot] ?? 5) - (SLOT_ORDER[b.slot] ?? 5));
+// always in the order of the day (breakfast → … → snacks); arrows only reorder meals within the same meal time
+const routineMeals = () => [...(S.savedMeals || [])].sort((a, b) => (SLOT_ORDER[a.slot] ?? 6) - (SLOT_ORDER[b.slot] ?? 6) || (a.order ?? 99) - (b.order ?? 99));
 const mealLoggedOn = (m, day) => (S.meals[day] || []).some(i => i.mealId === m.id);
 function routineCard() {
   const ms = routineMeals(); if (!ms.length) return `<div class="sechead"><span>My food routine</span></div><div class="sec"><div class="group">${row({ ico: "list", bg: "var(--orange)", t: "Set up your food routine", s: "Your usual meals, added in one tap", a: "openFoodRoutine", chev: 1 })}</div></div>`;
@@ -1528,7 +1529,7 @@ SCR.myFoods = () => {
     const ms = routineMeals();
     h += `<div class="sec"><div class="group">${ms.map((m, i) => { const t = mealTotals(m), sv = Math.max(1, +m.servings || 1); return `<button class="row ind swipe" data-a="mealEdit" data-id="${m.id}" data-sdel="mealDel">${foodThumb({ photo: m.photo, name: m.name }, 44)}<div class="grow"><div class="t ell">${esc(m.name)}</div><div class="s ell">${MEALS.find(x => x[0] === m.slot)?.[1] || "Any time"} · ${fmtN(t.k / sv)} kcal · P ${Math.round(t.p / sv)} · C ${Math.round(t.c / sv)} · F ${Math.round(t.f / sv)}${sv > 1 ? ` · per portion` : ""}</div></div><span style="display:flex"><span class="navbtn tight" data-a="mealMove" data-id="${m.id}" data-dir="-1" ${i ? "" : 'style="opacity:.25"'}>${IC.up}</span><span class="navbtn tight" data-a="mealMove" data-id="${m.id}" data-dir="1" ${i < ms.length - 1 ? "" : 'style="opacity:.25"'}>${IC.down}</span></span></button>`; }).join("") || `<div class="empty" style="padding:22px 16px">No meals yet.</div>`}
       ${row({ t: "New meal", a: "mealEdit", cls: "link", lead: `<span class="ico" style="background:var(--green)">${IC.plus}</span>` })}${!ms.length ? row({ t: "Start from my usual day", s: "Oats & milk · yogurt bowl · meat, rice & veg · pre-training oats · salmon, rice & veg", a: "routineStarter", cls: "link", lead: `<span class="ico" style="background:var(--orange)">${IC.spark}</span>` }) : ""}</div>
-      <div class="secfoot">Each meal is added as one line with its name and photo. Vegetables are a flexible slot — you pick what you had each time. Arrows set the order on the Food page.</div></div>`;
+      <div class="secfoot">Each meal is added as one line with its name and photo. Vegetables are a flexible slot — you pick what you had each time. Meals are listed in the order of your day; the arrows swap meals that share a meal time.</div></div>`;
   }
   return h;
 };
@@ -1921,7 +1922,7 @@ const A = {
   mealAddFlex: () => { const sh = topSheet(); sh.st.m.items.push({ flex: 1, ...VEG_GENERIC, name: "Vegetables", grams: 100 }); sh.refresh(); },
   mealSlot: d => { const sh = topSheet(); sh.st.m.slot = d.k; sh.refresh(); },
   mealPhoto: () => { const sh = topSheet(); pickPhoto(async file => { try { const img = await fileToJpeg(file, 900); sh.st.m.photo = await fpPut(img.blob); sh.refresh(); } catch (e) { toast("Couldn't use that photo"); } }); },
-  mealMove: d => { const ms = routineMeals(), i = ms.findIndex(x => x.id === d.id), j = i + (+d.dir); if (j < 0 || j >= ms.length) return; [ms[i], ms[j]] = [ms[j], ms[i]]; ms.forEach((m, k) => m.order = k); save(); rerender(); },
+  mealMove: d => { const ms = routineMeals(), i = ms.findIndex(x => x.id === d.id), j = i + (+d.dir); if (j < 0 || j >= ms.length) return; if (ms[i].slot !== ms[j].slot) { toast("Meals follow the order of the day — change its meal time to move it further"); return; } [ms[i], ms[j]] = [ms[j], ms[i]]; ms.forEach((m, k) => m.order = k); save(); rerender(); },
   openFoodRoutine: () => { myTab = "meals"; push("myFoods"); },
   routineStarter: () => { S.savedMeals = [...(S.savedMeals || []), ...starterRoutine()]; save(); rerender(); toast("Your usual day is set up — tap a meal to check it"); },
   routineAdd: d => { const m = (S.savedMeals || []).find(x => x.id === d.id); if (m) logRoutineMeal(m); },
