@@ -1515,7 +1515,7 @@ const NUTRI = [["kcal100", "Calories", "kcal"], ["p100", "Protein", "g"], ["c100
 const LABEL_PROMPT2 = `This photo shows a food or drink package — usually its nutrition table. Read the values PER 100 g (or PER 100 ml for drinks). If only per-portion values are printed, convert to per 100 using the portion size. Reply with JSON only, no other text:
 {"name":"product name if printed, else null","brand":"brand if printed, else null","unit":"g or ml","per100":{"kcal":0,"protein":0,"carbs":0,"sugars":0,"fat":0,"saturates":0,"fibre":0,"salt":0},"serving":"portion size as printed, e.g. 30 g or 250 ml, or null","pack":"net quantity as printed, e.g. 500 ml, or null"}
 Use null for anything not printed. kcal must be kilocalories (convert from kJ ÷ 4.184 if only kJ is printed).`;
-function pickPhoto(cb) { const inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*"; inp.setAttribute("capture", "environment"); inp.onchange = () => { const f = inp.files && inp.files[0]; if (f) cb(f); }; inp.click(); }
+function pickPhoto(cb) { const inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*"; inp.onchange = () => { const f = inp.files && inp.files[0]; if (f) cb(f); }; inp.click(); }
 function productEditor(pre = {}, opt = {}) {
   const st = { f: { unit: "g", ...pre }, opt, busy: "" };
   if (!st.f.id) st.f.id = uid();
@@ -1972,7 +1972,7 @@ async function analyzeFood(img, prompt = SCAN_PROMPT) {
   throw new Error("NOKEY");
 }
 function startScan() {
-  const inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*"; inp.setAttribute("capture", "environment");
+  const inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*";
   inp.onchange = async () => {
     const f = inp.files && inp.files[0]; if (!f) return;
     const st = { status: "loading", items: [], meal: mealNow(), preview: null, err: "" };
@@ -2945,7 +2945,7 @@ const GYM_SCAN = {
 const gymPrompt = what => `This photo shows ${what} in a gym. Read every weight number you can see (in kg; if numbers are clearly in lb, convert to kg and round to 0.5). Reply with JSON only, no other text: {"weights":[2,4,6],"unit":"kg","note":"short remark if something is unclear"}. List each distinct weight once, sorted. If you can't read any number, reply {"weights":[],"note":"why"}.`;
 function gridFrom(ws) { const l = [...new Set(ws.map(Number).filter(x => x > 0))].sort((a, b) => a - b); if (!l.length) return null; const diffs = l.slice(1).map((x, i) => r1(x - l[i])); const step = diffs.length ? diffs.sort((a, b) => diffs.filter(v => v === a).length - diffs.filter(v => v === b).length).pop() : null; return { l, min: l[0], max: l[l.length - 1], step, even: new Set(l.slice(1).map((x, i) => r1(x - l[i]))).size <= 1 }; }
 function gymScan(kind) {
-  const inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*"; inp.setAttribute("capture", "environment");
+  const inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*";
   inp.onchange = async () => {
     const f = inp.files && inp.files[0]; if (!f) return;
     const wait = openSheet(() => `<div class="grab"></div><div class="empty"><div class="spinner"></div><br>Reading the ${esc(GYM_SCAN[kind][0].toLowerCase())}…</div>`, { cls: "half" });
