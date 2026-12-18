@@ -867,7 +867,7 @@ SCR.foodHome = () => {
     const list = items.filter(i => i.meal === k);
     const kc = list.reduce((a, i) => a + i.kcal100 * (+i.grams || 0) / 100, 0);
     h += `<div class="sechead"><span>${label}</span><span style="display:flex;align-items:center;gap:10px">${list.length ? fmtN(kc) + " kcal" : ""}<button class="mealmore" data-a="mealMenu" data-meal="${k}" aria-label="Copy options">•••</button></span></div><div class="sec"><div class="group">`;
-    h += list.map(i => row({ t: esc(i.name), s: `${fmtN(i.grams)} g · P ${Math.round(i.p100 * i.grams / 100)} · C ${Math.round(i.c100 * i.grams / 100)} · F ${Math.round(i.f100 * i.grams / 100)}`, v: fmtN(i.kcal100 * i.grams / 100), a: "editFood", d: { id: i.id }, sdel: "delFood" })).join("");
+    h += list.map(i => row({ t: esc(i.name), s: `${fmtN(i.grams)} ${unitOf(i)} · P ${Math.round(i.p100 * i.grams / 100)} · C ${Math.round(i.c100 * i.grams / 100)} · F ${Math.round(i.f100 * i.grams / 100)}`, v: fmtN(i.kcal100 * i.grams / 100), a: "editFood", d: { id: i.id }, sdel: "delFood" })).join("");
     const yd = addDays(foodDay, -1), yl = (S.meals[yd] || []).filter(i => i.meal === k);
     if (!list.length && yl.length) h += row({ t: `Same as yesterday`, s: `${esc(yl.map(i => i.name).slice(0, 3).join(", "))}${yl.length > 3 ? "…" : ""} · ${fmtN(yl.reduce((a, i) => a + i.kcal100 * i.grams / 100, 0))} kcal`, a: "copyMeal", d: { meal: k, from: yd }, cls: "link" });
     h += row({ t: `Add to ${label.toLowerCase()}`, a: "addFood", d: { meal: k }, cls: "link" }) + (list.length > 1 ? row({ t: "Save this meal for next time", a: "saveMeal", d: { meal: k }, cls: "link" }) : "") + `</div></div>`;
@@ -1195,19 +1195,24 @@ function syncCard() {
   return `<div class="sec"><div class="coach orange"><span class="cicon">${IC.cloud}</span><div class="cbody"><b>${esc(s.short)}</b><br>${esc(s.text)}<div class="cact"><button data-a="syncFix">${(S.settings.gistId || "").trim() ? "Back up now" : "Set up backup"}</button><button class="ghost" data-a="syncSnooze">Later</button></div></div></div></div>`;
 }
 
+/* ---- drinks are logged in ml (nutrition per 100 ml) ---- */
+const unitOf = f => f && f.unit === "ml" ? "ml" : "g";
+const withUnit = (f, o) => f && f.unit === "ml" ? { ...o, unit: "ml" } : o;
+function parseQty(q) { const m = String(q || "").replace(",", ".").match(/([\d.]+)\s*(ml|cl|dl|l|g|kg)\b/i); if (!m) return null; const v = +m[1], u = m[2].toLowerCase(); return u === "ml" ? { v, ml: 1 } : u === "cl" ? { v: v * 10, ml: 1 } : u === "dl" ? { v: v * 100, ml: 1 } : u === "l" ? { v: v * 1000, ml: 1 } : u === "kg" ? { v: v * 1000 } : { v }; }
+
 /* ---- quick portions: "1 scoop", "1 slice"… saved per food ---- */
 const portionsOf = name => ((S.portions = S.portions || {})[name] || []);
 // returns grams (number) or null; offers the food's saved portions as one-tap buttons
 async function gramsPrompt(f, def) {
   for (;;) {
     const ps = portionsOf(f.name);
-    const btns = [...ps.map(p => ({ t: `${p.label} · ${fmtN(p.g)} g` })), ...(ps.length ? [{ t: "Edit portions…" }] : []), { t: "Save as a portion…" }, { t: "Cancel" }, { t: "Add", b: true }];
-    const r = await alertBox({ title: f.name, msg: `${Math.round(f.kcal100)} kcal · P ${r1(f.p100)} · C ${r1(f.c100)} · F ${r1(f.f100)} per 100 g`, input: { value: def ?? f.grams ?? 100, mode: "numeric", ph: "grams" }, buttons: btns, vertical: true });
+    const u = unitOf(f), btns = [...ps.map(p => ({ t: `${p.label} · ${fmtN(p.g)} ${u}` })), ...(ps.length ? [{ t: "Edit portions…" }] : []), { t: "Save as a portion…" }, { t: "Cancel" }, { t: "Add", b: true }];
+    const r = await alertBox({ title: f.name, msg: `${Math.round(f.kcal100)} kcal · P ${r1(f.p100)} · C ${r1(f.c100)} · F ${r1(f.f100)} per 100 ${u}<br>Amount in <b>${u === "ml" ? "ml" : "grams"}</b>:`, input: { value: def ?? f.grams ?? 100, mode: "numeric", ph: u === "ml" ? "ml" : "grams" }, buttons: btns, vertical: true });
     const n = Math.round(num(r.v || ""));
     if (r.i < ps.length) return ps[r.i].g;
     const k = r.i - ps.length - (ps.length ? 1 : 0);
-    if (ps.length && r.i === ps.length) { const j = await actionSheet("Delete a portion", ps.map(p => ({ t: `${p.label} · ${fmtN(p.g)} g`, d: true }))); if (j >= 0) { ps.splice(j, 1); save(); } def = n > 0 ? n : def; continue; }
-    if (k === 0) { if (!(n > 0)) { toast("Type the grams first"); continue; } const l = await ask(`Name for ${fmtN(n)} g`, "", { mode: "text", ph: "e.g. 1 scoop, 1 slice, 1 plate" }); if (l && l.trim()) { (S.portions[f.name] = portionsOf(f.name)).push({ label: l.trim().slice(0, 24), g: n }); S.portions[f.name] = S.portions[f.name].sort((x, y) => x.g - y.g); save(); toast(`Saved “${l.trim()}”`); } def = n; continue; }
+    if (ps.length && r.i === ps.length) { const j = await actionSheet("Delete a portion", ps.map(p => ({ t: `${p.label} · ${fmtN(p.g)} ${u}`, d: true }))); if (j >= 0) { ps.splice(j, 1); save(); } def = n > 0 ? n : def; continue; }
+    if (k === 0) { if (!(n > 0)) { toast(`Type the ${u === "ml" ? "ml" : "grams"} first`); continue; } const l = await ask(`Name for ${fmtN(n)} ${u}`, "", { mode: "text", ph: "e.g. 1 scoop, 1 slice, 1 plate" }); if (l && l.trim()) { (S.portions[f.name] = portionsOf(f.name)).push({ label: l.trim().slice(0, 24), g: n }); S.portions[f.name] = S.portions[f.name].sort((x, y) => x.g - y.g); save(); toast(`Saved “${l.trim()}”`); } def = n; continue; }
     if (k === 1) return null;
     return n > 0 ? n : null;
   }
@@ -1243,10 +1248,10 @@ function suggestCard() {
   const s = mealSuggest(); if (!s) return "";
   const label = MEALS.find(m => m[0] === s.meal)[1].toLowerCase(), kc = its => fmtN(its.reduce((a, i) => a + i.kcal100 * i.grams / 100, 0));
   let h = `<div class="sec"><div class="coach green"><span class="cicon">${IC.spark}</span><div class="cbody">`;
-  if (s.combo) h += `<b>Your usual ${label}?</b><br>${esc(s.combo.items.map(i => `${i.name} ${fmtN(i.grams)} g`).join(", "))} · ${kc(s.combo.items)} kcal<div class="cact"><button data-a="sugAddCombo">Add it</button></div>`;
+  if (s.combo) h += `<b>Your usual ${label}?</b><br>${esc(s.combo.items.map(i => `${i.name} ${fmtN(i.grams)} ${unitOf(i)}`).join(", "))} · ${kc(s.combo.items)} kcal<div class="cact"><button data-a="sugAddCombo">Add it</button></div>`;
   else h += `<b>Quick add for ${label}</b>`;
   const singles = s.tops.filter(i => !s.combo || !s.combo.items.some(c => c.name === i.name));
-  if (singles.length) h += `<div class="cact" style="flex-wrap:wrap">${singles.map(i => `<button class="ghost" data-a="sugAddOne" data-n="${esc(i.name)}">+ ${esc(i.name)} ${fmtN(i.grams)} g</button>`).join("")}</div>`;
+  if (singles.length) h += `<div class="cact" style="flex-wrap:wrap">${singles.map(i => `<button class="ghost" data-a="sugAddOne" data-n="${esc(i.name)}">+ ${esc(i.name)} ${fmtN(i.grams)} ${unitOf(i)}</button>`).join("")}</div>`;
   return h + `</div></div></div>`;
 }
 
@@ -1255,14 +1260,16 @@ let zxingP = null;
 function loadZXing() { return zxingP = zxingP || new Promise((res, rej) => { if (window.ZXing) return res(window.ZXing); const s = document.createElement("script"); s.src = "https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js"; s.onload = () => window.ZXing ? res(window.ZXing) : rej(new Error("scanner didn't load")); s.onerror = () => { zxingP = null; rej(new Error("no connection to load the scanner")); }; document.head.appendChild(s); }); }
 async function offLookup(code) {
   const mine = S.customFoods.find(f => f.barcode === code); if (mine) return mine;
-  const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json?fields=product_name,product_name_en,product_name_fr,product_name_de,brands,nutriments,serving_quantity`);
+  const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json?fields=product_name,product_name_en,product_name_fr,product_name_de,brands,nutriments,serving_quantity,serving_size,quantity,product_quantity,product_quantity_unit,serving_quantity_unit,categories_tags`);
   if (!r.ok && r.status !== 404) throw new Error("Open Food Facts didn't answer");
   const j = await r.json(); if (!j || j.status !== 1 || !j.product) return null;
   const p = j.product, n = p.nutriments || {}, nm = (p.product_name || p.product_name_en || p.product_name_fr || p.product_name_de || "").trim();
   let k = n["energy-kcal_100g"]; if (k == null && n["energy_100g"] != null) k = n["energy_100g"] / 4.184;
   if (k == null) return { name: nm || `Product ${code}`, barcode: code, incomplete: true };
   const brand = (p.brands || "").split(",")[0].trim();
-  return { name: (nm || "Product") + (brand && !nm.toLowerCase().includes(brand.toLowerCase()) ? ` (${brand})` : ""), kcal100: r1(+k), p100: r1(+n.proteins_100g || 0), c100: r1(+n.carbohydrates_100g || 0), f100: r1(+n.fat_100g || 0), barcode: code, serving: +p.serving_quantity || null };
+  const q = parseQty(p.quantity), liquid = !!(q && q.ml) || /^(ml|cl|l)$/i.test(p.product_quantity_unit || "") || /^(ml|cl|l)$/i.test(p.serving_quantity_unit || "") || (p.categories_tags || []).some(c => /beverages|drinks|boissons/.test(c));
+  const pack = q ? Math.round(q.v) : (+p.product_quantity || null), serving = +p.serving_quantity || null;
+  return { name: (nm || "Product") + (brand && !nm.toLowerCase().includes(brand.toLowerCase()) ? ` (${brand})` : ""), kcal100: r1(+k), p100: r1(+n.proteins_100g || 0), c100: r1(+n.carbohydrates_100g || 0), f100: r1(+n.fat_100g || 0), barcode: code, serving, pack, ...(liquid ? { unit: "ml" } : {}) };
 }
 function barcodeOpen() {
   const picker = topSheet(); const st = { msg: "Starting camera…", reader: null };
@@ -1279,9 +1286,9 @@ function barcodeOpen() {
       if (f.incomplete) { closeSheet(sh); toast("No nutrition values for this one — add them from the label"); customFoodSheet({ name: f.name, barcode: code }); return; }
       S.customFoods = [f, ...S.customFoods.filter(x => x.barcode !== code && x.name !== f.name)]; save();
       closeSheet(sh);
-      if (f.serving && !portionsOf(f.name).length) { (S.portions = S.portions || {})[f.name] = [{ label: "1 serving", g: Math.round(f.serving) }]; save(); }
-      const grams = await gramsPrompt(f, f.serving || 100); if (!(grams > 0)) return;
-      if (picker && picker.onPick) { closeSheet(picker); picker.onPick({ name: f.name, kcal100: f.kcal100, p100: f.p100, c100: f.c100, f100: f.f100, grams }); }
+      if (!portionsOf(f.name).length) { const ps = []; if (f.pack && f.pack <= 3000) ps.push({ label: f.unit === "ml" ? (f.pack <= 600 ? "1 can/bottle" : "1 bottle") : "1 pack", g: f.pack }); if (f.serving && f.serving !== f.pack) ps.push({ label: "1 serving", g: Math.round(f.serving) }); if (ps.length) { (S.portions = S.portions || {})[f.name] = ps.sort((x, y) => x.g - y.g); save(); } }
+      const grams = await gramsPrompt(f, f.unit === "ml" && f.pack && f.pack <= 1000 ? f.pack : f.serving || 100); if (!(grams > 0)) return;
+      if (picker && picker.onPick) { closeSheet(picker); picker.onPick(withUnit(f, { name: f.name, kcal100: f.kcal100, p100: f.p100, c100: f.c100, f100: f.f100, grams })); }
     } catch (e) { msg(esc(e.message) + " — check your connection."); }
   };
   (async () => {
@@ -1559,7 +1566,7 @@ function pickerList(q) {
   const n = norm(q);
   const recent = !n ? S.recentFoods.slice(0, 8) : [];
   const list = allFoods().filter(f => !n || norm(f.name).includes(n)).slice(0, 80);
-  const r = (f, src) => `<button class="row" data-a="pickFood" data-src="${src}" data-n="${esc(f.name)}"><div class="grow"><div class="t ell">${esc(f.name)}</div><div class="s">${Math.round(f.kcal100)} kcal · P ${r1(f.p100)} · C ${r1(f.c100)} · F ${r1(f.f100)} per 100 g${f.grams ? ` · last ${f.grams} g` : ""}</div></div>${f.mine ? '<span class="badge b">Mine</span>' : ""}</button>`;
+  const r = (f, src) => `<button class="row" data-a="pickFood" data-src="${src}" data-n="${esc(f.name)}"><div class="grow"><div class="t ell">${esc(f.name)}</div><div class="s">${Math.round(f.kcal100)} kcal · P ${r1(f.p100)} · C ${r1(f.c100)} · F ${r1(f.f100)} per 100 ${unitOf(f)}${f.grams ? ` · last ${f.grams} ${unitOf(f)}` : ""}</div></div>${f.mine ? '<span class="badge b">Mine</span>' : ""}</button>`;
   let h = "";
   if (recent.length) h += `<div class="sechead"><span>Recent</span></div><div class="sec"><div class="group">${recent.map(f => r(f, "recent")).join("")}</div></div>`;
   h += `<div class="sechead"><span>${n ? "Results" : "All foods"}</span></div><div class="sec"><div class="group">${list.map(f => r(f, "all")).join("") || `<div class="empty">Not in the list — create it below.</div>`}${row({ t: "▮▯▮ Scan a barcode", a: "barcodeOpen", cls: "link" })}${row({ t: "📷 Scan a nutrition label", a: "scanLabel", cls: "link" })}${row({ t: "Create custom food", a: "newFood", cls: "link" })}</div></div>`;
@@ -1568,7 +1575,7 @@ function pickerList(q) {
 function pickerHTML(st) {
   return `<div class="grab"></div><div class="sheethead"><button class="navbtn" data-a="closeSheet">Cancel</button><div class="ttl">Add food</div><span style="width:60px"></span></div><div class="search">${IC.search}<input data-i="foodSearch" placeholder="Search foods" value="${esc(st.q)}" autocomplete="off"></div><div id="pickl">${pickerList(st.q)}</div>`;
 }
-function rememberFood(f) { S.recentFoods = [{ name: f.name, kcal100: f.kcal100, p100: f.p100, c100: f.c100, f100: f.f100, grams: f.grams }, ...S.recentFoods.filter(x => x.name !== f.name)].slice(0, 20); }
+function rememberFood(f) { S.recentFoods = [withUnit(f, { name: f.name, kcal100: f.kcal100, p100: f.p100, c100: f.c100, f100: f.f100, grams: f.grams }), ...S.recentFoods.filter(x => x.name !== f.name)].slice(0, 20); }
 
 /* ============ health sync ============ */
 function parseHealth(txt) {
@@ -1679,6 +1686,7 @@ const A = {
   water: d => { S.water = S.water || {}; S.water[foodDay] = Math.max(0, (S.water[foodDay] || 0) + (+d.ml)); save(); rerender(); },
   scanLabel: () => scanLabel(),
   barcodeOpen: () => barcodeOpen(),
+  cfMlToggle: (d, el) => el.classList.toggle("on"),
   copyMeal: d => { const its = (S.meals[d.from] || []).filter(i => i.meal === d.meal); if (its.length) copyItems(its, d.to || foodDay, d.meal); },
   copyDay: d => { const its = S.meals[d.from] || []; if (its.length) copyItems(its, d.to || foodDay); },
   async mealMenu(d) {
@@ -1714,8 +1722,8 @@ const A = {
   lightOn: () => { S.lightDay = dkey(); save(); rerender(); toast("Lighter day: weights −10% today"); },
   lightOff: () => { S.lightDay = ""; S.readyOk = dkey(); save(); rerender(); },
   readyOk: () => { S.readyOk = dkey(); save(); rerender(); },
-  sugAddCombo: () => { const s = mealSuggest(); if (!s || !s.combo) return; const L = S.meals[foodDay] = S.meals[foodDay] || []; s.combo.items.forEach(i => L.push({ id: uid(), meal: s.meal, name: i.name, kcal100: i.kcal100, p100: i.p100, c100: i.c100, f100: i.f100, grams: i.grams })); save(); rerender(); toast(`Added your usual ${MEALS.find(m => m[0] === s.meal)[1].toLowerCase()}`); celebrate(checkBadges()); },
-  sugAddOne: d => { const s = mealSuggest(); const i = s && s.tops.find(x => x.name === d.n); if (!i) return; (S.meals[foodDay] = S.meals[foodDay] || []).push({ id: uid(), meal: s.meal, name: i.name, kcal100: i.kcal100, p100: i.p100, c100: i.c100, f100: i.f100, grams: i.grams }); rememberFood(i); save(); rerender(); toast(`Added ${i.name}`); },
+  sugAddCombo: () => { const s = mealSuggest(); if (!s || !s.combo) return; const L = S.meals[foodDay] = S.meals[foodDay] || []; s.combo.items.forEach(i => L.push(withUnit(i, { id: uid(), meal: s.meal, name: i.name, kcal100: i.kcal100, p100: i.p100, c100: i.c100, f100: i.f100, grams: i.grams }))); save(); rerender(); toast(`Added your usual ${MEALS.find(m => m[0] === s.meal)[1].toLowerCase()}`); celebrate(checkBadges()); },
+  sugAddOne: d => { const s = mealSuggest(); const i = s && s.tops.find(x => x.name === d.n); if (!i) return; (S.meals[foodDay] = S.meals[foodDay] || []).push(withUnit(i, { id: uid(), meal: s.meal, name: i.name, kcal100: i.kcal100, p100: i.p100, c100: i.c100, f100: i.f100, grams: i.grams })); rememberFood(i); save(); rerender(); toast(`Added ${i.name}`); },
   async barcodeType() { const sh = topSheet(); const v = await ask("Barcode number", "", { mode: "numeric", ph: "e.g. 5449000000996", msg: "The digits under the barcode." }); if (v == null) return; const code = v.replace(/\D/g, ""); if (code.length < 8) { toast("That's too short for a barcode"); return; } sh.found && sh.found(code); },
   openReport: d => { if (d.mon === mondayOf(addDays(dkey(), -7))) { S.reportSeen = d.mon; save(); } push("report", { mon: d.mon }); },
   openReports: () => push("reports"),
@@ -1867,12 +1875,14 @@ const A = {
   async pickFood(d) {
     const sh = topSheet(); const pool = d.src === "recent" ? S.recentFoods : allFoods(); const f = pool.find(x => x.name === d.n); if (!f) return;
     const grams = await gramsPrompt(f, f.grams || 100); if (!(grams > 0)) return;
-    closeSheet(sh); sh.onPick({ name: f.name, kcal100: f.kcal100, p100: f.p100, c100: f.c100, f100: f.f100, grams });
+    closeSheet(sh); sh.onPick(withUnit(f, { name: f.name, kcal100: f.kcal100, p100: f.p100, c100: f.c100, f100: f.f100, grams }));
   },
   newFood: () => customFoodSheet(),
   async editFood(d) {
     const list = S.meals[foodDay] || [], it = list.find(x => x.id === d.id); if (!it) return;
-    const k = await actionSheet(`${it.name} · ${it.grams} g`, [{ t: "Change grams" }, { t: "Move to another meal" }, { t: "Delete", d: true }]);
+    const ml = unitOf(it) === "ml";
+    const k = await actionSheet(`${it.name} · ${fmtN(it.grams)} ${unitOf(it)}`, [{ t: ml ? "Change ml" : "Change grams" }, { t: "Move to another meal" }, { t: "Delete", d: true }, { t: ml ? "It's a food — use grams" : "It's a drink — use ml" }]);
+    if (k === 3) { const setU = o => { if (!o) return; if (ml) delete o.unit; else o.unit = "ml"; }; setU(it); [...S.customFoods, ...S.recentFoods].filter(f => f.name === it.name).forEach(setU); Object.values(S.meals).forEach(L => L.forEach(x => { if (x.name === it.name && x !== it) setU(x); })); save(); rerender(); toast(ml ? `${it.name} now in grams` : `${it.name} now in ml`); const g = await gramsPrompt(it, it.grams); if (g > 0) { it.grams = g; save(); rerender(); } return; }
     if (k === 0) { const g = await gramsPrompt(it, it.grams); if (g > 0) it.grams = g; }
     if (k === 1) { const m = await actionSheet("Move to", MEALS.map(([, l]) => ({ t: l }))); if (m >= 0) it.meal = MEALS[m][0]; }
     if (k === 2) S.meals[foodDay] = list.filter(x => x !== it);
@@ -1902,7 +1912,7 @@ const A = {
   },
   foodSave: () => {
     const sh = topSheet(), f = sh.el; const v = id => num($(id, f).value) || 0; const name = $("#cfName", f).value.trim(); if (!name) { toast("Give it a name"); return; }
-    const food = { name, kcal100: v("#cfK"), p100: v("#cfP"), c100: v("#cfC"), f100: v("#cfF"), ...(sh.barcode ? { barcode: sh.barcode } : {}) };
+    const food = { name, kcal100: v("#cfK"), p100: v("#cfP"), c100: v("#cfC"), f100: v("#cfF"), ...(sh.barcode ? { barcode: sh.barcode } : {}), ...($("#cfMl", sh.el) && $("#cfMl", sh.el).classList.contains("on") ? { unit: "ml" } : {}) };
     S.customFoods = [food, ...S.customFoods.filter(x => x.name !== name)]; save(); closeSheet(sh);
     const ps = topSheet(); if (ps && ps.st && "q" in ps.st) { ps.st.q = name; ps.refresh(); }
   },
@@ -1933,7 +1943,8 @@ function customFoodSheet(pre = {}) {
   const f = (id, l, ph) => row({ t: l, tail: `<input id="${id}" class="inl" inputmode="decimal" placeholder="${ph}" value="${pv[id] != null && !isNaN(pv[id]) ? esc(r1(pv[id])) : ""}">` });
   openSheet(() => `<div class="grab"></div><div class="sheethead"><button class="navbtn" data-a="closeSheet">Cancel</button><div class="ttl">Custom food</div><button class="navbtn bold" data-a="foodSave">Save</button></div>
   <div class="sec"><div class="group">${row({ t: `<input id="cfName" value="${esc(pre.name || "")}" placeholder="Name, e.g. Mum's lasagne" style="border:0;background:none;outline:none;width:100%;font-size:17px">` })}</div></div>
-  <div class="sechead"><span>Per 100 g</span></div><div class="sec"><div class="group">${f("cfK", "Calories", "kcal")}${f("cfP", "Protein", "g")}${f("cfC", "Carbs", "g")}${f("cfF", "Fat", "g")}</div><div class="secfoot">Copy these from the packaging label (the “per 100 g” column).</div></div>`);
+  <div class="sec"><div class="group">${row({ t: "It's a drink (per 100 ml)", tail: `<button class="switch ${pre.unit === "ml" ? "on" : ""}" id="cfMl" data-a="cfMlToggle"><i></i></button>` })}</div></div>
+  <div class="sechead"><span>Per 100 g / 100 ml</span></div><div class="sec"><div class="group">${f("cfK", "Calories", "kcal")}${f("cfP", "Protein", "g")}${f("cfC", "Carbs", "g")}${f("cfF", "Fat", "g")}</div><div class="secfoot">Copy these from the packaging label (the “per 100 g” column).</div></div>`);
   if (pre.barcode) topSheet().barcode = pre.barcode;
 }
 function healthSheet(k) {
@@ -2262,7 +2273,7 @@ const roundStep = (w, id) => { if (weightGrid(id)) return snapW(id, w, 0); const
 
 /* ============ label scan ============ */
 const LABEL_PROMPT = `This photo shows a food package or its nutrition label. Read the nutrition values PER 100 g (or per 100 ml). If only per-portion values are shown, convert them to per 100 g using the portion size. Reply with JSON only, no other text:
-{"name":"short product name","kcal100":0,"protein100":0,"carbs100":0,"fat100":0}
+{"name":"short product name","kcal100":0,"protein100":0,"carbs100":0,"fat100":0,"unit":"g or ml (ml if the values are per 100 ml, e.g. a drink)"}
 Use the product name printed on the pack if visible, otherwise a short description.`;
 /* ---- scan your gym's weights from photos ---- */
 const GYM_SCAN = {
@@ -2316,7 +2327,7 @@ function scanLabel() {
     const wait = openSheet(() => `<div class="grab"></div><div class="empty"><div class="spinner"></div><br>Reading the label…</div>`, { cls: "half" });
     try {
       const img = await fileToJpeg(f, 1600); const o = await analyzeFood(img, LABEL_PROMPT); closeSheet(wait);
-      customFoodSheet({ name: String(o.name || "").slice(0, 50), kcal100: num(o.kcal100), p100: num(o.protein100), c100: num(o.carbs100), f100: num(o.fat100) });
+      customFoodSheet({ name: String(o.name || "").slice(0, 50), kcal100: num(o.kcal100), p100: num(o.protein100), c100: num(o.carbs100), f100: num(o.fat100), ...(/ml/i.test(o.unit || "") ? { unit: "ml" } : {}) });
       toast("Check the numbers, then Save");
     } catch (e) { closeSheet(wait); alertBox({ title: "Couldn't read the label", msg: e.message === "NOKEY" ? "Add your AI key in Summary → Settings first." : esc(e.message) }); }
   };
