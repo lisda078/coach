@@ -543,10 +543,15 @@ ol.steps li+li{margin-top:6px}
 .badge2 .bdone{font-size:11px;color:var(--green);font-weight:600;margin-top:6px}
 .secfoot.center{text-align:center;padding:0 16px 10px}
 .nav.bare + .large{margin-top:-30px}
+.ptr{position:fixed;left:50%;top:calc(var(--safe-t) + 8px);z-index:15;width:34px;height:34px;opacity:0;pointer-events:none;transform:translate(-50%,0) scale(.5)}
+.ptr img{width:100%;height:100%;border-radius:9px;display:block;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.ptr.spin img{animation:ptrspin .8s linear infinite}
+@keyframes ptrspin{to{transform:rotate(360deg)}}
+.view{overscroll-behavior-y:contain}
 </style></head><body>
 <div id="app"><div class="view" id="v-gym"></div><div class="view hidden" id="v-food"></div><div class="view hidden" id="v-sum"></div></div>
 <nav class="tabbar"><button class="on" data-t="gym"><svg viewBox="0 0 28 26" fill="currentColor"><rect x="1" y="9" width="3" height="8" rx="1.2"/><rect x="4.5" y="5.5" width="4" height="15" rx="1.6"/><rect x="8.5" y="11.5" width="11" height="3" rx="1"/><rect x="19.5" y="5.5" width="4" height="15" rx="1.6"/><rect x="24" y="9" width="3" height="8" rx="1.2"/></svg>Gym</button><button data-t="food"><svg viewBox="0 0 28 26" fill="currentColor"><path d="M8 2c.6 0 1 .4 1 1v6c0 .6.4 1 1 1V3c0-.6.4-1 1-1s1 .4 1 1v7c.6 0 1-.4 1-1V3c0-.6.4-1 1-1s1 .4 1 1v6.5c0 2-1.4 3.6-3.3 4l.3 9.5c0 .9-.7 1.5-1.5 1.5S9.5 24 9.5 23.1l.3-9.6C8 13 6.8 11.4 6.8 9.5V3c0-.6.6-1 1.2-1z"/><path d="M20.5 2C22.6 2 24 5.4 24 9.4c0 2.4-1 4-2.3 4.7l.3 9c0 .9-.7 1.5-1.5 1.5s-1.5-.6-1.5-1.5L19.3 2.8c0-.5.6-.8 1.2-.8z"/></svg>Food</button><button data-t="sum"><svg viewBox="0 0 28 26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="14" cy="13" r="10.5"/><circle cx="14" cy="13" r="6.2"/><circle cx="14" cy="13" r="2" fill="currentColor"/></svg>Summary</button></nav>
-<script>const BUILD = "1797598943";
+<script>const BUILD = "1797599040";
 // Built-in exercise library (works offline). The full 800+ library with photos loads on top when online.
 // [name, muscle group, equipment, free-exercise-db id (for photos), cue1|cue2|cue3, default increment kg]
 const BUILTIN = [
@@ -1036,6 +1041,41 @@ async function checkUpdate() {
     const m = html.match(/const BUILD = "(\d+)"/);
     if (m && m[1] !== BUILD) { if (sheets.length || $(".alertwrap,.aswrap")) { updT = 0; return; } toast("Updating Coach…"); setTimeout(() => location.reload(), 700); }
   } catch (e) { }
+}
+/* pull down at the top of a page to refresh, Apple-style, with the Coach logo */
+async function doRefresh() {
+  updT = 0; const jobs = [cloudInit(), checkUpdate(), new Promise(r => setTimeout(r, 900))];
+  try { await Promise.race([Promise.all(jobs), new Promise(r => setTimeout(r, 6000))]); } catch (e) { }
+  try { checkBadges(); } catch (e) { }
+  rerender();
+}
+function pullRefresh() {
+  const TH = 72; let st = null, busy = false;
+  const ind = document.createElement("div"); ind.className = "ptr"; ind.innerHTML = `<img src="icon.png" alt="">`; document.body.appendChild(ind);
+  const scr = v => v.querySelector(".screen");
+  const set = (v, d, anim) => { const s = scr(v); if (!s) return; const tr = anim ? "transform .3s cubic-bezier(.2,.8,.2,1)" : "none"; s.style.transition = tr; ind.style.transition = anim ? "transform .3s cubic-bezier(.2,.8,.2,1), opacity .3s" : "none"; s.style.transform = d ? `translateY(${d}px)` : ""; const p = Math.min(1, d / TH); ind.style.opacity = d > 4 ? Math.min(1, p * 1.4) : 0; ind.style.transform = `translate(-50%, ${d * .5}px) scale(${.5 + p * .5}) rotate(${p * 270}deg)`; };
+  document.addEventListener("touchstart", e => {
+    if (busy || e.touches.length !== 1 || sheets.length || $(".alertwrap,.aswrap")) return;
+    const v = e.target.closest && e.target.closest(".view"); if (!v || v.scrollTop > 0 || v.classList.contains("swiping")) return;
+    const x = e.touches[0].clientX; if (x < 24) return;
+    st = { v, y: e.touches[0].clientY, x, d: 0, on: false };
+  }, { passive: true });
+  document.addEventListener("touchmove", e => {
+    if (!st) return; const t = e.touches[0], dy = t.clientY - st.y, dx = Math.abs(t.clientX - st.x);
+    if (!st.on) { if (dx > 10 && dx > dy) { st = null; return; } if (dy < -2 || st.v.scrollTop > 0) { st = null; return; } if (dy > 8) { st.on = true; ind.classList.remove("spin"); } else return; }
+    e.preventDefault(); st.d = Math.max(0, dy - 8) * .5; if (st.d > 140) st.d = 140 + (st.d - 140) * .2;
+    const was = st.ready; st.ready = st.d >= TH; if (st.ready && !was && navigator.vibrate) navigator.vibrate(10);
+    set(st.v, st.d);
+  }, { passive: false });
+  const end = async () => {
+    if (!st) return; const s = st; st = null; if (!s.on) return;
+    if (!s.ready) { set(s.v, 0, true); return; }
+    busy = true; set(s.v, 56, true); ind.style.transform = `translate(-50%, 28px) scale(1)`; ind.style.opacity = 1;
+    setTimeout(() => ind.classList.add("spin"), 300);
+    await doRefresh();
+    ind.classList.remove("spin"); const v = view(); set(v, 0, true); ind.style.opacity = 0; setTimeout(() => { busy = false; const sc = scr(v); if (sc) { sc.style.transform = ""; sc.style.transition = ""; } }, 320);
+  };
+  document.addEventListener("touchend", end); document.addEventListener("touchcancel", end);
 }
 /* swipe a row, Apple-style: swipe left to reveal Delete (tap it) or swipe all the way to delete; swipe right to duplicate (sets) */
 function rowSwipe() {
@@ -4073,7 +4113,7 @@ function boot() {
   loadFullLibrary();
   syncGist(false);
   setTimeout(cloudInit, 50);
-  edgeSwipeBack(); rowSwipe(); fixViewport();
+  edgeSwipeBack(); rowSwipe(); fixViewport(); pullRefresh();
   // one-off: build "No gym day" from the Gym day meals — same breakfast & morning snack, 100 g rice at lunch and dinner, 200 g Greek yogurt before training
   if (!S.settings.badgeResetV1) { S.badges = []; S.settings.badgeSince = Date.now(); S.settings.levelUpsBase = S.levelUps || 0; S.settings.badgeResetV1 = 1; save(); }
   if (!S.settings.restMenuV1) { try {

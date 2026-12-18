@@ -382,6 +382,41 @@ async function checkUpdate() {
     if (m && m[1] !== BUILD) { if (sheets.length || $(".alertwrap,.aswrap")) { updT = 0; return; } toast("Updating Coach…"); setTimeout(() => location.reload(), 700); }
   } catch (e) { }
 }
+/* pull down at the top of a page to refresh, Apple-style, with the Coach logo */
+async function doRefresh() {
+  updT = 0; const jobs = [cloudInit(), checkUpdate(), new Promise(r => setTimeout(r, 900))];
+  try { await Promise.race([Promise.all(jobs), new Promise(r => setTimeout(r, 6000))]); } catch (e) { }
+  try { checkBadges(); } catch (e) { }
+  rerender();
+}
+function pullRefresh() {
+  const TH = 72; let st = null, busy = false;
+  const ind = document.createElement("div"); ind.className = "ptr"; ind.innerHTML = `<img src="icon.png" alt="">`; document.body.appendChild(ind);
+  const scr = v => v.querySelector(".screen");
+  const set = (v, d, anim) => { const s = scr(v); if (!s) return; const tr = anim ? "transform .3s cubic-bezier(.2,.8,.2,1)" : "none"; s.style.transition = tr; ind.style.transition = anim ? "transform .3s cubic-bezier(.2,.8,.2,1), opacity .3s" : "none"; s.style.transform = d ? `translateY(${d}px)` : ""; const p = Math.min(1, d / TH); ind.style.opacity = d > 4 ? Math.min(1, p * 1.4) : 0; ind.style.transform = `translate(-50%, ${d * .5}px) scale(${.5 + p * .5}) rotate(${p * 270}deg)`; };
+  document.addEventListener("touchstart", e => {
+    if (busy || e.touches.length !== 1 || sheets.length || $(".alertwrap,.aswrap")) return;
+    const v = e.target.closest && e.target.closest(".view"); if (!v || v.scrollTop > 0 || v.classList.contains("swiping")) return;
+    const x = e.touches[0].clientX; if (x < 24) return;
+    st = { v, y: e.touches[0].clientY, x, d: 0, on: false };
+  }, { passive: true });
+  document.addEventListener("touchmove", e => {
+    if (!st) return; const t = e.touches[0], dy = t.clientY - st.y, dx = Math.abs(t.clientX - st.x);
+    if (!st.on) { if (dx > 10 && dx > dy) { st = null; return; } if (dy < -2 || st.v.scrollTop > 0) { st = null; return; } if (dy > 8) { st.on = true; ind.classList.remove("spin"); } else return; }
+    e.preventDefault(); st.d = Math.max(0, dy - 8) * .5; if (st.d > 140) st.d = 140 + (st.d - 140) * .2;
+    const was = st.ready; st.ready = st.d >= TH; if (st.ready && !was && navigator.vibrate) navigator.vibrate(10);
+    set(st.v, st.d);
+  }, { passive: false });
+  const end = async () => {
+    if (!st) return; const s = st; st = null; if (!s.on) return;
+    if (!s.ready) { set(s.v, 0, true); return; }
+    busy = true; set(s.v, 56, true); ind.style.transform = `translate(-50%, 28px) scale(1)`; ind.style.opacity = 1;
+    setTimeout(() => ind.classList.add("spin"), 300);
+    await doRefresh();
+    ind.classList.remove("spin"); const v = view(); set(v, 0, true); ind.style.opacity = 0; setTimeout(() => { busy = false; const sc = scr(v); if (sc) { sc.style.transform = ""; sc.style.transition = ""; } }, 320);
+  };
+  document.addEventListener("touchend", end); document.addEventListener("touchcancel", end);
+}
 /* swipe a row, Apple-style: swipe left to reveal Delete (tap it) or swipe all the way to delete; swipe right to duplicate (sets) */
 function rowSwipe() {
   let st = null, open = null; const OPEN = 88;
@@ -3418,7 +3453,7 @@ function boot() {
   loadFullLibrary();
   syncGist(false);
   setTimeout(cloudInit, 50);
-  edgeSwipeBack(); rowSwipe(); fixViewport();
+  edgeSwipeBack(); rowSwipe(); fixViewport(); pullRefresh();
   // one-off: build "No gym day" from the Gym day meals — same breakfast & morning snack, 100 g rice at lunch and dinner, 200 g Greek yogurt before training
   if (!S.settings.badgeResetV1) { S.badges = []; S.settings.badgeSince = Date.now(); S.settings.levelUpsBase = S.levelUps || 0; S.settings.badgeResetV1 = 1; save(); }
   if (!S.settings.restMenuV1) { try {
