@@ -325,6 +325,45 @@ function openSheet(renderFn, { cls = "", onClose } = {}) {
   swipeToClose(sh);
   document.body.appendChild(wrap); sheets.push(sh); return sh;
 }
+/* iOS-style edge swipe back: drag from the left edge, the previous screen slides in underneath */
+function edgeSwipeBack() {
+  let st = null;
+  const W = () => window.innerWidth;
+  document.addEventListener("touchstart", e => {
+    st = null; const t = e.touches[0];
+    if (e.touches.length > 1 || t.clientX > 28 || stacks[tab].length < 2 || sheets.length || $(".alertwrap,.aswrap")) return;
+    st = { x0: t.clientX, y0: t.clientY, t0: Date.now(), dx: 0, on: false };
+  }, { passive: true });
+  document.addEventListener("touchmove", e => {
+    if (!st) return; const t = e.touches[0], dx = t.clientX - st.x0, dy = t.clientY - st.y0;
+    if (!st.on) {
+      if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { st = null; return; }
+      if (dx < 8) return;
+      const v = view(), prev = stacks[tab][stacks[tab].length - 2];
+      const u = document.createElement("div"); u.className = "backunder";
+      u.innerHTML = `<div class="screen" style="animation:none">${SCR[prev.r] ? SCR[prev.r](prev) : ""}</div><i></i>`;
+      v.parentNode.insertBefore(u, v); v.classList.add("swiping");
+      Object.assign(st, { on: true, v, u, x0: st.x0 + dx });
+    }
+    e.preventDefault();
+    st.dx = Math.max(0, t.clientX - st.x0); const f = st.dx / W();
+    st.v.style.transform = `translateX(${st.dx}px)`;
+    st.u.style.transform = `translateX(${-30 * (1 - f)}%)`; st.u.lastChild.style.opacity = String(1 - f);
+  }, { passive: false });
+  const end = () => {
+    if (!st || !st.on) { st = null; return; }
+    const { v, u, dx, t0 } = st; st = null;
+    const go = dx > W() * .35 || (dx > 30 && dx / Math.max(1, Date.now() - t0) > .45);
+    const tr = "transform .26s cubic-bezier(.2,.9,.25,1)";
+    v.style.transition = tr; u.style.transition = tr + ",opacity .26s"; u.lastChild.style.transition = "opacity .26s";
+    v.style.transform = go ? "translateX(100%)" : ""; u.style.transform = go ? "translateX(0)" : "translateX(-30%)"; u.lastChild.style.opacity = go ? "0" : "1";
+    setTimeout(() => {
+      if (go) { stacks[tab].pop(); render(); v.scrollTop = 0; }
+      v.style.transition = ""; v.style.transform = ""; v.classList.remove("swiping"); u.remove();
+    }, 270);
+  };
+  document.addEventListener("touchend", end); document.addEventListener("touchcancel", end);
+}
 /* iOS-style pull-down to dismiss: drag from the grabber/header anywhere, or from the content when it's scrolled to the top */
 function swipeToClose(sh) {
   const el = sh.el; let y0 = 0, t0 = 0, dy = 0, drag = false, fromHead = false, active = false;
@@ -2218,6 +2257,7 @@ function boot() {
   loadFullLibrary();
   syncGist(false);
   setTimeout(cloudInit, 50);
+  edgeSwipeBack();
   registerSW(); setTimeout(autoBackup, 3000);
   getSample();
   if (S.active) setTimeout(openActive, 200);
