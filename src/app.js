@@ -482,15 +482,15 @@ function edgeSwipeBack() {
 }
 /* iOS-style pull-down to dismiss: drag from the grabber/header anywhere, or from the content when it's scrolled to the top */
 function swipeToClose(sh) {
-  const el = sh.el; let y0 = 0, t0 = 0, dy = 0, drag = false, fromHead = false, active = false;
+  const el = sh.el; let y0 = 0, x0 = 0, t0 = 0, dy = 0, drag = false, fromHead = false, active = false;
   el.addEventListener("touchstart", e => {
     if (!el.querySelector(".grab") || e.touches.length > 1) { active = false; return; }
-    active = true; drag = false; dy = 0; y0 = e.touches[0].clientY; t0 = Date.now();
+    active = true; drag = false; dy = 0; y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; t0 = Date.now();
     fromHead = !!e.target.closest(".grab,.sheethead"); el.style.transition = "";
   }, { passive: true });
   el.addEventListener("touchmove", e => {
-    if (!active) return; dy = e.touches[0].clientY - y0;
-    if (!drag) { if (dy > 0 && (fromHead || el.scrollTop <= 0) && !e.target.closest("input,textarea,select")) { drag = true; y0 += dy; dy = 0; } else if (dy < 0) { active = false; return; } else return; }
+    if (!active) return; dy = e.touches[0].clientY - y0; const dxs = Math.abs(e.touches[0].clientX - x0);
+    if (!drag) { if (dxs > 6 && dxs > dy) { active = false; return; } if (dy > 3 && dy > dxs && (fromHead || el.scrollTop <= 0) && !e.target.closest("input,textarea,select")) { drag = true; y0 += dy; dy = 0; } else if (dy < 0) { active = false; return; } else return; }
     e.preventDefault(); const d = Math.max(0, dy);
     el.style.transform = `translateY(${d}px)`; sh.wrap.style.background = `rgba(0,0,0,${.35 * Math.max(0, 1 - d / 500)})`;
   }, { passive: false });
@@ -1041,6 +1041,7 @@ SCR.settings = () => {
    ${row({ t: "Import backup", a: "importData", cls: "link" })}
    ${row({ t: "Delete all data", a: "resetAll", cls: "danger" })}
   </div><div class="secfoot">Everything is stored on this device${DB ? " and in your Claude account" : ""}. Export a backup now and then.</div></div>`;
+  h += `<div class="secfoot center" style="padding-bottom:24px">Coach version ${typeof BUILD !== "undefined" ? new Date(+BUILD * 1000).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "dev"}</div>`;
   return h;
 };
 SCR.gymEq = () => {
