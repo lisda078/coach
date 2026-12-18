@@ -239,6 +239,34 @@ textarea.note{width:100%;border:0;background:var(--card);border-radius:var(--r);
 
 .rest .btn svg,.fpill svg{width:18px;height:18px}
 
+.swipe{position:relative;will-change:transform}
+.row.swipe::after{content:"Delete";position:absolute;top:0;bottom:0;left:100%;width:100vw;background:var(--red);color:#fff;font-weight:600;font-size:15px;display:flex;align-items:center;padding-left:20px}
+.sets tr.swipe td:last-child{position:relative}
+.sets tr.swipe td:last-child::after{content:"Delete";position:absolute;top:0;bottom:0;left:100%;width:100vw;background:var(--red);color:#fff;font-weight:600;font-size:15px;display:flex;align-items:center;padding-left:20px}
+.sets tr.swipe td:first-child{position:relative}
+.sets tr.swipe td:first-child::before{content:"Duplicate";position:absolute;top:0;bottom:0;right:100%;width:100vw;background:var(--green);color:#fff;font-weight:600;font-size:15px;display:flex;align-items:center;justify-content:flex-end;padding-right:20px}
+.sw-arm-del::after,.sw-arm-del td:last-child::after{background:#d70015!important}
+.sw-arm-dup td:first-child::before{background:#1f9e46!important}
+.excard{overflow:hidden}
+.toast .undo{color:var(--blue);font-weight:700;font-size:15px;margin-left:6px}
+.toast{pointer-events:auto}
+
+.mealmore{color:var(--blue);font-size:15px;font-weight:700;letter-spacing:1px;padding:4px 2px 0;text-transform:none}
+
+.syncdot{position:relative}
+.syncdot svg{width:24px;height:24px}
+.syncdot::after{content:"";position:absolute;right:6px;bottom:9px;width:9px;height:9px;border-radius:50%;border:2px solid var(--bg)}
+.syncdot.ok{color:var(--sub)}.syncdot.ok::after{background:var(--green)}
+.syncdot.warn::after{background:var(--orange)}
+.syncdot.bad::after{background:var(--red)}
+.syncdot.off::after{background:var(--sub)}
+.syncline{display:flex;gap:10px;align-items:center;font-size:15px;padding:10px 14px;border-radius:12px;background:var(--card)}
+.syncline svg{width:22px;height:22px;flex:none}
+.syncline.ok svg{color:var(--green)}.syncline.warn svg{color:var(--orange)}.syncline.bad svg{color:var(--red)}.syncline.off svg{color:var(--sub)}
+
+.alert .abtns.v button{flex:none}
+.alert{max-height:86vh;overflow-y:auto}
+
 /* iOS action sheet */
 .aswrap{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.45);display:flex;flex-direction:column;justify-content:flex-end;
   padding:0 8px calc(8px + var(--safe-b));animation:fade .22s}
