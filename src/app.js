@@ -1687,7 +1687,9 @@ function recapHTML(w) {
 /* ---- meal-time nudge: it's lunch time and lunch isn't logged → offer your usual lunch ---- */
 function mealNudge() {
   const day = dkey(), k = mealNow(), off = (S.nudgeOff || {})[day] || [];
-  if (off.includes(k) || (S.meals[day] || []).some(i => i.meal === k)) return "";
+  // hide once this meal (or a later one) has anything logged, or the day's calories are already reached
+  const ord = MEALS.map(x => x[0]), ki = ord.indexOf(k), items = S.meals[day] || [];
+  if (off.includes(k) || items.some(i => ord.indexOf(i.meal) >= ki) || dayFood(day).kcal >= (S.settings.kcalGoal || 1e9)) return "";
   const m = (S.savedMeals || []).filter(x => x.slot === k && menuOf(x) === dayMenu(day).id && !mealLoggedOn(x, day))[0]; if (!m) return "";
   const t = mealTotals(m), sv = Math.max(1, +m.servings || 1), label = MEALS.find(x => x[0] === k)[1];
   return `<div class="sec"><div class="nudge">${foodThumb(m, 40)}<div class="grow"><div class="t">${esc(label)} time — log ${esc(m.name)}?</div><div class="s">${fmtN(t.k / sv)} kcal · P ${Math.round(t.p / sv)}${m.items.some(i => i.flex) ? " · 🥦 pick veg" : ""}</div></div><button class="addchip" data-a="nudgeAdd" data-id="${m.id}" data-k="${k}">Add</button><button class="nudgex" data-a="nudgeOff" data-k="${k}" aria-label="Not now">${IC.xmark}</button></div></div>`;
