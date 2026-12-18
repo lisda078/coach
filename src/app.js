@@ -1272,17 +1272,19 @@ let zxingP = null;
 function loadZXing() { return zxingP = zxingP || new Promise((res, rej) => { if (window.ZXing) return res(window.ZXing); const s = document.createElement("script"); s.src = "https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js"; s.onload = () => window.ZXing ? res(window.ZXing) : rej(new Error("scanner didn't load")); s.onerror = () => { zxingP = null; rej(new Error("no connection to load the scanner")); }; document.head.appendChild(s); }); }
 async function offLookup(code) {
   const mine = S.customFoods.find(f => f.barcode === code);
-  if (mine && (mine.v2 || mine.unit || navigator.onLine === false)) return mine;
+  if (mine && ((mine.v2 || mine.unit) && mine.kcal100 > 0 || navigator.onLine === false)) return mine;
   const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json?fields=product_name,product_name_en,product_name_fr,product_name_de,brands,nutriments,serving_quantity,serving_size,quantity,product_quantity,product_quantity_unit,serving_quantity_unit,categories_tags`);
   if (!r.ok && r.status !== 404) { if (mine) return mine; throw new Error("Open Food Facts didn't answer"); }
   const j = await r.json(); if (!j || j.status !== 1 || !j.product) return mine || null;
   const p = j.product, n = p.nutriments || {}, nm = (p.product_name || p.product_name_en || p.product_name_fr || p.product_name_de || "").trim();
-  let k = n["energy-kcal_100g"]; if (k == null && n["energy_100g"] != null) k = n["energy_100g"] / 4.184;
+  const sq = +p.serving_quantity || (parseQty(p.serving_size) || {}).v || null;
+  const per100 = key => { for (const s of ["_100g", "_prepared_100g", ""]) if (n[key + s] != null && n[key + s] !== "") return +n[key + s]; if (sq && n[key + "_serving"] != null) return +n[key + "_serving"] / sq * 100; return null; };
+  let k = per100("energy-kcal"); if (k == null) { const kj = per100("energy-kj") ?? per100("energy"); if (kj != null) k = kj / 4.184; }
   if (k == null) return { name: nm || `Product ${code}`, barcode: code, incomplete: true };
   const brand = (p.brands || "").split(",")[0].trim();
   const q = parseQty(p.quantity) || parseQty(p.serving_size), liquid = !!(q && q.ml) || /\b(drink|energy|cola|soda|juice|jus|lemonade|limonade|ice ?tea|eau|water|beer|bière|monster|red ?bull|smoothie|boisson)\b/i.test(nm + " " + (p.brands || "")) || /^(ml|cl|l)$/i.test(p.product_quantity_unit || "") || /^(ml|cl|l)$/i.test(p.serving_quantity_unit || "") || (p.categories_tags || []).some(c => /beverages|drinks|boissons/.test(c));
-  const pack = q ? Math.round(q.v) : (+p.product_quantity || null), serving = +p.serving_quantity || null;
-  return { name: (nm || "Product") + (brand && !nm.toLowerCase().includes(brand.toLowerCase()) ? ` (${brand})` : ""), kcal100: r1(+k), p100: r1(+n.proteins_100g || 0), c100: r1(+n.carbohydrates_100g || 0), f100: r1(+n.fat_100g || 0), barcode: code, serving, pack, v2: 1, ...(liquid ? { unit: "ml" } : {}), ...(mine && mine.name !== nm ? { name: mine.name } : {}) };
+  const pack = q ? Math.round(q.v) : (+p.product_quantity || null), serving = sq;
+  return { name: (nm || "Product") + (brand && !nm.toLowerCase().includes(brand.toLowerCase()) ? ` (${brand})` : ""), kcal100: r1(+k), p100: r1(per100("proteins") || 0), c100: r1(per100("carbohydrates") || 0), f100: r1(per100("fat") || 0), barcode: code, serving, pack, v2: 1, ...(liquid ? { unit: "ml" } : {}), ...(mine && mine.name !== nm ? { name: mine.name } : {}) };
 }
 function barcodeOpen() {
   const picker = topSheet(); const st = { msg: "Starting camera…", reader: null };
@@ -1895,7 +1897,14 @@ const A = {
   async editFood(d) {
     const list = S.meals[foodDay] || [], it = list.find(x => x.id === d.id); if (!it) return;
     const ml = unitOf(it) === "ml";
-    const k = await actionSheet(`${it.name} · ${fmtN(it.grams)} ${unitOf(it)}`, [{ t: ml ? "Change ml" : "Change grams" }, { t: "Move to another meal" }, { t: "Delete", d: true }, { t: ml ? "It's a food — use grams" : "It's a drink — use ml" }]);
+    const k = await actionSheet(`${it.name} · ${fmtN(it.grams)} ${unitOf(it)}`, [{ t: ml ? "Change ml" : "Change grams" }, { t: "Move to another meal" }, { t: "Delete", d: true }, { t: ml ? "It's a food — use grams" : "It's a drink — use ml" }, { t: `Fix nutrition (per 100 ${unitOf(it)})` }]);
+    if (k === 4) {
+      const fields = [["kcal100", "Calories (kcal)"], ["p100", "Protein (g)"], ["c100", "Carbs (g)"], ["f100", "Fat (g)"]], nv = {};
+      for (const [key, l] of fields) { const v = await ask(`${l} per 100 ${unitOf(it)}`, it[key] || "", { mode: "decimal", msg: `${esc(it.name)} — from the label` }); if (v == null) return; nv[key] = r1(num(v) || 0); }
+      const upd = o => Object.assign(o, nv);
+      upd(it); [...S.customFoods, ...S.recentFoods].filter(x => x.name === it.name).forEach(upd); Object.values(S.meals).forEach(L => L.forEach(x => { if (x.name === it.name) upd(x); }));
+      if (!S.customFoods.some(x => x.name === it.name)) S.customFoods.unshift(withUnit(it, { name: it.name, ...nv })); save(); rerender(); toast("Nutrition updated everywhere"); return;
+    }
     if (k === 3) { const setU = o => { if (!o) return; if (ml) delete o.unit; else o.unit = "ml"; }; setU(it); [...S.customFoods, ...S.recentFoods].filter(f => f.name === it.name).forEach(setU); Object.values(S.meals).forEach(L => L.forEach(x => { if (x.name === it.name && x !== it) setU(x); })); save(); rerender(); toast(ml ? `${it.name} now in grams` : `${it.name} now in ml`); const g = await gramsPrompt(it, it.grams); if (g > 0) { it.grams = g; save(); rerender(); } return; }
     if (k === 0) { const g = await gramsPrompt(it, it.grams); if (g > 0) it.grams = g; }
     if (k === 1) { const m = await actionSheet("Move to", MEALS.map(([, l]) => ({ t: l }))); if (m >= 0) it.meal = MEALS[m][0]; }
@@ -1924,8 +1933,9 @@ const A = {
     else { const c = { id: "c:" + uid(), name, muscle, equipment, cues, kind, inc: equipment === "Machine" ? 5 : 2.5 }; S.custom.push(c); LIB.set(c.id, { ...c, custom: true, images: [], instructions: [] }); if (sh.pickAfter) sh.pickAfter.add(c.id); }
     save(); closeSheet(sh); rerender(); sheets.forEach(s => s.refresh && s.refresh()); toast("Exercise saved");
   },
-  foodSave: () => {
+  async foodSave() {
     const sh = topSheet(), f = sh.el; const v = id => num($(id, f).value) || 0; const name = $("#cfName", f).value.trim(); if (!name) { toast("Give it a name"); return; }
+    if (!v("#cfK") && !v("#cfP") && !v("#cfC") && !v("#cfF") && !(await confirmBox("No nutrition values", "Calories, protein, carbs and fat are all 0, so it won't count towards your day. Copy them from the label (per 100 g / 100 ml), or tap Scan label.", "Save anyway"))) return;
     const food = { name, kcal100: v("#cfK"), p100: v("#cfP"), c100: v("#cfC"), f100: v("#cfF"), ...(sh.barcode ? { barcode: sh.barcode } : {}), ...($("#cfMl", sh.el) && $("#cfMl", sh.el).classList.contains("on") ? { unit: "ml" } : {}) };
     S.customFoods = [food, ...S.customFoods.filter(x => x.name !== name)]; save(); closeSheet(sh);
     const ps = topSheet(); if (ps && ps.st && "q" in ps.st) { ps.st.q = name; ps.refresh(); }
