@@ -11,6 +11,10 @@
     --pink:#ff375f; --purple:#bf5af2; --teal:#40c8e0; --yellow:#ffd60a; --indigo:#5e5ce6; --bar:rgba(30,30,34,.86); --sheet:rgba(44,44,48,.97);}
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+/* native-app feel: no text selection / Copy-Look Up popup except where you type */
+html,body,body *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+input,textarea,[contenteditable],input *,textarea *,.selectable,.selectable *{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+img{-webkit-user-drag:none}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
   font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Helvetica Neue",Arial,sans-serif;
   font-size:17px;letter-spacing:-.41px;-webkit-font-smoothing:antialiased;overscroll-behavior:none}
