@@ -697,7 +697,6 @@ SCR.gymHome = () => {
   let h = nav("Workouts", { right: gearBtn() });
   h += `<div class="large">Workouts</div><div class="subhead">${["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"][now.getDay()]} ${now.getDate()} ${MONTHS[now.getMonth()]}${S.settings.name ? " · Let's go, " + esc(S.settings.name) : ""}</div>`;
   if (S.active) h += `<div class="sec"><button class="coach blue" data-a="openActive" style="width:100%;text-align:left"><span class="cicon">${IC.play}</span><span class="cbody"><b>Workout in progress</b><br><span data-elapsed>${fmtDur(Date.now() - S.active.start)}</span> · ${esc(S.active.name)} — tap to resume</span></button></div>`;
-  h += mealNudge();
   h += "<!--b:readiness-->" + readinessCard() + "<!--b:plancard-->" + planCard() + "<!--b:notices-->" + reportCard() + deloadCard() + "<!--b:heavier-->";
   if (ready.length && !deloadActive()) {
     h += `<div class="sec"><div class="coach"><span class="cicon">${IC.spark}</span><div class="cbody"><b>Coach: time to go heavier</b><br>${ready.slice(0, 4).map(([id, p]) => `${esc(EX(id).name)}: ${LD(id, p.weight).replace(" (assisted)", "")} → <b>${LD(id, nextWeight(p)).replace(" (assisted)", "")}</b>`).join("<br>")}${ready.length > 4 ? `<br>+${ready.length - 4} more` : ""}</div></div></div>`;
