@@ -1811,13 +1811,25 @@ function startRest(sec) {
   el.innerHTML = `<div style="flex:1"><div class="rl">Rest</div><div class="rt" id="restT">${fmtDur(sec * 1000)}</div></div><button class="btn small gray" data-a="restAdj" data-d="-15">−15</button><button class="btn small gray" data-a="restAdj" data-d="15">+15</button><button class="btn small" data-a="restSkip">Skip</button><div class="bar" id="restBar" style="width:100%"></div>`;
 }
 function stopRest() { rest = null; const el = $("#rest"); if (el) el.remove(); if (focusOn) setTimeout(focusRender, 0); }
-let wakeLock = null, wakeBusy = false;
+let wakeLock = null, wakeBusy = false, wakeVid = null;
+const WAKE_MP4 = "data:video/mp4;base64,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cmFuZ2U9MjQgY2hyb21hX21lPTEgdHJlbGxpcz0yIDh4OGRjdD0xIGNxbT0wIGRlYWR6b25lPTIxLDExIGZhc3RfcHNraXA9MSBjaHJvbWFfcXBfb2Zmc2V0PS00IHRocmVhZHM9MSBsb29rYWhlYWRfdGhyZWFkcz0xIHNsaWNlZF90aHJlYWRzPTAgbnI9MCBkZWNpbWF0ZT0xIGludGVybGFjZWQ9MCBibHVyYXlfY29tcGF0PTAgc3RpdGNoYWJsZT0xIGNvbnN0cmFpbmVkX2ludHJhPTAgYmZyYW1lcz04IGJfcHlyYW1pZD0yIGJfYWRhcHQ9MiBiX2JpYXM9MCBkaXJlY3Q9MyB3ZWlnaHRiPTEgb3Blbl9nb3A9MCB3ZWlnaHRwPTIga2V5aW50PTI1MCBrZXlpbnRfbWluPTEgc2NlbmVjdXQ9NDAgaW50cmFfcmVmcmVzaD0wIHJjX2xvb2thaGVhZD02MCByYz1jcmYgbWJ0cmVlPTEgY3JmPTIzLjAgcWNvbXA9MC42MCBxcG1pbj0wIHFwbWF4PTY5IHFwc3RlcD00IGlwX3JhdGlvPTEuNDAgYXE9MToxLjIwAIAAAAARZYiBAANZz/731LfMsu4HI4EBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwAAAApBmggtiDWc//7wARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAc=";
+// Backup for when the Wake Lock API is missing or ignored: a tiny muted looping video keeps iOS from dimming the screen. Muted, so it never touches music.
+function wakeVideo(on) {
+  try {
+    if (on) { if (!wakeVid) { wakeVid = document.createElement("video"); wakeVid.src = WAKE_MP4; wakeVid.muted = true; wakeVid.loop = true; wakeVid.playsInline = true; ["muted", "playsinline", "webkit-playsinline"].forEach(a => wakeVid.setAttribute(a, "")); wakeVid.style.cssText = "position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:.01;pointer-events:none;z-index:-1"; document.body.appendChild(wakeVid); } if (wakeVid.paused) { const p = wakeVid.play(); if (p && p.catch) p.catch(() => { }); } }
+    else if (wakeVid) { wakeVid.pause(); wakeVid.remove(); wakeVid = null; }
+  } catch (e) { }
+}
 function keepAwake() {
   const want = !!S.active && S.settings.keepAwake !== false && !document.hidden;
   if (want && !wakeLock && !wakeBusy && navigator.wakeLock) { wakeBusy = true; navigator.wakeLock.request("screen").then(l => { wakeLock = l; l.addEventListener("release", () => { if (wakeLock === l) wakeLock = null; }); }).catch(() => { }).finally(() => { wakeBusy = false; }); }
   else if (!want && wakeLock) { const l = wakeLock; wakeLock = null; l.release().catch(() => { }); }
+  wakeVideo(want);
 }
 document.addEventListener("visibilitychange", () => setTimeout(keepAwake, 150));
+// iOS only lets a video start after a tap, so retry on every touch while a workout runs
+document.addEventListener("touchend", () => { if (S.active) keepAwake(); }, { passive: true });
+document.addEventListener("click", () => { if (S.active) keepAwake(); }, true);
 function tick() {
   keepAwake();
   $$("[data-elapsed]").forEach(el => { if (S.active) el.textContent = el.closest(".coach") ? `${fmtDur(Date.now() - S.active.start)}` : fmtDur(Date.now() - S.active.start); });
@@ -1826,13 +1838,13 @@ function tick() {
   if (rest) {
     const left = rest.end - Date.now();
     const sl = Math.ceil(left / 1000);
-    if (S.settings.voice && left > 0) { if (sl === 10 && !rest.cue[10] && rest.total > 20) { rest.cue[10] = 1; speak("10 seconds."); } if (sl <= 3 && !rest.cue[sl]) { rest.cue[sl] = 1; tone(660, .12); } }
+    if (!S.settings.silent && left > 0) { if (S.settings.voice && sl === 10 && !rest.cue[10] && rest.total > 20) { rest.cue[10] = 1; speak("10 seconds."); } if (sl <= 3 && !rest.cue[sl]) { rest.cue[sl] = 1; tone(660, .15); } }
     if (left <= 0) { const late = -left > 4000; stopRest(); if (document.hidden) notify("Rest over 💪", nextSetText() || "Time for your next set."); toast(late ? `Rest ended ${fmtDur(-left)} ago — next set! 💪` : "Rest over — next set! 💪"); try { navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch (e) { } if (S.settings.voice) { tone(990, .25); setTimeout(() => speak(nextSetText()), 300); } else beep(); }
     else { const t = $("#restT"); if (t) t.textContent = fmtDur(left + 999); const b = $("#restBar"); if (b) b.style.width = (left / 1000 / rest.total * 100) + "%"; }
   }
 }
 let actx;
-function beep() { if (S.settings.silent) return; try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); const o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = 880; g.gain.value = .15; o.connect(g); g.connect(actx.destination); o.start(); o.stop(actx.currentTime + .25); } catch (e) { } }
+function beep() { tone(880, .3); setTimeout(() => tone(880, .3), 380); }
 
 function finishWorkout() {
   const a = S.active;
@@ -3079,9 +3091,13 @@ function altHistory(e) {
 }
 
 /* ============ spoken coach ============ */
-function speak(t) { try { if (!S.settings.voice || !("speechSynthesis" in window)) return; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = "en-GB"; u.rate = 1.03; speechSynthesis.speak(u); } catch (e) { } }
+function speak(t) { try { if (!S.settings.voice || !("speechSynthesis" in window)) return; duck(0); speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = "en-GB"; u.rate = 1.03; u.volume = 1; u.onend = u.onerror = () => setTimeout(unduck, 250); speechSynthesis.speak(u); setTimeout(unduck, 8000); } catch (e) { } }
 function unlockAudio() { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === "suspended") actx.resume(); } catch (e) { } }
-function tone(f = 880, d = .18) { if (S.settings.silent) return; try { unlockAudio(); const o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = f; g.gain.value = .18; o.connect(g); g.connect(actx.destination); o.start(); o.stop(actx.currentTime + d); } catch (e) { } }
+// Cues use the "transient" audio session: they play even with the silent switch on and only lower other audio (music) while they sound.
+let _duckT = 0;
+function duck(ms) { try { if (!navigator.audioSession) return; clearTimeout(_duckT); navigator.audioSession.type = "transient"; if (ms) _duckT = setTimeout(unduck, ms); } catch (e) { } }
+function unduck() { try { clearTimeout(_duckT); if (navigator.audioSession && !(window.speechSynthesis && speechSynthesis.speaking)) navigator.audioSession.type = "ambient"; } catch (e) { } }
+function tone(f = 880, d = .18) { if (S.settings.silent) return; try { duck(d * 1000 + 700); unlockAudio(); const t = actx.currentTime + .05, o = actx.createOscillator(), g = actx.createGain(); o.type = "square"; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.45, t + .01); g.gain.setValueAtTime(.45, t + d - .03); g.gain.linearRampToValueAtTime(0, t + d); o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + d + .02); } catch (e) { } }
 const sayKg = w => { const n = +w || 0; return Number.isInteger(n) ? `${n}` : `${Math.floor(n)} point ${String(n).split(".")[1]}`; };
 function nextSetText() {
   const a = S.active; if (!a) return "";
