@@ -654,7 +654,7 @@ SCR.gymHome = () => {
   const wk0 = addDays(dkey(), -((now.getDay() + 6) % 7));
   const weekW = S.workouts.filter(w => w.date >= wk0);
   const vol = weekW.reduce((a, w) => a + wVol(w), 0);
-  let h = nav("Workouts", { left: editBtn("gym"), right: gearBtn() + `<button class="navbtn" data-a="newRoutine" aria-label="New routine">${IC.plus}</button>` });
+  let h = nav("Workouts", { right: gearBtn() });
   h += `<div class="large">Workouts</div><div class="subhead">${["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"][now.getDay()]} ${now.getDate()} ${MONTHS[now.getMonth()]}${S.settings.name ? " · Let's go, " + esc(S.settings.name) : ""}</div>`;
   if (S.active) h += `<div class="sec"><button class="coach blue" data-a="openActive" style="width:100%;text-align:left"><span class="cicon">${IC.play}</span><span class="cbody"><b>Workout in progress</b><br><span data-elapsed>${fmtDur(Date.now() - S.active.start)}</span> · ${esc(S.active.name)} — tap to resume</span></button></div>`;
   h += mealNudge();
@@ -893,7 +893,7 @@ const mealNow = () => { const d = new Date(), h = d.getHours() + d.getMinutes() 
 SCR.foodHome = () => {
   const items = S.meals[foodDay] || [], t = dayFood(foodDay), g = S.settings;
   const G = goalsFor(foodDay), left = Math.round(G.kcal - t.kcal);
-  let h = nav("Food", { left: editBtn("food"), right: (tabShown("gym") ? "" : gearBtn()) + `<button class="navbtn" data-a="addFood" data-meal="">${IC.plus}</button>` }) + `<div class="large">Food</div>`;
+  let h = nav("Food", { right: tabShown("gym") ? "" : gearBtn() }) + `<div class="large">Food</div>`;
   if (foodDay === dkey()) h += mealNudge();
   h += `<!--b:day--><div class="daynav"><button data-a="foodDay" data-d="-1">${IC.prev}</button><div class="dl">${fmtDay(foodDay)}</div><button data-a="foodDay" data-d="1" ${foodDay >= dkey() ? 'style="opacity:.3;pointer-events:none"' : ""}>${IC.next}</button></div>`;
   const kcalPct = t.kcal / G.kcal;
@@ -901,7 +901,7 @@ SCR.foodHome = () => {
    <div style="flex:1"><div class="muted" style="font-size:13px;font-weight:600">${left >= 0 ? "LEFT TODAY" : "OVER GOAL"}</div><div style="font-size:30px;font-weight:700;color:${left >= 0 ? "var(--text)" : "var(--orange)"}">${fmtN(Math.abs(left))}<small style="font-size:15px;color:var(--sub)"> kcal</small></div><div class="muted" style="font-size:13px">Goal ${fmtN(G.kcal)} kcal${G.rest && G.drop ? ` · rest day −${G.drop}` : ""}</div></div></div>
    <div class="macro">${[["Protein", t.p, G.protein, "#ff2d55"], ["Carbs", t.c, G.carbs, "#ff9500"], ["Fat", t.f, G.fat, "#5856d6"]].map(([n, v, goal, c]) => `<div><div class="ml"><span>${n}</span><span>${Math.round(v)}/${goal} g</span></div><div class="mb"><i style="width:${Math.min(100, v / goal * 100)}%;background:${c}"></i></div></div>`).join("")}</div></div></div>`;
   h += "<!--b:water-->" + waterCard(foodDay);
-  h += `<!--b:myfoods--><div class="sec"><div class="group">${row({ ico: "book", bg: "var(--indigo)", t: "My foods & meals", s: `${S.customFoods.length} food${S.customFoods.length === 1 ? "" : "s"} · ${(S.savedMeals || []).length} meal${(S.savedMeals || []).length === 1 ? "" : "s"}`, a: "openMyFoods", chev: 1 })}</div></div>`;
+  h += `<!--b:myfoods--><div class="sec"><div class="group">${row({ ico: "plus", bg: "var(--red)", t: "Add food", s: "Search, scan or pick a recent food", chev: 1, a: "addFood", d: { meal: "" } })}${row({ ico: "book", bg: "var(--indigo)", t: "My foods & meals", s: `${S.customFoods.length} food${S.customFoods.length === 1 ? "" : "s"} · ${(S.savedMeals || []).length} meal${(S.savedMeals || []).length === 1 ? "" : "s"}`, a: "openMyFoods", chev: 1 })}</div></div>`;
   h += `<!--b:shop--><div class="sec"><div class="group">${row({ ico: "list", bg: "var(--green)", t: "Shopping list", s: (() => { const n = shopItems().length; return n ? `${n} item${n > 1 ? "s" : ""} for this week` : "Build it from your saved meals"; })(), chev: 1, a: "openShop" })}</div></div>`;
   const tip = proteinTip(foodDay);
   h += "<!--b:tip-->"; if (tip) h += `<div class="sec"><div class="coach blue"><span class="cicon">${IC.bolt}</span><div class="cbody"><b>${tip.left} g protein left today</b><br>${tip.grams} g of ${esc(tip.food.name.toLowerCase())} would do it (${fmtN(tip.food.kcal100 * tip.grams / 100)} kcal).<div class="cact"><button data-a="addTip">Add it to ${MEALS.find(m => m[0] === mealNow())[1].toLowerCase()}</button></div></div></div></div>`;
@@ -929,7 +929,7 @@ SCR.foodHome = () => {
 let sumDay = dkey();
 SCR.sumHome = () => {
   const g = S.settings, d = dayData(sumDay), now = new Date();
-  let h = nav("Summary", { left: editBtn("sum"), right: syncBtn() + `<button class="navbtn pfbtn" data-a="openBadges" aria-label="Profile"><span class="pfav">${esc(((S.settings.name || "Me").trim()[0] || "M").toUpperCase())}</span></button><button class="navbtn" data-a="openSettings" aria-label="Settings">${IC.gear}</button>` });
+  let h = nav("Summary", { right: syncBtn() + `<button class="navbtn pfbtn" data-a="openBadges" aria-label="Profile"><span class="pfav">${esc(((S.settings.name || "Me").trim()[0] || "M").toUpperCase())}</span></button><button class="navbtn" data-a="openSettings" aria-label="Settings">${IC.gear}</button>` });
   h += `<div class="large">Summary</div><div class="subhead">${fmtDay(sumDay)}${d.watch ? " · ⌚ watch data" : ""}</div>`;
   const sel = parseKey(sumDay), monday = addDays(sumDay, -((sel.getDay() + 6) % 7));
   h += syncCard();
