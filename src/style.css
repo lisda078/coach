@@ -308,3 +308,30 @@ ol.steps li+li{margin-top:6px}
 .compare div{position:relative}
 .compare img{width:100%;border-radius:12px;display:block}
 .compare span{position:absolute;left:8px;bottom:8px;background:rgba(0,0,0,.6);color:#fff;font-size:12px;font-weight:600;padding:3px 8px;border-radius:6px}
+/* round 4 */
+.strow{padding:8px 0}
+.strow+.strow{border-top:.5px solid var(--sep)}
+.sth{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:16px}
+.stbar{height:7px;background:var(--fill);border-radius:4px;margin:8px 0 6px;overflow:hidden}
+.stbar i{display:block;height:100%;border-radius:4px}
+.sts{font-size:13px;color:var(--sub)}
+.shopi.got .t{text-decoration:line-through;color:var(--sub)}
+.shopi.got .chk{background:var(--green);color:#fff}
+.storysheet{background:#000}
+.story{position:fixed;inset:0;color:#fff;display:flex;flex-direction:column;justify-content:center;padding:calc(60px + var(--safe-t)) 28px calc(60px + var(--safe-b));transition:background .4s}
+.sbars{position:absolute;top:calc(12px + var(--safe-t));left:12px;right:12px;display:flex;gap:4px}
+.sbars i{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.3)}
+.sbars i.f{background:#fff}
+.sbars i.a{background:linear-gradient(90deg,#fff 50%,rgba(255,255,255,.3) 50%);background-size:200% 100%;animation:sbar 4.8s linear forwards}
+@keyframes sbar{from{background-position:100% 0}to{background-position:0 0}}
+.sclose{position:absolute;top:calc(26px + var(--safe-t));right:16px;color:#fff;font-size:22px;padding:8px;z-index:3}
+.sbody{position:relative;z-index:2;animation:pop .4s;pointer-events:none}
+.sbody button{pointer-events:auto}
+.s1{font-size:26px;font-weight:600;opacity:.9}
+.sbig{font-size:110px;font-weight:800;line-height:1;letter-spacing:-2px;margin:10px 0}
+.sbig.sm{font-size:54px;letter-spacing:-.5px;line-height:1.05}
+.sbig span{font-size:44px;letter-spacing:0}
+.s2{font-size:19px;opacity:.85;line-height:1.35;margin-top:8px}
+.snav{position:absolute;top:0;bottom:0;width:35%;z-index:1}
+.snav.l{left:0}.snav.r{right:0;width:65%}
+@media (prefers-reduced-motion:reduce){.sbars i.a{animation:none;background:#fff}.sbody{animation:none}}
