@@ -306,6 +306,16 @@ textarea.note{width:100%;border:0;background:var(--card);border-radius:var(--r);
 .qtile span{font-size:13px;color:var(--sub)}
 .qtile:active{background:var(--fill)}
 
+.menuline{width:100%;display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:12px;background:var(--card);font-size:14px;color:var(--sub);text-align:left}
+.menuline b{color:var(--text);font-weight:600}
+.menuline svg{width:18px;height:18px;color:var(--purple);flex:none}
+.menuline span:first-of-type{flex:1;min-width:0}
+.menuline .sw{color:var(--blue);font-weight:600}
+.sugrow{background:color-mix(in srgb, var(--blue) 8%, var(--card))}
+.addrow{gap:22px;padding-top:12px;padding-bottom:12px}
+.addrow .link{display:inline-flex;align-items:center;gap:6px;color:var(--blue);font-size:17px}
+.addrow svg{width:18px;height:18px}
+
 /* iOS action sheet */
 .aswrap{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.45);display:flex;flex-direction:column;justify-content:flex-end;
   padding:0 8px calc(8px + var(--safe-b));animation:fade .22s}
