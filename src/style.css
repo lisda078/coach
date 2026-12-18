@@ -159,6 +159,9 @@ textarea.note{width:100%;border:0;background:var(--card);border-radius:var(--r);
 .alert .abtns button.b{font-weight:600}
 .alert .abtns button.d{color:var(--red)}
 
+.holdable{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;transition:transform .25s ease,background .25s}
+.holdable.holding{transform:scale(.97);background:var(--fill)}
+
 /* iOS action sheet */
 .aswrap{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.45);display:flex;flex-direction:column;justify-content:flex-end;
   padding:0 8px calc(8px + var(--safe-b));animation:fade .22s}

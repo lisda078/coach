@@ -166,6 +166,9 @@ textarea.note{width:100%;border:0;background:var(--card);border-radius:var(--r);
 .alert .abtns button.b{font-weight:600}
 .alert .abtns button.d{color:var(--red)}
 
+.holdable{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;transition:transform .25s ease,background .25s}
+.holdable.holding{transform:scale(.97);background:var(--fill)}
+
 /* iOS action sheet */
 .aswrap{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.45);display:flex;flex-direction:column;justify-content:flex-end;
   padding:0 8px calc(8px + var(--safe-b));animation:fade .22s}
@@ -904,7 +907,7 @@ SCR.gymHome = () => {
   h += `<div class="sec" data-tour="start"><button class="btn" data-a="startEmpty">${IC.plus}Start empty workout</button></div>`;
   h += `<div class="sechead"><span>My routines</span></div><div class="sec" data-tour="routines">`;
   if (!S.routines.length) h += `<div class="group"><div class="empty">${IC.list}<br>No routines yet. Build your own, or start from a ready-made split.</div>${row({ t: "Create a routine", a: "newRoutine", cls: "link" })}${row({ t: "Add Push / Pull / Legs templates", a: "addTemplates", cls: "link" })}</div>`;
-  else h += `<div class="group">${S.routines.map(r => `<div class="row tap" data-a="openRoutine" data-id="${r.id}" style="cursor:pointer"><div class="grow"><div class="t ell" style="font-weight:600">${esc(r.name)}</div><div class="s ell">${r.items.length} exercise${r.items.length === 1 ? "" : "s"} · ${esc(r.items.slice(0, 3).map(i => EX(i).name).join(", ")) || "empty"}</div></div><button class="btn small" data-a="startRoutine" data-id="${r.id}">${IC.play.replace('viewBox', 'width="14" height="14" viewBox')}Start</button></div>`).join("")}</div>`;
+  else h += `<div class="group">${S.routines.map(r => `<div class="row tap holdable" data-a="openRoutine" data-hold="editRoutineHold" data-id="${r.id}" style="cursor:pointer"><div class="grow"><div class="t ell" style="font-weight:600">${esc(r.name)}</div><div class="s ell">${r.items.length} exercise${r.items.length === 1 ? "" : "s"} · ${esc(r.items.slice(0, 3).map(i => EX(i).name).join(", ")) || "empty"}</div></div><button class="btn small" data-a="startRoutine" data-id="${r.id}">${IC.play.replace('viewBox', 'width="14" height="14" viewBox')}Start</button></div>`).join("")}</div><div class="secfoot">Hold a routine to edit its template.</div>`;
   h += `</div><div class="sec" data-tour="libhist"><div class="group">${row({ ico: "list", bg: "var(--green)", t: "Weekly plan", s: (() => { const n = Object.values(S.plan || {}).filter(id => S.routines.some(r => r.id === id)).length; return n ? `${n} training day${n > 1 ? "s" : ""} a week` : "Plan which routine goes on which day"; })(), chev: 1, a: "openPlan" })}${row({ ico: "book", bg: "var(--blue)", t: "Exercise library", s: fullLoaded ? `${LIB.size} exercises with photos & how-to` : `${LIB.size} exercises · loading full library…`, chev: 1, a: "openLib" })}${row({ ico: "history", bg: "var(--teal)", t: "History", s: `${S.workouts.length} workouts logged · tap one to redo it`, chev: 1, a: "openHistory" })}${row({ ico: "trophy", bg: "var(--yellow)", t: `${now.getFullYear()} recap`, s: "Your year in the gym", chev: 1, a: "openRecap" })}${(() => { const m = muscleStats(7); return row({ ico: "bolt", bg: "var(--red)", t: "Muscle balance", s: m.neglected.length ? `<span style="color:var(--orange)">⚠︎ ${m.neglected.slice(0, 3).join(", ")} need${m.neglected.length === 1 ? "s" : ""} work</span>` : "Sets per muscle this week", chev: 1, a: "openMuscles" }); })()}${row({ ico: "trophy", bg: "var(--orange)", t: "Strength level", s: (() => { const ls = LIFTS.map(([id]) => strengthOf(id)).filter(x => x && x.has); return ls.length ? ls.map(x => `${EX(LIFTS.find(l => l[1] === x.key)[0]).name.split(" ")[0]}: ${x.name}`).slice(0, 3).join(" · ") : "How strong you are for your body weight"; })(), chev: 1, a: "openStrength" })}${row({ ico: "spark", bg: "var(--purple)", t: "Badges", s: `${(S.badges || []).length} of ${BADGES.length} unlocked`, chev: 1, a: "openBadges" })}</div></div>`;
   const recent = S.workouts.slice(-3).reverse();
   if (recent.length) h += `<div class="sechead"><span>Recent</span></div><div class="sec"><div class="group">${recent.map(wRow).join("")}</div></div>`;
@@ -1603,6 +1606,7 @@ const A = {
   openEx: d => { if (topSheet() && topSheet().pick) return; if (sheets.length) { exInfoSheet(d.id); return; } push("ex", { id: d.id, after: startDemo }); },
   exInfo: d => exInfoSheet(d.id),
   openRoutine: (d, el, ev) => { if (ev.target.closest('[data-a="startRoutine"]')) return; push("routine", { id: d.id }); },
+  editRoutineHold: d => { push("routine", { id: d.id, edit: true }); toast("Editing template"); },
   toggleEdit: () => { cur().edit = !cur().edit; rerender(); },
   async newRoutine() { const n = await ask("New routine", "", { mode: "text", ph: "e.g. Push day" }); if (n == null) return; const r = { id: uid(), name: n.trim() || "My routine", items: [] }; S.routines.push(r); save(); if (tab !== "gym") switchTab("gym"); push("routine", { id: r.id }); A.addToRoutine(); },
   addTemplates,
@@ -2585,7 +2589,20 @@ const C = {
 
 /* ============ boot ============ */
 function boot() {
+  /* long-press: elements with data-hold run that action after ~0.5 s and swallow the click that follows */
+  let holdT = null, holdEl = null, holdXY = null, holdFired = false;
+  const holdEnd = () => { clearTimeout(holdT); holdT = null; if (holdEl) holdEl.classList.remove("holding"); holdEl = null; };
+  document.addEventListener("pointerdown", e => {
+    const el = e.target.closest("[data-hold]"); holdFired = false; if (!el || e.target.closest("button")) return;
+    holdEl = el; holdXY = [e.clientX, e.clientY]; el.classList.add("holding");
+    holdT = setTimeout(() => { const fn = A[el.dataset.hold]; holdFired = true; holdEnd(); try { navigator.vibrate && navigator.vibrate(12); } catch (_) {} if (fn) fn(el.dataset, el); }, 480);
+  });
+  document.addEventListener("pointermove", e => { if (holdEl && Math.hypot(e.clientX - holdXY[0], e.clientY - holdXY[1]) > 10) holdEnd(); });
+  ["pointerup", "pointercancel"].forEach(t => document.addEventListener(t, holdEnd));
+  document.addEventListener("scroll", holdEnd, true);
+  document.addEventListener("contextmenu", e => { if (e.target.closest("[data-hold]")) e.preventDefault(); });
   document.addEventListener("click", e => {
+    if (holdFired) { holdFired = false; e.preventDefault(); e.stopPropagation(); return; }
     const el = e.target.closest("[data-a]"); if (!el) return;
     const fn = A[el.dataset.a]; if (!fn) return;
     e.preventDefault(); fn(el.dataset, el, e);
