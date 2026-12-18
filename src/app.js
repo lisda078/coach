@@ -380,30 +380,53 @@ async function checkUpdate() {
     if (m && m[1] !== BUILD) { if (sheets.length || $(".alertwrap,.aswrap")) { updT = 0; return; } toast("Updating Coach…"); setTimeout(() => location.reload(), 700); }
   } catch (e) { }
 }
-/* swipe a row: left = delete (with Undo), right = duplicate (where offered) */
+/* swipe a row, Apple-style: swipe left to reveal Delete (tap it) or swipe all the way to delete; swipe right to duplicate (sets) */
 function rowSwipe() {
-  let st = null;
+  let st = null, open = null; const OPEN = 88;
+  const closeOpen = (except) => { if (open && open !== except) { const o = open; o.style.transition = "transform .25s ease"; o.style.transform = ""; o.classList.remove("sw-open"); setTimeout(() => { o.style.transition = ""; o.classList.remove("swiping-row"); }, 260); open = null; } };
+  const run = (el, act) => { if (act && A[act]) A[act](el.dataset, el); };
+  // taps while a row is open: on the red area = delete, anywhere else = just close
+  document.addEventListener("click", ev => {
+    if (!open) return; const el = open, inRow = el.contains(ev.target);
+    ev.stopPropagation(); ev.preventDefault();
+    if (inRow && ev.clientX > el.getBoundingClientRect().right - 2) { el.style.transition = "transform .2s ease"; el.style.transform = "translateX(-110%)"; open = null; setTimeout(() => { el.style.transition = ""; el.style.transform = ""; el.classList.remove("sw-open", "swiping-row"); run(el, el.dataset.sdel); }, 190); }
+    else closeOpen();
+  }, true);
   document.addEventListener("touchstart", e => {
-    const el = e.target.closest("[data-sdel],[data-sdup]"); st = null; if (!el || e.touches.length > 1) return;
+    const el = e.target.closest("[data-sdel],[data-sdup]"); st = null;
+    if (open && el !== open) return; // first touch just closes (handled by click)
+    if (!el || e.touches.length > 1) return;
     const t0 = e.touches[0]; if (t0.clientX < 30) return; // leave the screen edge to swipe-back
-    st = { el, x0: t0.clientX, y0: t0.clientY, dx: 0, on: false };
+    st = { el, x0: t0.clientX, y0: t0.clientY, dx: 0, on: false, base: el === open ? -OPEN : 0, t: Date.now() };
   }, { passive: true });
   document.addEventListener("touchmove", e => {
     if (!st) return; const t0 = e.touches[0], dx = t0.clientX - st.x0, dy = t0.clientY - st.y0;
-    if (!st.on) { if (Math.abs(dy) > 8 && Math.abs(dy) > Math.abs(dx)) { st = null; return; } if (Math.abs(dx) < 10) return; if ((dx > 0 && !st.el.dataset.sdup) || (dx < 0 && !st.el.dataset.sdel)) { st = null; return; } st.on = true; st.el.classList.add("swiping-row"); if (document.activeElement && st.el.contains(document.activeElement)) document.activeElement.blur(); }
-    e.preventDefault(); st.dx = dx; const lim = st.el.dataset.sdup ? dx : Math.min(0, dx);
-    st.el.style.transform = `translateX(${lim}px)`; st.el.classList.toggle("sw-arm-del", dx < -90); st.el.classList.toggle("sw-arm-dup", dx > 90);
+    if (!st.on) {
+      if (Math.abs(dy) > 8 && Math.abs(dy) > Math.abs(dx)) { st = null; return; }
+      if (Math.abs(dx) < 10) return;
+      if (!st.base && ((dx > 0 && !st.el.dataset.sdup) || (dx < 0 && !st.el.dataset.sdel))) { st = null; return; }
+      st.on = true; st.el.classList.add("swiping-row"); st.el.style.transition = "";
+      if (document.activeElement && st.el.contains(document.activeElement)) document.activeElement.blur();
+    }
+    e.preventDefault();
+    let x = st.base + dx; if (!st.el.dataset.sdup && x > 0) x = x / 4; st.dx = x;
+    st.el.style.transform = `translateX(${x}px)`;
+    const w = st.el.getBoundingClientRect().width;
+    st.el.classList.toggle("sw-arm-del", x < -w * .5); st.el.classList.toggle("sw-arm-dup", x > 90);
   }, { passive: false });
   const end = () => {
     if (!st || !st.on) { st = null; return; }
-    const { el, dx } = st; st = null;
-    const act = dx < -90 ? el.dataset.sdel : dx > 90 ? el.dataset.sdup : null;
-    el.style.transition = "transform .22s ease"; el.style.transform = act && dx < 0 ? "translateX(-110%)" : "";
-    setTimeout(() => { el.style.transition = ""; el.style.transform = ""; el.classList.remove("swiping-row", "sw-arm-del", "sw-arm-dup"); if (act && A[act]) A[act](el.dataset, el); }, act && dx < 0 ? 200 : 230);
-    // swallow the click that follows the swipe
+    const { el, dx, t } = st; st = null; const w = el.getBoundingClientRect().width, fast = Math.abs(dx) / Math.max(1, Date.now() - t) > .9;
+    el.classList.remove("sw-arm-del", "sw-arm-dup");
+    const anim = (to, then, ms = 230) => { el.style.transition = `transform ${ms}ms ease`; el.style.transform = to; setTimeout(() => { el.style.transition = ""; then && then(); }, ms); };
     const block = ev => { ev.stopPropagation(); ev.preventDefault(); }; document.addEventListener("click", block, true); setTimeout(() => document.removeEventListener("click", block, true), 350);
+    if (dx < -w * .5 || (fast && dx < -140)) { open = null; anim("translateX(-110%)", () => { el.style.transform = ""; el.classList.remove("sw-open", "swiping-row"); run(el, el.dataset.sdel); }, 200); return; }
+    if (dx < -40 && el.dataset.sdel) { closeOpen(el); open = el; el.classList.add("sw-open"); anim(`translateX(${-OPEN}px)`); return; }
+    if (dx > 90 && el.dataset.sdup) { anim("", () => { el.classList.remove("swiping-row"); run(el, el.dataset.sdup); }); return; }
+    if (open === el) open = null; el.classList.remove("sw-open"); anim("", () => el.classList.remove("swiping-row"));
   };
   document.addEventListener("touchend", end); document.addEventListener("touchcancel", end);
+  window.addEventListener("scroll", () => closeOpen(), true);
 }
 
 /* iPhone sometimes leaves the whole page shifted after the keyboard or camera closes; taps then hit

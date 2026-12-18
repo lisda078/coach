@@ -240,9 +240,9 @@ textarea.note{width:100%;border:0;background:var(--card);border-radius:var(--r);
 .rest .btn svg,.fpill svg{width:18px;height:18px}
 
 .swipe{position:relative;will-change:transform}
-.row.swipe::after{content:"Delete";position:absolute;top:0;bottom:0;left:100%;width:100vw;background:var(--red);color:#fff;font-weight:600;font-size:15px;display:flex;align-items:center;padding-left:20px}
+.row.swipe::after{content:"Delete";position:absolute;top:0;bottom:0;left:100%;width:100vw;background:var(--red);color:#fff;font-weight:600;font-size:17px;display:flex;align-items:center;padding-left:14px;letter-spacing:-.2px}
 .sets tr.swipe td:last-child{position:relative}
-.sets tr.swipe td:last-child::after{content:"Delete";position:absolute;top:0;bottom:0;left:100%;width:100vw;background:var(--red);color:#fff;font-weight:600;font-size:15px;display:flex;align-items:center;padding-left:20px}
+.sets tr.swipe td:last-child::after{content:"Delete";position:absolute;top:0;bottom:0;left:100%;width:100vw;background:var(--red);color:#fff;font-weight:600;font-size:17px;display:flex;align-items:center;padding-left:14px}
 .sets tr.swipe td:first-child{position:relative}
 .sets tr.swipe td:first-child::before{content:"Duplicate";position:absolute;top:0;bottom:0;right:100%;width:100vw;background:var(--green);color:#fff;font-weight:600;font-size:15px;display:flex;align-items:center;justify-content:flex-end;padding-right:20px}
 .sw-arm-del::after,.sw-arm-del td:last-child::after{background:#d70015!important}
