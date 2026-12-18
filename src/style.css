@@ -164,7 +164,7 @@ textarea.note{width:100%;border:0;background:var(--card);border-radius:var(--r);
 .holdable.holding{transform:scale(.97);background:var(--fill)}
 
 .navbtn.tight{padding:6px 5px}
-.wurow{gap:4px}
+.wurow{gap:10px}
 .wun{width:34px;height:30px;border-radius:8px;background:rgba(255,159,10,.18);color:var(--orange);font-weight:700;font-size:14px;display:grid;place-items:center;flex:none}
 
 /* iOS action sheet */

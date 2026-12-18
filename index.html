@@ -171,7 +171,7 @@ textarea.note{width:100%;border:0;background:var(--card);border-radius:var(--r);
 .holdable.holding{transform:scale(.97);background:var(--fill)}
 
 .navbtn.tight{padding:6px 5px}
-.wurow{gap:4px}
+.wurow{gap:10px}
 .wun{width:34px;height:30px;border-radius:8px;background:rgba(255,159,10,.18);color:var(--orange);font-weight:700;font-size:14px;display:grid;place-items:center;flex:none}
 
 /* iOS action sheet */
@@ -656,8 +656,9 @@ function P(id) {
 const nextWeight = p => p.weight == null ? null : Math.round((p.weight + (p.inc || 2.5) * (p.bigJump ? 2 : 1)) * 100) / 100;
 const isW = s => !s.wu;
 function warmupSets(id, w, force) {
-  w = +w; const e = EX(id), pp = P(id), mode = pp.wuMode || "auto";
+  w = +w; const e = EX(id), pp = P(id), mode = pp.wuMode;
   if (mode === "off" && !force) return [];
+  if (mode === "auto") force = true;
   if (mode === "custom" && (pp.wuList || []).length) return pp.wuList.map(x => ({ w: x.pct != null && w > 0 ? Math.max(0, roundStep(w * x.pct, id)) : x.w, r: "", ph: x.r, done: false, wu: true }));
   if (force ? !(w >= 8) : (!S.settings.warmups || !(w >= 20) || !(e.equipment === "Barbell" || w >= 40))) return [];
   const bar = e.equipment === "Barbell" ? (S.settings.barWeight || 20) : 0, step = e.equipment === "Barbell" ? 2.5 : e.equipment === "Dumbbell" ? 2 : 5;
@@ -991,14 +992,14 @@ SCR.routine = ({ id, edit }) => {
 
 /* ---- Template exercise editor ---- */
 function wuLabel(id) {
-  const p = P(id), m = p.wuMode || "auto";
+  const p = P(id), m = p.wuMode;
   if (m === "off") return "";
   const n = warmupSets(id, p.weight).length;
   return n ? `${n} warm-up${n === 1 ? "" : "s"}` : "";
 }
 function tplExSheet(id) {
   openSheet(() => {
-    const e = EX(id), p = P(id), m = p.wuMode || "auto", bw = kindOf(id) === "bw";
+    const e = EX(id), p = P(id), m = p.wuMode || (warmupSets(id, p.weight).length ? "auto" : "off"), bw = kindOf(id) === "bw";
     let h = `<div class="grab"></div><div class="sheethead"><span></span><div class="ttl ell" style="max-width:62%">${esc(e.name)}</div><button class="navbtn bold" data-a="closeSheet">Done</button></div>`;
     h += `<div class="sechead"><span>Working sets</span></div><div class="sec"><div class="group">
       ${row({ t: "Sets", tail: stepper("sets", id, p.sets) })}
@@ -1008,10 +1009,10 @@ function tplExSheet(id) {
       ${row({ t: "Rest between sets", v: fmtDur(p.rest * 1000), a: "editRest", d: { id }, chev: 1 })}
     </div><div class="secfoot">${p.sets} × ${p.min}–${p.max} reps. Once you hit ${p.max} reps on every set, the coach moves you up ${fmtKg(p.inc)} kg.</div></div>`;
     h += `<div class="sechead"><span>Warm-up sets</span></div><div class="seg">${[["auto", "Auto"], ["custom", "Custom"], ["off", "Off"]].map(([v, l]) => `<button class="${m === v ? "on" : ""}" data-a="wuMode" data-id="${esc(id)}" data-v="${v}">${l}</button>`).join("")}</div>`;
-    if (m === "off") h += `<div class="sec"><div class="secfoot" style="padding-top:0">No warm-ups for this exercise. You can still add them during a workout from the ••• menu.</div></div>`;
+    if (m === "off") h += `<div class="sec"><div class="secfoot" style="padding-top:0">No warm-ups for this exercise.${!p.wuMode ? " By default only barbell lifts and weights of 40 kg+ get them — tap Auto to add calculated warm-ups here." : ""}</div></div>`;
     else if (m === "auto") {
       const ws = warmupSets(id, p.weight);
-      h += `<div class="sec"><div class="group">${ws.length ? ws.map((s, i) => row({ t: `Warm-up ${i + 1}`, v: `${fmtKg(s.w)} kg × ${s.ph}` })).join("") : `<div class="empty" style="padding:18px 16px">None at this weight.</div>`}</div><div class="secfoot">Auto adds 2–3 ramp-up sets for barbell lifts and anything 40 kg or heavier, based on your working weight. Pick Custom to set your own.</div></div>`;
+      h += `<div class="sec"><div class="group">${ws.length ? ws.map((s, i) => `<div class="row wurow"><span class="wun">W${i + 1}</span><div class="grow"><div class="t">${fmtKg(s.w)} kg × ${s.ph} reps</div></div><span class="v">${p.weight > 0 ? Math.round(s.w / p.weight * 100) + "%" : ""}</span></div>`).join("") : `<div class="empty" style="padding:18px 16px">${p.weight > 0 ? "Too light for warm-ups." : "Set a weight above to calculate warm-ups."}</div>`}</div><div class="secfoot">Calculated from your working weight (about 50% × 10, 75% × 5${p.weight >= 60 ? ", 85% × 2" : ""}) and updated automatically when the coach moves you heavier. Pick Custom to change them.</div></div>`;
     } else {
       const list = p.wuList || [];
       h += `<div class="sec"><div class="group">${list.map((x, i) => {
