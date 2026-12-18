@@ -30,7 +30,6 @@ const IC = {
   spkOn: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h3l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg>',
   spkBeep: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h3l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 9a4 4 0 0 1 0 6"/></svg>',
   spkOff: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h3l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 9l5 6M21 9l-5 6"/></svg>',
-  lockT: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
   focus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/></svg>',
   xmark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
   dumbbell: '<svg viewBox="0 0 28 26" fill="currentColor"><rect x="1" y="9" width="3" height="8" rx="1.2"/><rect x="4.5" y="5.5" width="4" height="15" rx="1.6"/><rect x="8.5" y="11.5" width="11" height="3" rx="1"/><rect x="19.5" y="5.5" width="4" height="15" rx="1.6"/><rect x="24" y="9" width="3" height="8" rx="1.2"/></svg>',
@@ -911,7 +910,6 @@ SCR.settings = () => {
    ${row({ t: "Automatic warm-up sets", tail: `<div class="seg" style="margin:0;width:110px">${[[true, "On"], [false, "Off"]].map(([v, l]) => `<button class="${!!g.warmups === v ? "on" : ""}" data-a="setWarm" data-v="${v ? 1 : 0}">${l}</button>`).join("")}</div>` })}
    ${row({ t: "Barbell weight", v: fmtKg(g.barWeight || 20) + " kg", a: "editBar", chev: 1 })}
    ${row({ t: "Workout sounds", s: "Voice reads rest & next set · Beep only · Silent", tail: `<div class="seg" style="margin:0;width:170px">${[["voice", "Voice"], ["beep", "Beep"], ["off", "Off"]].map(([v, l]) => `<button class="${soundMode() === v ? "on" : ""}" data-a="setSound" data-v="${v}">${l}</button>`).join("")}</div>` })}
-   ${row({ t: "Lock-screen rest timer", s: g.lockSetup ? (g.lockAuto ? "On for every rest" : "Tap 🔒 on the rest timer") : "Set up once (2 min)", a: "openLockGuide", chev: 1 })}
    ${row({ t: "Strength standards", tail: `<div class="seg" style="margin:0;width:150px">${[["m", "Men"], ["f", "Women"]].map(([v, l]) => `<button class="${(g.sex || "m") === v ? "on" : ""}" data-a="setSex" data-v="${v}">${l}</button>`).join("")}</div>` })}
    ${row({ t: "Lighter week every", tail: `<div class="seg" style="margin:0;width:160px">${[[0, "Off"], [6, "6 wk"], [8, "8 wk"]].map(([v, l]) => `<button class="${(+g.deloadEvery || 0) === v ? "on" : ""}" data-a="setDeload" data-v="${v}">${l}</button>`).join("")}</div>` })}
   </div><div class="secfoot">With 2, you must hit the top of your rep range in two sessions in a row before the coach moves you up — safer, a bit slower.</div></div>`;
@@ -940,18 +938,6 @@ SCR.settings = () => {
    ${row({ t: "Import backup", a: "importData", cls: "link" })}
    ${row({ t: "Delete all data", a: "resetAll", cls: "danger" })}
   </div><div class="secfoot">Everything is stored on this device${DB ? " and in your Claude account" : ""}. Export a backup now and then.</div></div>`;
-  return h;
-};
-SCR.lockGuide = () => {
-  const g = S.settings;
-  let h = nav("Lock-screen timer", { back: "Back" }) + `<div class="large">Lock-screen timer</div><div class="subhead">See your rest counting down on the lock screen and Dynamic Island — like Strong — and get the alarm even with the phone in your pocket.</div>`;
-  h += `<div class="sec card guide"><p style="margin-top:0">Web apps can't make their own live lock-screen widget (that needs a native App Store app). The trick: Coach hands the rest to the iPhone <b>Clock</b> timer, which iOS shows live on the lock screen.</p><ol>
-<li>Open <b>Shortcuts</b> → <b>+</b> → name it <span class="kbd">Coach Rest</span>.</li>
-<li>Add the action <b>Start Timer</b>. Tap its duration → choose <b>Shortcut Input</b>, and set the unit to <b>seconds</b>.</li>
-<li>Done. Come back and tap <b>Test</b> below — the Clock timer should start a 10-second countdown.</li>
-</ol><p>Then, during a workout, tap <b>🔒</b> on the rest bar before you lock your phone. iPhone briefly opens Shortcuts to start the timer — swipe back to Coach (or just lock the phone).</p></div>`;
-  h += `<div class="sec"><div class="group">${row({ t: "Shortcut name", tail: `<input class="inl" data-c="lockName" value="${esc(g.lockName || "Coach Rest")}">` })}${row({ t: "Start it on every rest", s: "Jumps to Shortcuts after each set (30 s+ rests)", tail: `<button class="switch ${g.lockAuto ? "on" : ""}" data-a="lockAutoToggle"><i></i></button>` })}</div></div>`;
-  h += `<div class="sec"><button class="btn" data-a="lockTest">Test (10 seconds)</button><div class="secfoot">${g.lockSetup ? "Set up ✓ — the 🔒 button on the rest timer now starts it." : "Testing also switches the 🔒 button on."} If you change the rest with ±15 s afterwards, the Clock timer doesn't follow — tap 🔒 again.</div></div>`;
   return h;
 };
 SCR.guide = () => {
@@ -1263,7 +1249,7 @@ function focusHTML() {
       <div class="frow"><button class="fpill" data-a="restAdj" data-d="-15">−15 s</button><button class="fpill" data-a="restAdj" data-d="15">+15 s</button></div>
       ${rest.set && !rest.set.wu ? `<div class="fprev" style="margin-top:6px">Reps left in the tank?</div><div class="frow">${[0, 1, 2, 3, 4].map(v => `<button class="fpill rir ${rest.set.rir === v ? "on" : ""}" data-a="focusRir" data-v="${v}">${v === 4 ? "4+" : v}</button>`).join("")}</div>` : ""}
       ${c ? `<div class="fnext">Next: <b>${esc(EX(c.ae.exId).name)}</b><br>${c.s.wu ? "Warm-up · " : ""}${c.s.w !== "" ? esc(LD(c.ae.exId, c.s.w)) + " × " : ""}${esc(c.s.r || c.s.ph || "")}</div>` : ""}
-      <button class="fpill" data-a="lockTimer" style="display:flex;align-items:center;gap:6px">${IC.lockT} Lock-screen timer</button><button class="fdone" data-a="restSkip">Skip rest</button></div>`;
+      <button class="fdone" data-a="restSkip">Skip rest</button></div>`;
   }
   const c = focusCur();
   if (!c) return h + `<div class="fbody"><div class="frest" style="font-size:64px">🎉</div><div class="fname">All sets done</div><button class="fdone" data-a="focusFinish">Finish workout</button></div>`;
@@ -1296,14 +1282,6 @@ function cycleSound() {
   toast({ voice: "Voice coach on", beep: "Voice muted — beep only", off: "All sounds off" }[next]);
   $$("[data-a=cycleSound]").forEach(b => b.innerHTML = soundIcon());
 }
-/* lock-screen rest timer: hands the countdown to the iPhone Clock app via a tiny Shortcut — Clock timers show live on the lock screen */
-function lockTimer(auto) {
-  if (!rest) return; const sec = Math.max(5, Math.round((rest.end - Date.now()) / 1000));
-  if (!S.settings.lockSetup) { if (!auto) push2Guide(); return; }
-  location.href = `shortcuts://run-shortcut?name=${encodeURIComponent(S.settings.lockName || "Coach Rest")}&input=text&text=${sec}`;
-}
-function push2Guide() { while (sheets.length && sheets[sheets.length - 1] !== wkSheet) closeSheet(); if (wkSheet) closeSheet(wkSheet); focusOn && focusClose(); if (tab !== "sum" && tabShown("sum")) switchTab("sum"); push("lockGuide"); }
-
 /* notifications: shown when the rest ends while Coach is in the background but still running */
 function canNotify() { return "Notification" in window && "serviceWorker" in navigator; }
 function askNotify() { try { if (canNotify() && Notification.permission === "default" && S.settings.restNotif !== false && !S.settings.notifAsked) { S.settings.notifAsked = 1; save(); Notification.requestPermission().catch(() => { }); } } catch (e) { } }
@@ -1313,10 +1291,9 @@ let rest = null;
 function startRest(sec) {
   rest = { end: Date.now() + sec * 1000, total: sec, cue: {} };
   askNotify(); if (focusOn) setTimeout(focusRender, 0);
-  if (S.settings.lockAuto && S.settings.lockSetup && sec >= 30) setTimeout(() => lockTimer(true), 350);
   speak(`Rest, ${Math.round(sec)} seconds.`);
   let el = $("#rest"); if (!el) { el = document.createElement("div"); el.id = "rest"; el.className = "rest"; document.body.appendChild(el); }
-  el.innerHTML = `<div style="flex:1"><div class="rl">Rest</div><div class="rt" id="restT">${fmtDur(sec * 1000)}</div></div><button class="btn small gray" data-a="lockTimer" aria-label="Lock-screen timer" style="padding:0 10px">${IC.lockT}</button><button class="btn small gray" data-a="restAdj" data-d="-15">−15</button><button class="btn small gray" data-a="restAdj" data-d="15">+15</button><button class="btn small" data-a="restSkip">Skip</button><div class="bar" id="restBar" style="width:100%"></div>`;
+  el.innerHTML = `<div style="flex:1"><div class="rl">Rest</div><div class="rt" id="restT">${fmtDur(sec * 1000)}</div></div><button class="btn small gray" data-a="restAdj" data-d="-15">−15</button><button class="btn small gray" data-a="restAdj" data-d="15">+15</button><button class="btn small" data-a="restSkip">Skip</button><div class="bar" id="restBar" style="width:100%"></div>`;
 }
 function stopRest() { rest = null; const el = $("#rest"); if (el) el.remove(); if (focusOn) setTimeout(focusRender, 0); }
 function tick() {
@@ -1678,10 +1655,6 @@ const A = {
   },
   focusOpen: () => focusOpen(),
   cycleSound: () => cycleSound(),
-  lockTimer: () => lockTimer(false),
-  openLockGuide: () => push("lockGuide"),
-  lockTest: () => { S.settings.lockSetup = 1; save(); location.href = `shortcuts://run-shortcut?name=${encodeURIComponent(S.settings.lockName || "Coach Rest")}&input=text&text=10`; setTimeout(rerender, 500); },
-  lockAutoToggle: () => { S.settings.lockAuto = !S.settings.lockAuto; save(); rerender(); },
   focusRir: d => { if (!rest || !rest.set || !S.active) return; const s = rest.set, ae = S.active.exercises.find(x => x.sets.includes(s)); s.rir = s.rir === +d.v ? undefined : +d.v; if (s.rir === undefined) delete s.rir; if (ae) restAdjFor(ae, s); save(); focusRender(); wkSheet && wkSheet.refresh(); },
   focusClose: () => focusClose(),
   focusAdj: d => { const c = focusCur(); if (!c) return; const s = c.s; if (d.f === "w") s.w = Math.max(kindOf(c.ae.exId) === "bw" ? -200 : 0, r1((+s.w || 0) + (+d.d) * focusStep(c.ae))); else s.r = Math.max(1, (+s.r || 0) + (+d.d)); save(); focusRender(); },
@@ -2668,7 +2641,6 @@ const I = {
   foodSearch: el => { const sh = topSheet(); sh.st.q = el.value; $("#pickl", sh.el).innerHTML = pickerList(el.value); },
 };
 const C = {
-  lockName: el => { S.settings.lockName = el.value.trim() || "Coach Rest"; save(); },
   tabName: el => { tabCfg().names[el.dataset.k] = el.value.trim().slice(0, 14); save(); applyTabs(); },
   remTime: el => { if (/^\d{2}:\d{2}$/.test(el.value)) { S.settings.remTime = el.value; save(); } },
   remBefore: el => { S.settings.remBefore = +el.value; save(); },
