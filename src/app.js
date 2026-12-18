@@ -256,7 +256,7 @@ function makeActiveExercise(id, tpl) {
   if (kd === "cardio" || kd === "time") {
     const prev = last ? last.e.sets.filter(s => s.done) : [];
     const n = kd === "cardio" ? Math.max(1, tpl ? tpl.sets.length : 1) : Math.max(p.sets, tpl ? tpl.sets.length : 0);
-    const sets = Array.from({ length: n }, (_, i) => kd === "cardio" ? { min: "", km: "", done: false, phMin: (prev[i] && prev[i].min) || 30, phKm: (prev[i] && prev[i].km) || "" } : { sec: "", done: false, ph: (prev[i] && prev[i].sec) || 30 });
+    const sets = Array.from({ length: n }, (_, i) => kd === "cardio" ? { min: "", km: "", kmh: "", inc: "", done: false, phMin: (prev[i] && prev[i].min) || 30, phKm: (prev[i] && prev[i].km) || "", phKmh: (prev[i] && prev[i].kmh) || "", phInc: (prev[i] && prev[i].inc) || "" } : { sec: "", done: false, ph: (prev[i] && prev[i].sec) || 30 });
     return { exId: id, note: "", sets, coach: { kind: kd, best: kd === "time" && prev.length ? Math.max(...prev.map(s => +s.sec || 0)) : null }, ...(tpl && tpl.ss ? { ss: tpl.ss } : {}) };
   }
   let w = p.weight, coach = null;
@@ -328,7 +328,12 @@ function applyEval(ev) {
     case "same": p.stall = ev.stall; p.topHits = 0; break;
   }
 }
-const trainingKcal = w => { const bw = S.settings.bodyWeight || 75, cm = w.exercises.reduce((a, e) => a + e.sets.reduce((b, s) => b + (+s.min || 0), 0), 0), tot = Math.max(0, (w.end - w.start) / 60000); return Math.round(7 * bw * cm / 60 + 5 * bw * Math.max(0, tot - cm) / 60); };
+const isTread = id => /treadmill/i.test(EX(id).name);
+const nz = v => parseFloat(String(v ?? "").replace(",", ".")) || 0;
+// ACSM equations: walking below 7 km/h, running above; speed in m/min, incline as a fraction. Gross kcal/min = VO2 × kg / 1000 × 5
+function treadKcalMin(kmh, inc, bw) { const v = kmh * 1000 / 60, g = Math.max(0, inc) / 100; const vo2 = kmh < 7 ? .1 * v + 1.8 * v * g + 3.5 : .2 * v + .9 * v * g + 3.5; return vo2 * bw / 1000 * 5; }
+function setKcal(exId, s, bw) { const m = nz(s.min); if (!m) return 0; if (isTread(exId) && nz(s.kmh)) return treadKcalMin(nz(s.kmh), nz(s.inc), bw) * m; return 7 * bw * m / 60; }
+const trainingKcal = w => { const bw = S.settings.bodyWeight || 75; let cm = 0, ck = 0; w.exercises.forEach(e => e.sets.forEach(s => { if (s.done === false) return; const m = nz(s.min); if (!m) return; cm += m; ck += setKcal(e.exId, s, bw); })); const tot = Math.max(0, (w.end - w.start) / 60000); return Math.round(ck + 5 * bw * Math.max(0, tot - cm) / 60); };
 
 /* ============ navigation ============ */
 const stacks = { gym: [{ r: "gymHome" }], food: [{ r: "foodHome" }], sum: [{ r: "sumHome" }] };
@@ -1171,6 +1176,7 @@ function openActive() {
 }
 function setsTable(ae, ei) {
   const kd = kindOf(ae.exId);
+  if (kd === "cardio" && isTread(ae.exId)) { const bw = S.settings.bodyWeight || 75, est = ae.sets.reduce((n, s) => n + setKcal(ae.exId, { min: s.min || s.phMin, kmh: s.kmh || s.phKmh, inc: s.inc || s.phInc }, bw), 0); return `<table class="sets"><tr><th>#</th><th>Min</th><th>km/h</th><th>Incline %</th><th></th></tr>${ae.sets.map((s, si) => `<tr class="${s.done ? "done" : ""}"><td class="snum">${si + 1}</td><td><input inputmode="decimal" data-i="setMin" data-e="${ei}" data-s="${si}" value="${esc(s.min)}" placeholder="${esc(s.phMin)}"></td><td><input inputmode="decimal" data-i="setKmh" data-e="${ei}" data-s="${si}" value="${esc(s.kmh || "")}" placeholder="${esc(s.phKmh || "–")}"></td><td><input inputmode="decimal" data-i="setInc" data-e="${ei}" data-s="${si}" value="${esc(s.inc || "")}" placeholder="${esc(s.phInc || "0")}"></td><td><button class="chk" data-a="toggleSet" data-e="${ei}" data-s="${si}">${IC.check}</button></td></tr>`).join("")}</table><div class="muted" data-tkcal="${ei}" style="font-size:13px;padding:4px 16px 0">≈ ${Math.round(est)} kcal${ae.sets.some(s => nz(s.kmh || s.phKmh)) ? "" : " · add your speed for a better estimate"}</div>`; }
   if (kd === "cardio") return `<table class="sets"><tr><th>#</th><th>Minutes</th><th>km</th><th></th></tr>${ae.sets.map((s, si) => `<tr class="${s.done ? "done" : ""}"><td class="snum">${si + 1}</td><td><input inputmode="decimal" data-i="setMin" data-e="${ei}" data-s="${si}" value="${esc(s.min)}" placeholder="${esc(s.phMin)}"></td><td><input inputmode="decimal" data-i="setKm" data-e="${ei}" data-s="${si}" value="${esc(s.km)}" placeholder="${esc(s.phKm || "–")}"></td><td><button class="chk" data-a="toggleSet" data-e="${ei}" data-s="${si}">${IC.check}</button></td></tr>`).join("")}</table>`;
   if (kd === "time") return `<table class="sets"><tr><th>Set</th><th>Seconds</th><th></th></tr>${ae.sets.map((s, si) => `<tr class="${s.done ? "done" : ""}"><td class="snum">${si + 1}</td><td><input inputmode="numeric" data-i="setSec" data-e="${ei}" data-s="${si}" value="${esc(s.sec)}" placeholder="${esc(s.ph)}"></td><td><button class="chk" data-a="toggleSet" data-e="${ei}" data-s="${si}">${IC.check}</button></td></tr>`).join("")}</table>`;
   const last = lastSession(ae.exId, S.active.start);
@@ -1819,7 +1825,7 @@ function startRest(sec) {
 }
 function stopRest() { rest = null; const el = $("#rest"); if (el) el.remove(); if (focusOn) setTimeout(focusRender, 0); }
 // one tap on a kg / reps / time field selects its whole value, ready to type over
-const SET_FIELDS = new Set(["setW", "setR", "setMin", "setKm", "setSec"]);
+const SET_FIELDS = new Set(["setW", "setR", "setMin", "setKm", "setSec", "setKmh", "setInc"]);
 let _selEl = null;
 document.addEventListener("focusin", e => {
   const el = e.target; if (!el || el.tagName !== "INPUT" || !SET_FIELDS.has(el.dataset.i)) return;
@@ -2327,7 +2333,7 @@ const A = {
   toggleSet: d => {
     const ae = S.active.exercises[+d.e], s = ae.sets[+d.s], kd = kindOf(ae.exId);
     unlockAudio();
-    if (kd === "cardio" || kd === "time") { if (!s.done) { if (kd === "cardio") { if (s.min === "") s.min = s.phMin; if (s.km === "" && s.phKm) s.km = s.phKm; } else if (s.sec === "") s.sec = s.ph; s.done = true; if (kd === "time" && ae.sets.some(x => !x.done)) startRest(P(ae.exId).rest > 90 ? 60 : P(ae.exId).rest); } else s.done = false; save(); wkSheet && wkSheet.refresh(); return; }
+    if (kd === "cardio" || kd === "time") { if (!s.done) { if (kd === "cardio") { if (s.min === "") s.min = s.phMin; if (isTread(ae.exId)) { if (!s.kmh && s.phKmh) s.kmh = s.phKmh; if (!s.inc && s.phInc) s.inc = s.phInc; if (!s.km && nz(s.kmh)) s.km = String(Math.round(nz(s.kmh) * nz(s.min) / 60 * 100) / 100); } else if (s.km === "" && s.phKm) s.km = s.phKm; } else if (s.sec === "") s.sec = s.ph; s.done = true; if (kd === "time" && ae.sets.some(x => !x.done)) startRest(P(ae.exId).rest > 90 ? 60 : P(ae.exId).rest); } else s.done = false; save(); wkSheet && wkSheet.refresh(); return; }
     if (!s.done) { if (s.r === "" || s.r == null) s.r = s.ph || P(ae.exId).min; if (s.w === "" || s.w == null) { const prev = ae.sets.slice(0, +d.s).reverse().find(x => x.w !== ""); s.w = prev ? prev.w : 0; } s.done = true; const si = ssInfo(S.active.exercises, +d.e); if (si && !s.wu && !si.last) { const nx = S.active.exercises[si.members[si.members.indexOf(+d.e) + 1]]; stopRest(); toast(`Superset → ${EX(nx.exId).name}`); } else { const nxt = ae.sets[+d.s + 1]; if (nxt && nxt.t === "drop" && !nxt.done) { stopRest(); toast("Drop set — straight in, no rest! ⬇️"); } else { startRest(restSecs(ae, s)); rest.set = s; restAdjFor(ae, s); } } }
     else s.done = false;
     save(); wkSheet && wkSheet.refresh();
@@ -3460,7 +3466,9 @@ const I = {
   libSearch: el => { libQ = el.value; const sh = topSheet(); if (sh && sh.pick) { $("#pickl", sh.el).innerHTML = libList(sh.pick); return; } const l = $("#liblist"); if (l) l.innerHTML = libList(); },
   exNote: el => { const v = el.value; if (v.trim()) S.exNotes[el.dataset.id] = v; else delete S.exNotes[el.dataset.id]; save(); },
   setW: el => { S.active.exercises[+el.dataset.e].sets[+el.dataset.s].w = el.value.replace(",", "."); save(); },
-  setMin: el => { S.active.exercises[+el.dataset.e].sets[+el.dataset.s].min = el.value.replace(",", "."); save(); },
+  setMin: el => { S.active.exercises[+el.dataset.e].sets[+el.dataset.s].min = el.value.replace(",", "."); save(); treadKcalRefresh(+el.dataset.e); },
+  setKmh: el => { S.active.exercises[+el.dataset.e].sets[+el.dataset.s].kmh = el.value.replace(",", "."); save(); treadKcalRefresh(+el.dataset.e); },
+  setInc: el => { S.active.exercises[+el.dataset.e].sets[+el.dataset.s].inc = el.value.replace(",", "."); save(); treadKcalRefresh(+el.dataset.e); },
   setKm: el => { S.active.exercises[+el.dataset.e].sets[+el.dataset.s].km = el.value.replace(",", "."); save(); },
   setSec: el => { S.active.exercises[+el.dataset.e].sets[+el.dataset.s].sec = el.value.replace(/\D/g, ""); save(); },
   setR: el => { S.active.exercises[+el.dataset.e].sets[+el.dataset.s].r = el.value.replace(/\D/g, ""); save(); },
@@ -3552,3 +3560,6 @@ function syncBarPos() { document.body.classList.toggle("in-sheet", sheets.length
   openSheet = function (...a) { const r = _o.apply(this, a); syncBarPos(); return r; };
   closeSheet = function (...a) { const r = _c.apply(this, a); syncBarPos(); setTimeout(syncBarPos, 450); return r; }; }
 syncBarPos();
+
+// live kcal line under the treadmill table while typing
+function treadKcalRefresh(ei) { try { const ae = S.active && S.active.exercises[ei], el = $(`[data-tkcal="${ei}"]`); if (!ae || !el || !isTread(ae.exId)) return; const bw = S.settings.bodyWeight || 75, est = ae.sets.reduce((n, s) => n + setKcal(ae.exId, { min: s.min || s.phMin, kmh: s.kmh || s.phKmh, inc: s.inc || s.phInc }, bw), 0); el.textContent = `≈ ${Math.round(est)} kcal` + (ae.sets.some(s => nz(s.kmh || s.phKmh)) ? "" : " · add your speed for a better estimate"); } catch (e) { } }
