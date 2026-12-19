@@ -558,3 +558,4 @@ body:not(.in-sheet) .rest{bottom:calc(66px + var(--safe-b))}
 .wdot{position:relative}.wdot svg{width:24px;height:24px}
 .wdot::after{content:"";position:absolute;right:6px;bottom:9px;width:9px;height:9px;border-radius:50%;border:2px solid var(--bg)}
 .wdot.ok{color:var(--sub)}.wdot.ok::after{background:var(--green)}.wdot.warn::after{background:var(--orange)}.wdot.bad::after{background:var(--red)}.wdot.off::after{background:var(--sub)}
+.sugx{flex:none;width:32px;height:32px;margin-left:6px;border-radius:50%;background:var(--fill,rgba(120,120,128,.24));color:var(--sub);font-size:14px;line-height:32px;text-align:center;padding:0;border:0}
