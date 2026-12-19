@@ -3676,8 +3676,8 @@ function goalCalc() {
 
 /* ---- per-exercise weights from a photo (machine stack, cable, plate-loaded) ---- */
 const gymPlates = () => { const l = gymCfg().plateList; return l && l.length ? l : [1.25, 2.5, 5, 10, 15, 20, 25].filter(x => x >= GV("plate")); };
-// totals you can load on a plate-loaded machine (any mix of your plates), up to 250 kg of plates
-function plateTotals(plates) { const ps = [...new Set(plates.filter(x => x > 0))]; const sums = new Set([0]); ps.forEach(pl => [...sums].forEach(x => { for (let n = 1; n <= 8; n++) { const v = r1(x + pl * n); if (v <= 250) sums.add(v); } })); return [...sums].filter(x => x > 0).sort((a, b) => a - b); }
+// totals you can load on a plate-loaded machine (any mix of your plates), up to 160 kg of plates
+function plateTotals(plates) { const ps = [...new Set(plates.filter(x => x > 0))]; const sums = new Set([0]); ps.forEach(pl => [...sums].forEach(x => { for (let n = 1; n <= 8; n++) { const v = r1(x + pl * n); if (v <= 160) sums.add(v); } })); return [...sums].filter(x => x > 0).sort((a, b) => a - b); }
 const plateLoaded = id => /lever|plate[- ]?loaded|hammer strength|leg press|hack squat|t-?bar|sled/i.test(`${EX(id).name} ${EX(id).equipment || ""}`);
 function usePlatesFor(id, quiet) { S.prog[id] = S.prog[id] || {}; S.prog[id].wList = plateTotals(gymPlates()); S.prog[id].wSrc = "plates"; delete S.prog[id].step; save(); if (!quiet) { rerender(); toast(`${EX(id).name}: using your plates (${gymPlates().map(fmtKg).join(", ")} kg)`); } }
 function wLogChip(ae) {
