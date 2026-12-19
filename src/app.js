@@ -2058,6 +2058,7 @@ async function syncGist(manual) {
   if (!manual && Date.now() - (S.settings.lastSync || 0) < 10 * 60000) return;
   syncing = true;
   try {
+    if (!S.settings.sleepFix1) { const h = S.health && S.health["2026-12-19"]; if (h) ["sleep", "deep", "rem", "core"].forEach(k => delete h[k]); S.settings.sleepFix1 = 1; }
     const tok = (secrets().gistToken || "").trim();
     const hdr = { Accept: "application/vnd.github+json" }; if (tok) hdr.Authorization = "Bearer " + tok;
     const r = await fetch("https://api.github.com/gists/" + encodeURIComponent(id), { headers: hdr, cache: "no-store" });
@@ -2070,8 +2071,8 @@ async function syncGist(manual) {
       seen.push(`${fn}: ${String(txt || "").slice(0, 140)}`);
       const day = dayFromText(fn) || dayFromText(txt) || (/health/i.test(fn) ? gistDay : null); if (!day) continue;
       const d = parseHealth(txt || ""); if (!d) continue;
-      // steps and calories only grow during a day: if two files land on the same day (an old one, an undated one), keep the bigger count
-      const prev = S.health[day] || {}; if (prev.src === "watch") ["steps", "active"].forEach(k => { if (prev[k] > (d[k] ?? -1)) d[k] = prev[k]; });
+      // steps and calories only grow during a day: if two files land on the same day (an old one, an undated one), keep the bigger count (sleep too: the morning run sees the whole night, the evening run only part of it)
+      const prev = S.health[day] || {}; if (prev.src === "watch") ["steps", "active", "sleep", "deep", "rem", "core"].forEach(k => { if (prev[k] > (d[k] ?? -1)) d[k] = prev[k]; });
       S.health[day] = { ...prev, ...d, src: "watch", at: Date.now() }; n++;
       if (day < addDays(dkey(), -21)) old.push(fn);
       // tidy up: files from older Shortcut versions (no date, or another date format) are read once, then removed
