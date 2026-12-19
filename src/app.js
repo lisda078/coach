@@ -3639,7 +3639,7 @@ function boot() {
   getSample();
   if (S.active) setTimeout(openActive, 200);
   else if (!S.tutorialDone) setTimeout(() => tourStart(), 700);
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) { if (dkey() !== foodDay && tab === "food" && foodDay < dkey()) { /* keep user's choice */ } if (S.settings.awaitShortcut && Date.now() - S.settings.awaitShortcut < 5 * 60000) { S.settings.awaitShortcut = 0; save(); toast("Getting your watch data…"); [1500, 8000, 20000].forEach(ms => setTimeout(async () => { await syncGist(false, true); rerender(); }, ms)); } else syncGist(false); autoBackup(); } });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { if (dkey() !== foodDay && tab === "food" && foodDay < dkey()) { /* keep user's choice */ } if (S.settings.awaitShortcut && Date.now() - S.settings.awaitShortcut < 5 * 60000) { S.settings.awaitShortcut = 0; save(); toast("Getting your watch data…"); [1500, 8000, 20000].forEach((ms, i) => setTimeout(async () => { await syncGist(false, true); rerender(); if (i === 1) { const h = S.health[dkey()] || {}; toast(S.settings.syncErr ? "Sync failed — tap the watch icon" : `Updated ✓ ${fmtN(h.steps || 0)} steps · ${fmtN(h.active || 0)} active kcal${h.sleep ? " · sleep " + fmtHm(h.sleep) : ""}`); } }, ms)); } else syncGist(false); autoBackup(); } });
 }
 boot();
 
