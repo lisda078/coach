@@ -10,6 +10,8 @@ const parseKey = k => { const [y, m, d] = k.split("-").map(Number); return new D
 const addDays = (k, n) => { const d = parseKey(k); d.setDate(d.getDate() + n); return dkey(d); };
 const r1 = n => Math.round(n * 10) / 10;
 const fmtKg = n => n == null || isNaN(n) ? "–" : (Math.round(n * 100) / 100).toString().replace(/\.0+$/, "");
+const r2 = x => Math.round(x * 100) / 100;
+const uniqSort = l => [...new Set(l.map(Number).filter(x => x > 0).map(r2))].sort((a, b) => a - b);
 const fmtN = n => Math.round(n || 0).toLocaleString("en-US").replace(/,/g, " ");
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -188,12 +190,15 @@ const GYM_DEF = { dbMin: 2, dbStep: 2, dbMax: 50, plate: 1.25, ez: 10, machStep:
 const gymCfg = () => S.settings.gym = S.settings.gym || {};
 const GV = k => gymCfg()[k] ?? GYM_DEF[k];
 function eqFamily(id) { const q = (EX(id).equipment || "").toLowerCase(); return /dumbbell/.test(q) ? "db" : /e-?z/.test(q) ? "ez" : /barbell/.test(q) ? "bb" : /kettle/.test(q) ? "kb" : /cable/.test(q) ? "cable" : /machine|smith|lever|sled/.test(q) ? "mach" : null; }
+function dbGrid() { return gymCfg().dbList && gymCfg().dbList.length ? { list: gymCfg().dbList } : { min: GV("dbMin"), step: GV("dbStep"), max: GV("dbMax") }; }
 function weightGrid(id) {
   const p = S.prog[id];
+  if (p && p.wMode === "plates") return { list: plateMachineWeights(id) };
+  if (p && p.wMode === "db") return dbGrid();
   if (p && Array.isArray(p.wList) && p.wList.length) return { list: p.wList };
   if (p && p.step > 0) return { min: p.stepMin ?? p.step, step: p.step, max: 999 };
   switch (eqFamily(id)) {
-    case "db": return gymCfg().dbList && gymCfg().dbList.length ? { list: gymCfg().dbList } : { min: GV("dbMin"), step: GV("dbStep"), max: GV("dbMax") };
+    case "db": return dbGrid();
     case "bb": return { min: S.settings.barWeight || 20, step: 2 * GV("plate"), max: 999 };
     case "ez": return { min: GV("ez"), step: 2 * GV("plate"), max: 999 };
     case "mach": return { min: GV("machMin"), step: GV("machStep"), max: 999 };
@@ -2222,16 +2227,17 @@ const A = {
   sugHide: d => { const day = foodDay; S.sugHide = S.sugHide || {}; Object.keys(S.sugHide).forEach(k => { if (k < addDays(dkey(), -7)) delete S.sugHide[k]; }); (S.sugHide[day] = S.sugHide[day] || []).push(d.id); save(); rerender(); toastUndo("Hidden for today", () => { S.sugHide[day] = (S.sugHide[day] || []).filter(x => x !== d.id); save(); rerender(); }); },
   wLog: d => wLogStart(d.id),
   wedCancel: () => closeSheet(topSheet()),
+  wedMode: d => { const sh = topSheet(); sh.st.mode = d.m; sh.refresh(); },
   wedDel: d => { const sh = topSheet(); sh.st.list.splice(+d.i, 1); sh.refresh(); },
   wedAdd: () => { const sh = topSheet(); sh.st.list.push(""); sh.refresh(); const ins = sh.el.querySelectorAll(".wedin"); const last = ins[ins.length - 1]; if (last) { last.focus(); last.scrollIntoView({ block: "center" }); } },
-  wedSave: () => { const sh = topSheet(), l = uniqSort(sh.st.list.map(x => parseFloat(String(x).replace(",", ".")))); if (!l.length) { toast("Add at least one weight"); return; } sh.st.onSave(l); closeSheet(sh); rerender(); },
+  wedSave: () => { const sh = topSheet(); if (sh.st.machine && sh.st.mode === "db") { sh.st.onDb(); closeSheet(sh); rerender(); return; } if (sh.st.machine && sh.st.mode === "plates") { sh.st.onPlates(Math.max(0, +String(sh.st.sled).replace(",", ".") || 0)); closeSheet(sh); rerender(); return; } const l = uniqSort(sh.st.list.map(x => parseFloat(String(x).replace(",", ".")))); if (!l.length) { toast("Add at least one weight"); return; } sh.st.onSave(l); closeSheet(sh); rerender(); },
   wedClear: async () => { const sh = topSheet(); if (!(await confirmBox("Remove these weights?", "Coach goes back to the general settings for this.", "Remove"))) return; sh.st.onClear(); closeSheet(sh); rerender(); },
   wedPlates: () => { const sh = topSheet(); sh.st.list = plateTotals(gymPlates()).map(fmtKg); sh.st.note = `Every total you can load with your plates (${gymPlates().map(fmtKg).join(", ")} kg). Delete any you never use.`; sh.refresh(); },
   wedPhotos: () => { const sh = topSheet(); pickPhotos(async files => { try { const o = await readWeightPhotos(files, sh.st.prompt, "weights"); const add = sh.st.plates ? machineListFrom(o) : uniqSort([...o.stack, ...o.plates]); const cur = sh.st.list.map(x => parseFloat(String(x).replace(",", "."))); sh.st.list = uniqSort([...cur, ...add]).map(fmtKg); sh.st.note = add.length ? `Added ${add.length} weights from ${files.length > 1 ? files.length + " photos" : "the photo"}. ${o.notes.join(" ")}` : `Nothing readable found. ${o.notes.join(" ")}`; } catch (e) { sh.st.note = e.message === "NOKEY" ? "Add your AI key in Settings to read photos." : "Couldn't read the photos."; } sh.refresh(); }); },
   openWeights: () => push("weightsPage"),
   wpEdit: d => weightsEdit(d.k, d.id),
-  async wpAdd() { const q = await ask("Which machine?", "", { mode: "text", ph: "e.g. leg extension, lat pulldown" }); if (!q || !q.trim()) return; const words = q.toLowerCase().split(/\s+/).filter(Boolean); const hits = [...LIB.values()].filter(e => isMachineEx(e.id) && words.every(w => e.name.toLowerCase().includes(w))).slice(0, 8); if (!hits.length) { toast("No machine found with that name"); return; } const k = hits.length === 1 ? 0 : await actionSheet("Pick the machine", hits.map(e => ({ t: e.name }))); if (k >= 0) wLogReview(hits[k].id, [], "", false); },
-  wPlates: d => wEditor({ title: EX(d.id).name, sub: "Machine weights · your plates", list: plateTotals(gymPlates()), note: `Every total you can load with your plates (${gymPlates().map(fmtKg).join(", ")} kg). Remove any you never use, then save.`, prompt: wPrompt(EX(d.id).name), plates: true, onSave: l => { S.prog[d.id] = S.prog[d.id] || {}; S.prog[d.id].wList = l; S.prog[d.id].wSrc = "plates"; delete S.prog[d.id].step; save(); toast(`${EX(d.id).name}: ${l.length} weights saved`); } }),
+  async wpAdd() { const q = await ask("Which exercise?", "", { mode: "text", ph: "e.g. hack squat, incline dumbbell press" }); if (!q || !q.trim()) return; const words = q.toLowerCase().split(/\s+/).filter(Boolean); const hits = [...LIB.values()].filter(e => kindOf(e.id) === "w" && words.every(w => e.name.toLowerCase().includes(w))).slice(0, 8); if (!hits.length) { toast("No machine found with that name"); return; } const k = hits.length === 1 ? 0 : await actionSheet("Pick the machine", hits.map(e => ({ t: e.name }))); if (k >= 0) wLogReview(hits[k].id, [], "", false); },
+  wPlates: d => wLogReview(d.id, [], "", false, "plates"),
   wLogLater: d => { S.wLogSkip = S.wLogSkip || {}; S.wLogSkip[d.id] = dkey(); save(); rerender(); },
   refreshFood: () => { const r = refreshDayFood(foodDay); toast(r.changed ? `${r.changed} item${r.changed > 1 ? "s" : ""} updated · ${fmtN(r.before)} → ${fmtN(r.after)} kcal` : "Everything already matches your foods"); rerender(); },
   async copyDayMenu() {
@@ -2286,7 +2292,7 @@ const A = {
   openBadges: () => push("profile"),
   async setName() { const v = await ask("Your name", S.settings.name || "", { mode: "text", ph: "Name" }); if (v == null) return; S.settings.name = v.trim(); save(); rerender(); },
   badgeInfo: d => { const b = BADGES.find(x => x[0] === d.id); if (!b) return; const [v, goal] = b[4](statsAll()), on = (S.badges || []).includes(b[0]), when = S.badgeAt?.[b[0]] ? new Date(S.badgeAt[b[0]]).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : "", prog = goal % 1 ? `${r1(v)} / ${goal}` : `${Math.floor(Math.min(v, goal)).toLocaleString("en-GB")} / ${goal.toLocaleString("en-GB")}`; alertBox({ title: `${b[1]} ${b[2]}`, msg: `${esc(b[3])}<br><br>${on ? `Unlocked${when ? " on " + when : ""} ✓` : `Progress: <b>${prog}</b>`}` }); },
-  plateOpen: d => plateSheet(+d.w),
+  plateOpen: d => d.e != null && S.active ? loadSheet(+d.e) : plateSheet(+d.w),
   plateAdj: d => { const sh = topSheet(); sh.st.w = Math.max(0, r1(sh.st.w + (+d.d))); sh.refresh(); },
   async editBar() { const v = await ask("Barbell weight (kg)", S.settings.barWeight || 20, { msg: "Olympic bars are usually 20 kg, women's bars 15 kg, EZ bars about 10 kg." }); if (v == null) return; const n = num(v); if (n >= 0 && n < 60) { S.settings.barWeight = n; save(); rerender(); } },
   setWarm: d => { S.settings.warmups = d.v === "1"; save(); rerender(); },
@@ -2388,9 +2394,10 @@ const A = {
   async exMenu(d) {
     const i = +d.e, ae = S.active.exercises[i];
     const hasW = ae.sets.some(s => s.wu), wk = (ae.sets.find(s => isW(s) && !s.done) || ae.sets.filter(isW).pop() || {}).w;
-    const k = await actionSheet(EX(ae.exId).name, [{ t: "Demo & how-to" }, { t: "Remove last set" }, { t: "Move up" }, { t: "Move down" }, { t: hasW ? "Remove warm-up sets" : "Add warm-up sets" }, { t: "Plate calculator" }, { t: "Swap exercise (machine busy?)" }, { t: ae.ss ? "Remove from superset" : i < S.active.exercises.length - 1 ? "Superset with next exercise" : "Superset (needs an exercise below)" }, { t: S.prog[ae.exId] && S.prog[ae.exId].wList ? "Machine weights (edit / rescan)" : "Machine weights (plates or photo)" }, { t: "Remove exercise", d: true }]);
+    const k = await actionSheet(EX(ae.exId).name, [{ t: "Demo & how-to" }, { t: "Remove last set" }, { t: "Move up" }, { t: "Move down" }, { t: hasW ? "Remove warm-up sets" : "Add warm-up sets" }, { t: "Plate calculator" }, { t: "Swap exercise (machine busy?)" }, { t: ae.ss ? "Remove from superset" : i < S.active.exercises.length - 1 ? "Superset with next exercise" : "Superset (needs an exercise below)" }, { t: "Machine weights" }, { t: "Remove exercise", d: true }]);
     const L = S.active.exercises;
-    if (k === 8) { const c = await actionSheet(`${EX(ae.exId).name} · weights`, [{ t: "Plate-loaded — use my plates" }, { t: "Weight stack — photo" }, { t: "Type them in" }]); if (c === 0) usePlatesFor(ae.exId); if (c === 1) wLogStart(ae.exId); if (c === 2) wLogReview(ae.exId, [], ""); return; }
+    if (k === 8 && S.prog[ae.exId] && (S.prog[ae.exId].wMode || S.prog[ae.exId].wList)) { wLogReview(ae.exId, [], ""); return; }
+    if (k === 8) { const c = await actionSheet(`${EX(ae.exId).name} · weights`, [{ t: "Plate-loaded — use my plates" }, { t: "Uses dumbbells" }, { t: "Weight stack — photo" }, { t: "Type them in" }]); if (c === 0) wLogReview(ae.exId, [], "", false, "plates"); if (c === 1) wLogReview(ae.exId, [], "", false, "db"); if (c === 2) wLogStart(ae.exId); if (c === 3) wLogReview(ae.exId, [], "", false, "list"); return; }
     if (k === 4) { if (hasW) ae.sets = ae.sets.filter(s => isW(s) || s.done); else { const ws = warmupSets(ae.exId, wk, true); if (!ws.length) toast(+wk > 0 ? "Too light for warm-up sets" : "Enter a working weight first"); else toast(`Added ${ws.length} warm-up sets`); ae.sets = [...ws, ...ae.sets]; } }
     if (k === 5) plateSheet(+wk || 60);
     if (k === 0) exInfoSheet(ae.exId);
@@ -2523,25 +2530,28 @@ function exportFile(txt, fn) { const a = document.createElement("a"); a.href = U
 
 /* ============ plate calculator ============ */
 const PLATES = [[25, "#e53935"], [20, "#1e63d6"], [15, "#f5c400"], [10, "#2e9d47"], [5, "#f2f2f2"], [2.5, "#222"], [1.25, "#b0b0b0"]];
-function platesFor(total, bar) {
-  let side = (total - bar) / 2; const out = [];
+// plates for ONE side to reach `total` with `base` (bar or machine) — greedy with the plates you own
+function platesFor(total, base = 0, avail) {
+  const ps = [...(avail || gymPlates())].sort((x, y) => y - x); let side = r2((total - base) / 2); const out = [];
   if (side < 0) return { out, rest: side, ok: false };
-  PLATES.forEach(([kg]) => { while (side >= kg - 1e-6) { out.push(kg); side = r1((side - kg) * 100) / 100; } });
+  ps.forEach(kg => { while (side >= kg - 1e-6) { out.push(kg); side = r2(side - kg); } });
   return { out, rest: side, ok: side < 0.01 };
 }
-const plateColor = kg => (PLATES.find(p => p[0] === kg) || [0, "#888"])[1];
+const plateColor = kg => (PLATES.find(p => p[0] === kg) || [0, "#8e8e93"])[1];
 function plateChips(list) { return list.map(kg => `<span class="plchip" style="background:${plateColor(kg)};color:${kg === 5 || kg === 15 ? "#000" : "#fff"}">${fmtKg(kg)}</span>`).join(""); }
+// loading base for an exercise: bar weight for barbells, the machine's own weight for plate-mode machines; null = not plate-loaded
+function plateBase(id) { const p = S.prog[id]; if (p && p.wMode === "plates") return +p.sled || 0; if (EX(id).equipment === "Barbell") return S.settings.barWeight || 20; return null; }
 function plateLine(ae, ei) {
-  if (EX(ae.exId).equipment !== "Barbell") return "";
-  const s = ae.sets.find(x => isW(x) && !x.done) || ae.sets.filter(isW).pop(); const w = +(s && s.w);
+  const base = plateBase(ae.exId); if (base == null) return "";
+  const s = ae.sets.find(x => isW(x) && !x.done) || ae.sets.filter(isW).pop(); const w = +(s && (s.w || s.phW));
   if (!(w > 0)) return "";
-  const bar = S.settings.barWeight || 20, r = platesFor(w, bar);
-  return `<button class="platebar" data-a="plateOpen" data-w="${w}"><span class="muted">${fmtKg(w)} kg · per side</span> ${r.out.length ? plateChips(r.out) : `<span class="muted">empty bar</span>`}${r.ok ? "" : `<span class="muted"> +${fmtKg(r.rest)}?</span>`}</button>`;
+  const r = platesFor(w, base);
+  return `<button class="platebar" data-a="plateOpen" data-e="${ei}"><span class="muted">${fmtKg(w)} kg · each side</span> ${r.out.length ? plateChips(r.out) : `<span class="muted">no plates</span>`}${r.ok ? "" : `<span class="muted"> +${fmtKg(r.rest)}?</span>`}<span class="platemore">Load ›</span></button>`;
 }
 function plateSVG(list, bar) {
   const W = 340, H = 130, cy = 65; let x = 150; let s = `<svg class="chart" viewBox="0 0 ${W} ${H}"><rect x="10" y="${cy - 5}" width="${W - 20}" height="10" rx="4" fill="#9a9a9f"/><rect x="140" y="${cy - 14}" width="10" height="28" rx="3" fill="#7b7b80"/>`;
   list.forEach(kg => { const h = { 25: 112, 20: 112, 15: 100, 10: 86, 5: 64, 2.5: 50, 1.25: 40 }[kg] || 40, w = kg >= 10 ? 16 : 11; s += `<rect x="${x}" y="${cy - h / 2}" width="${w}" height="${h}" rx="3" fill="${plateColor(kg)}" stroke="rgba(0,0,0,.25)"/>`; x += w + 2; });
-  return s + `<text x="${W / 2}" y="${H - 2}" text-anchor="middle" font-size="11" fill="var(--sub)">bar ${fmtKg(bar)} kg · one side shown</text></svg>`;
+  return s + `<text x="${W / 2}" y="${H - 2}" text-anchor="middle" font-size="11" fill="var(--sub)">${bar ? fmtKg(bar) + " kg base · " : ""}one side shown</text></svg>`;
 }
 function plateSheet(w) {
   const st = { w: w || 60 };
@@ -3607,19 +3617,19 @@ function goalCalc() {
 }
 
 /* ---- per-exercise weights from a photo (machine stack, cable, plate-loaded) ---- */
-const gymPlates = () => { const l = gymCfg().plateList; return l && l.length ? l : [1.25, 2.5, 5, 10, 15, 20, 25].filter(x => x >= GV("plate")); };
+function gymPlates() { const l = gymCfg().plateList; return l && l.length ? l : [1.25, 2.5, 5, 10, 15, 20, 25].filter(x => x >= GV("plate")); };
 // totals you can load on a plate-loaded machine (any mix of your plates), up to 160 kg of plates
 function plateTotals(plates) { const ps = [...new Set(plates.filter(x => x > 0))]; const sums = new Set([0]); ps.forEach(pl => [...sums].forEach(x => { for (let n = 1; n <= 8; n++) { const v = (x => Math.round(x * 100) / 100)(x + pl * n); if (v <= 160) sums.add(v); } })); return [...sums].filter(x => x > 0).sort((a, b) => a - b); }
-const plateLoaded = id => /lever|plate[- ]?loaded|hammer strength|leg press|hack squat|t-?bar|sled/i.test(`${EX(id).name} ${EX(id).equipment || ""}`);
-function usePlatesFor(id, quiet) { S.prog[id] = S.prog[id] || {}; S.prog[id].wList = plateTotals(gymPlates()); S.prog[id].wSrc = "plates"; delete S.prog[id].step; save(); if (!quiet) { rerender(); toast(`${EX(id).name}: using your plates (${gymPlates().map(fmtKg).join(", ")} kg)`); } }
+function plateLoaded(id) { return /lever|plate[- ]?loaded|hammer strength|leg press|hack squat|t-?bar|sled/i.test(`${EX(id).name} ${EX(id).equipment || ""}`); }
+function usePlatesFor(id, quiet) { P(id); S.prog[id].wMode = "plates"; delete S.prog[id].wList; delete S.prog[id].step; save(); if (!quiet) { rerender(); toast(`${EX(id).name}: uses your plates`); } }
 function wLogChip(ae) {
   const id = ae.exId, k = kindOf(id), fam = eqFamily(id), p = S.prog[id];
-  if (k !== "w" || ["db", "bb", "ez", "kb"].includes(fam) || (p && p.wList && p.wList.length) || (S.wLogSkip || {})[id] === dkey()) return "";
+  if (k !== "w" || ["db", "bb", "ez", "kb"].includes(fam) || (p && (p.wMode || (p.wList && p.wList.length))) || (S.wLogSkip || {})[id] === dkey()) return "";
   // obviously plate-loaded and the plates are already known → set it up silently, nothing to ask
   if (plateLoaded(id) && gymCfg().plateList) { usePlatesFor(id, true); return ""; }
   return `<div class="wlog"><button class="wlogbtn" data-a="wPlates" data-id="${esc(id)}">🏋️ Uses my plates</button><button class="wlogbtn" data-a="wLog" data-id="${esc(id)}">📸 Weight stack</button><button class="wlogx" data-a="wLogLater" data-id="${esc(id)}" aria-label="Not today">✕</button></div>`;
 }
-const wPrompt = name => `This photo shows the weights of a gym machine used for "${name}". It is either a weight stack (numbered plates with a pin) or a plate-loaded machine. Read every weight number on the stack, top to bottom (in kg; if clearly lb, convert to kg and round to 0.5). If the stack has a small add-on weight (e.g. +1.25 or +2.5 kg) note it. Reply with JSON only: {"type":"stack" or "plates","weights":[5,10,15],"addon":0,"start":0,"note":"short remark if unclear"}. For a plate-loaded machine put the plate sizes you see in "weights" and the machine's own starting weight in "start" if printed (else 0). If you can't read any number reply {"weights":[],"note":"why"}.`;
+function wPrompt(name) { return `This photo shows the weights of a gym machine used for "${name}". It is either a weight stack (numbered plates with a pin) or a plate-loaded machine. Read every weight number on the stack, top to bottom (in kg; if clearly lb, convert to kg and round to 0.5). If the stack has a small add-on weight (e.g. +1.25 or +2.5 kg) note it. Reply with JSON only: {"type":"stack" or "plates","weights":[5,10,15],"addon":0,"start":0,"note":"short remark if unclear"}. For a plate-loaded machine put the plate sizes you see in "weights" and the machine's own starting weight in "start" if printed (else 0). If you can't read any number reply {"weights":[],"note":"why"}.`; }
 // pick one or several photos (camera or library), read them all, merge the weights
 function pickPhotos(cb) { const inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*"; inp.multiple = true; inp.onchange = () => { const fs = [...(inp.files || [])]; if (fs.length) cb(fs); }; inp.click(); }
 async function readWeightPhotos(files, prompt, label) {
@@ -3635,8 +3645,6 @@ async function readWeightPhotos(files, prompt, label) {
   } finally { closeSheet(wait); }
   return out;
 }
-const r2 = x => Math.round(x * 100) / 100;
-const uniqSort = l => [...new Set(l.map(Number).filter(x => x > 0).map(r2))].sort((a, b) => a - b);
 function machineListFrom(o) { let l = uniqSort(o.stack); if (o.addon > 0) l = uniqSort([...l, ...l.map(x => x + o.addon)]); if (o.plates.length) l = uniqSort([...l, ...plateTotals(uniqSort(o.plates)).map(x => x + (o.start || 0))]); return l; }
 function wLogStart(id) {
   pickPhotos(async files => {
@@ -3646,31 +3654,48 @@ function wLogStart(id) {
     wLogReview(id, list, note, true);
   });
 }
-function wLogReview(id, list, note, fromPhoto) {
-  const cur = (S.prog[id] && S.prog[id].wList) || [];
-  wEditor({ title: EX(id).name, sub: "Machine weights", list: fromPhoto && list.length ? list : (list.length ? list : cur), note, prompt: wPrompt(EX(id).name), plates: true, onSave: l => { S.prog[id] = S.prog[id] || {}; S.prog[id].wList = l; S.prog[id].wSrc = fromPhoto ? "photo" : (S.prog[id].wSrc || "manual"); S.prog[id].wAt = Date.now(); delete S.prog[id].step; save(); toast(`${EX(id).name}: ${l.length} weights saved`); },
-    onClear: cur.length ? () => { delete S.prog[id].wList; delete S.prog[id].wSrc; save(); toast(`${EX(id).name}: back to the general machine settings`); } : null });
+function wLogReview(id, list, note, fromPhoto, mode) {
+  const p = S.prog[id] || {}, cur = p.wList || [];
+  mode = mode || (fromPhoto || list.length ? "list" : p.wMode || (cur.length ? "list" : eqFamily(id) === "db" ? "db" : plateLoaded(id) ? "plates" : "list"));
+  wEditor({ title: EX(id).name, sub: "Machine weights", machine: id, mode, sled: +p.sled || 0, list: list.length ? list : cur, note, prompt: wPrompt(EX(id).name), plates: true,
+    onSave: l => { P(id); Object.assign(S.prog[id], { wList: l, wSrc: fromPhoto ? "photo" : "manual", wAt: Date.now() }); delete S.prog[id].wMode; delete S.prog[id].step; save(); toast(`${EX(id).name}: ${l.length} weights saved`); },
+    onPlates: sled => { P(id); Object.assign(S.prog[id], { wMode: "plates", sled }); delete S.prog[id].wList; delete S.prog[id].wSrc; delete S.prog[id].step; save(); toast(`${EX(id).name}: uses your plates`); },
+    onDb: () => { P(id); S.prog[id].wMode = "db"; ["wList", "wSrc", "sled", "step"].forEach(k => delete S.prog[id][k]); save(); toast(`${EX(id).name}: uses your dumbbells`); },
+    onClear: cur.length || p.wMode ? () => { ["wList", "wSrc", "wMode", "sled"].forEach(k => delete S.prog[id][k]); save(); toast(`${EX(id).name}: back to the defaults`); } : null });
 }
 /* ---- clean table editor for a list of weights ---- */
-function wEditor({ title, sub = "", list = [], note = "", prompt, plates, onSave, onClear }) {
+function wEditor({ title, sub = "", list = [], note = "", prompt, plates, onSave, onClear, machine, mode = "list", sled = 0, onPlates, onDb }) {
   const sh = openSheet(sh => {
     if (!sh.st) return "";
     const st = sh.st, L = st.list, valid = uniqSort(L.map(x => parseFloat(String(x).replace(",", "."))));
+    const seg = st.machine ? `<div class="seg wedseg"><button class="${st.mode === "plates" ? "on" : ""}" data-a="wedMode" data-m="plates">🏋️ Plates</button><button class="${st.mode === "db" ? "on" : ""}" data-a="wedMode" data-m="db">💪 Dumbbells</button><button class="${st.mode === "list" ? "on" : ""}" data-a="wedMode" data-m="list">📋 Own list</button></div>` : "";
+    if (st.machine && st.mode === "db") { const g = dbGrid(), dl = g.list || (() => { const o = []; for (let x = g.min; x <= g.max + 1e-6 && o.length < 200; x = r2(x + g.step)) o.push(x); return o; })();
+      return `<div class="sheethead"><button class="navbtn" data-a="wedCancel">Cancel</button><div class="ttl ell">${esc(title)}</div><button class="navbtn" style="font-weight:600" data-a="wedSave">Save</button></div>
+      <div class="px">${seg}<div class="wedsub">Uses the dumbbells at your gym</div></div>
+      <div class="sec"><div class="group">${row({ t: "Your dumbbells", s: `${dl.length} weights · ${fmtKg(dl[0])}–${fmtKg(dl[dl.length - 1])} kg`, a: "wpEdit", d: { k: "db" }, chev: 1 })}</div><div class="secfoot">Change the dumbbells once on the Weights page — every dumbbell exercise follows.</div></div>
+      ${st.onClear ? `<div class="sec"><button class="btn gray" style="color:var(--red)" data-a="wedClear">Reset this exercise</button></div>` : ""}<div style="height:30px"></div>`; }
+    if (st.machine && st.mode === "plates") { const pl = gymPlates(), ws = uniqSort(plateTotals(pl).map(x => (+st.sled || 0) + 2 * x)), mx = ws.filter(x => x <= 400);
+      return `<div class="sheethead"><button class="navbtn" data-a="wedCancel">Cancel</button><div class="ttl ell">${esc(title)}</div><button class="navbtn" style="font-weight:600" data-a="wedSave">Save</button></div>
+      <div class="px">${seg}<div class="wedsub">Plate-loaded · same plates on both sides</div></div>
+      <div class="sec"><div class="group">${row({ t: "Your plates", s: pl.map(fmtKg).join(" · ") + " kg", a: "wpEdit", d: { k: "plates" }, chev: 1 })}${row({ t: "Machine's own weight", s: "Leave 0 to count only the plates", tail: `<input class="inl" data-sled="1" inputmode="decimal" value="${esc(fmtKg(+st.sled || 0))}" style="width:70px"><span class="v" style="margin-left:4px">kg</span>` })}</div></div>
+      <div class="sechead"><span>Weights you can load · ${mx.length}</span></div><div class="sec"><div class="card wedchips">${mx.slice(0, 40).map(x => `<span>${fmtKg(x)}</span>`).join("")}${mx.length > 40 ? `<span class="muted">… up to ${fmtKg(mx[mx.length - 1])}</span>` : ""}</div><div class="secfoot">During a workout, tap the plate line under the sets to see exactly what goes on each side.</div></div>
+      ${st.onClear ? `<div class="sec"><button class="btn gray" style="color:var(--red)" data-a="wedClear">Reset this machine</button></div>` : ""}<div style="height:30px"></div>`; }
     return `<div class="sheethead"><button class="navbtn" data-a="wedCancel">Cancel</button><div class="ttl ell">${esc(title)}</div><button class="navbtn" style="font-weight:600" data-a="wedSave">Save</button></div>
-    <div class="px"><div class="wedsub">${esc(sub)}${valid.length ? ` · <b>${valid.length}</b> weights · ${fmtKg(valid[0])}–${fmtKg(valid[valid.length - 1])} kg` : ""}</div>${st.note ? `<div class="wednote">${esc(st.note)}</div>` : ""}
+    <div class="px">${seg}<div class="wedsub">${esc(sub)}${valid.length ? ` · <b>${valid.length}</b> weights · ${fmtKg(valid[0])}–${fmtKg(valid[valid.length - 1])} kg` : ""}</div>${st.note ? `<div class="wednote">${esc(st.note)}</div>` : ""}
     <div class="wedacts"><button class="btn small gray" data-a="wedPhotos">📸 Add from photos</button>${plates ? `<button class="btn small gray" data-a="wedPlates">🏋️ From my plates</button>` : ""}</div></div>
     <div class="sec"><div class="group wedtable">${L.length ? L.map((x, i) => `<div class="row wedrow"><span class="wednum">${i + 1}</span><input class="wedin" data-wv="${i}" inputmode="decimal" value="${esc(x)}" placeholder="0"><span class="wedkg">kg</span><button class="wedx" data-a="wedDel" data-i="${i}" aria-label="Remove">✕</button></div>`).join("") : `<div class="empty" style="padding:22px">No weights yet — add photos or type them in.</div>`}
     <button class="row wedadd" data-a="wedAdd">＋ Add weight</button></div><div class="secfoot">Sorted lightest to heaviest when you save. Tap a number to change it.</div></div>
     ${st.onClear ? `<div class="sec"><button class="btn gray" style="color:var(--red)" data-a="wedClear">Remove these weights</button></div>` : ""}<div style="height:30px"></div>`;
   }, { cls: "full" });
-  sh.st = { list: list.map(fmtKg), note, prompt, onSave, onClear, plates };
+  sh.st = { list: list.map(fmtKg), note, prompt, onSave, onClear, plates, machine, mode, sled, onPlates, onDb };
   sh.refresh(); return sh;
 }
+document.addEventListener("input", e => { const el = e.target.closest && e.target.closest("[data-sled]"); if (!el) return; const sh = topSheet(); if (sh && sh.st && sh.st.machine) sh.st.sled = el.value; });
 document.addEventListener("input", e => { const el = e.target.closest && e.target.closest("[data-wv]"); if (!el) return; const sh = topSheet(); if (sh && sh.st && sh.st.list) sh.st.list[+el.dataset.wv] = el.value; });
 
 /* ---- Weights page: plates, dumbbells, kettlebells and every machine ---- */
-const routineExIds = () => [...new Set((S.routines || []).flatMap(r => (r.items || []).map(x => typeof x === "string" ? x : x && (x.exId || x.id))).filter(Boolean))];
-const isMachineEx = id => kindOf(id) === "w" && !["db", "bb", "ez", "kb"].includes(eqFamily(id));
+function routineExIds() { return [...new Set((S.routines || []).flatMap(r => (r.items || []).map(x => typeof x === "string" ? x : x && (x.exId || x.id))).filter(Boolean))]; }
+function isMachineEx(id) { return kindOf(id) === "w" && !["db", "bb", "ez", "kb"].includes(eqFamily(id)); }
 function weightsEdit(k, id) {
   const c = gymCfg();
   if (k === "plates") wEditor({ title: "Weight plates", sub: "Plates at your gym", list: gymPlates(), prompt: gymPrompt(GYM_SCAN.plates[1]), onSave: l => { c.plateList = l; c.plate = l[0]; save(); toast("Plates saved"); } });
@@ -3687,13 +3712,35 @@ SCR.weightsPage = () => {
     ${row({ ico: "spark", bg: "var(--blue)", t: "Dumbbells", s: c.dbList && c.dbList.length ? `${c.dbList.length} weights · ${rng(c.dbList)}` : `${fmtKg(GV("dbMin"))}–${fmtKg(GV("dbMax"))} kg in ${fmtKg(GV("dbStep"))} kg steps`, a: "wpEdit", d: { k: "db" }, chev: 1 })}
     ${row({ ico: "spark", bg: "var(--purple)", t: "Kettlebells", s: kb.length ? kb.map(fmtKg).join(" · ") + " kg" : "not set", a: "wpEdit", d: { k: "kb" }, chev: 1 })}
     ${row({ ico: "spark", bg: "var(--gray,#8e8e93)", t: "Bars & default steps", s: `Olympic bar ${fmtKg(S.settings.barWeight || 20)} kg · EZ ${fmtKg(GV("ez"))} kg`, a: "openGymEq", chev: 1 })}</div></div>`;
-  const done = Object.keys(S.prog).filter(id => S.prog[id] && S.prog[id].wList && S.prog[id].wList.length && LIB.has(id)).sort((a, b) => EX(a).name.localeCompare(EX(b).name));
+  const done = Object.keys(S.prog).filter(id => S.prog[id] && (S.prog[id].wMode || (S.prog[id].wList && S.prog[id].wList.length)) && LIB.has(id)).sort((a, b) => EX(a).name.localeCompare(EX(b).name));
   const src = { photo: "from photo", plates: "your plates", manual: "typed in" };
-  h += `<div class="sechead"><span>Machines · ${done.length}</span></div><div class="sec"><div class="group">${done.length ? done.map(id => { const l = S.prog[id].wList; return row({ lead: thumb(EX(id)), t: esc(EX(id).name), s: `${l.length} weights · ${rng(l)} · ${src[S.prog[id].wSrc] || "saved"}`, a: "wpEdit", d: { k: "mach", id }, chev: 1 }); }).join("") : `<div class="empty" style="padding:18px">No machine logged yet. Tap one below, or use 📸 in a workout.</div>`}</div></div>`;
+  h += `<div class="sechead"><span>Exercises with their own setup · ${done.length}</span></div><div class="sec"><div class="group">${done.length ? done.map(id => { const l = S.prog[id].wList; if (S.prog[id].wMode === "db") return row({ lead: thumb(EX(id)), t: esc(EX(id).name), s: "💪 Your dumbbells", a: "wpEdit", d: { k: "mach", id }, chev: 1 }); if (S.prog[id].wMode === "plates") { const pw = plateMachineWeights(id); return row({ lead: thumb(EX(id)), t: esc(EX(id).name), s: `🏋️ Your plates · up to ${fmtKg(pw[pw.length - 1])} kg${+S.prog[id].sled ? ` · machine ${fmtKg(+S.prog[id].sled)} kg` : ""}`, a: "wpEdit", d: { k: "mach", id }, chev: 1 }); } return row({ lead: thumb(EX(id)), t: esc(EX(id).name), s: `${l.length} weights · ${rng(l)} · ${src[S.prog[id].wSrc] || "saved"}`, a: "wpEdit", d: { k: "mach", id }, chev: 1 }); }).join("") : `<div class="empty" style="padding:18px">No machine logged yet. Tap one below, or use 📸 in a workout.</div>`}</div></div>`;
   const todo = routineExIds().filter(id => LIB.has(id) && isMachineEx(id) && !done.includes(id));
-  h += `<div class="sec"><div class="group">${row({ t: "＋ Add a machine", s: "Pick any machine or cable exercise and set its weights", a: "wpAdd", cls: "link" })}</div></div>`;
+  h += `<div class="sec"><div class="group">${row({ t: "＋ Add an exercise", s: "Machine, cable or dumbbell exercise — set which weights it uses", a: "wpAdd", cls: "link" })}</div></div>`;
   if (todo.length) h += `<div class="sechead"><span>Not set up yet</span></div><div class="sec"><div class="group">${todo.map(id => row({ lead: thumb(EX(id)), t: esc(EX(id).name), s: "using the general machine steps", a: "wpEdit", d: { k: "mach", id }, chev: 1 })).join("")}</div><div class="secfoot">Machines from your routines. Coach won't ask about them — set one up only if its suggestions are off.</div></div>`;
   return h;
 };
 
 try { ["gymRemind", "gymRemindSkip", "gymRemindAfter", "gymEqDone", "gymScanned"].forEach(k => delete S.settings[k]); } catch (e) { }
+
+/* ---- plate-mode machines + loading helper ---- */
+function plateMachineWeights(id) { const base = +(S.prog[id] && S.prog[id].sled) || 0; return uniqSort(plateTotals(gymPlates()).map(x => base + 2 * x)).filter(x => x <= 400); };
+function loadSheet(ei) {
+  const ae = S.active && S.active.exercises[ei]; if (!ae) return;
+  const id = ae.exId, base = plateBase(id), isBar = EX(id).equipment === "Barbell";
+  openSheet(() => {
+    const sets = ae.sets.map((x, i) => ({ i, w: +(x.w || x.phW) || 0, done: x.done, wu: !isW(x) })).filter(x => x.w > 0);
+    const top = sets.reduce((m, x) => Math.max(m, x.w), 0), rt = platesFor(top, base), grab = {};
+    rt.out.forEach(kg => grab[kg] = (grab[kg] || 0) + 2);
+    const nxt = sets.find(x => !x.done) || sets[sets.length - 1];
+    const rn = nxt ? platesFor(nxt.w, base) : null;
+    return `<div class="grab"></div><div class="sheethead"><span style="width:60px"></span><div class="ttl ell">${esc(EX(id).name)}</div><button class="navbtn bold" data-a="closeSheet">Done</button></div>
+    ${rn ? `<div class="sec center"><div class="loadnext">${nxt.done ? "Last set" : "Next set"} · <b>${fmtKg(nxt.w)} kg</b></div><div class="card">${plateSVG(rn.out, base)}</div><div class="loadside">${rn.out.length ? `Each side: ${plateChips(rn.out)}` : "No plates"}${rn.ok ? "" : ` <span style="color:var(--orange)">· ${fmtKg(rn.rest)} kg short per side</span>`}</div></div>` : ""}
+    <div class="sechead"><span>Every set</span></div><div class="sec"><div class="group">${sets.map(x => { const r = platesFor(x.w, base); return `<div class="row loadrow ${x.done ? "dimrow" : ""}"><span class="wednum">${x.wu ? "W" : x.i + 1 - ae.sets.slice(0, x.i).filter(y => !isW(y)).length}</span><b class="loadw">${fmtKg(x.w)}</b><span class="loadchips">${r.out.length ? plateChips(r.out) : `<span class="muted">—</span>`}</span></div>`; }).join("") || `<div class="empty" style="padding:16px">Enter a weight first.</div>`}</div><div class="secfoot">Plates shown for one side — put the same on the other side.</div></div>
+    ${top ? `<div class="sechead"><span>Grab for your heaviest set · ${fmtKg(top)} kg</span></div><div class="sec"><div class="group">${Object.entries(grab).sort((a, b) => b[0] - a[0]).map(([kg, n]) => row({ lead: plateChips([+kg]), t: `${n} × ${fmtKg(+kg)} kg`, v: `${n / 2} each side` })).join("") || row({ t: "No plates needed" })}</div><div class="secfoot">${isBar ? `Bar ${fmtKg(base)} kg` : base ? `Machine counts as ${fmtKg(base)} kg` : "Machine's own weight not counted"} · your plates: ${gymPlates().map(fmtKg).join(", ")} kg</div></div>` : ""}<div style="height:24px"></div>`;
+  }, { cls: "half" });
+}
+// one-time: machines set up from plates earlier now follow your plates live
+try { Object.values(S.prog || {}).forEach(p => { if (p && p.wSrc === "plates") { p.wMode = "plates"; delete p.wList; delete p.wSrc; } }); } catch (e) { }
+
+try { Object.keys(S.prog || {}).forEach(id => { const p = S.prog[id]; if (p && p.sets == null) { const keep = { ...p }; delete S.prog[id]; Object.assign(P(id), keep); } }); save(); rerender(); } catch (e) { }

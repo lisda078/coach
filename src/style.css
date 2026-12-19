@@ -558,3 +558,6 @@ body:not(.in-sheet) .rest{bottom:calc(66px + var(--safe-b))}
 .wedrow{display:flex;align-items:center;gap:10px;min-height:48px}.wednum{width:26px;color:var(--sub);font-variant-numeric:tabular-nums;font-size:14px;text-align:right}
 .wedin{flex:1;min-width:0;border:0;background:none;color:var(--text);font-size:20px;font-weight:600;font-variant-numeric:tabular-nums;outline:none;padding:6px 0}.wedkg{color:var(--sub);font-size:15px}
 .wedx{flex:none;width:30px;height:30px;border:0;border-radius:50%;background:rgba(120,120,128,.2);color:var(--sub);font-size:13px;padding:0}.wedadd{color:var(--blue,#0a84ff);font-weight:600;justify-content:center;width:100%;border:0;background:none;min-height:48px}
+.wedseg{margin:2px 0 10px}.wedchips{display:flex;flex-wrap:wrap;gap:6px}.wedchips span{padding:4px 9px;border-radius:8px;background:rgba(120,120,128,.16);font-size:14px;font-variant-numeric:tabular-nums}.wedchips span.muted{background:none}
+.platemore{margin-left:auto;color:var(--blue,#0a84ff);font-weight:600}.loadnext{font-size:17px;margin-bottom:8px}.loadside{margin-top:8px;display:flex;gap:5px;align-items:center;justify-content:center;flex-wrap:wrap}
+.loadrow{display:flex;align-items:center;gap:10px;min-height:44px}.loadw{width:58px;font-variant-numeric:tabular-nums}.loadchips{display:flex;gap:4px;flex-wrap:wrap}
