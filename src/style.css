@@ -17,7 +17,7 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 /* native-app feel: no text selection / Copy-Look Up popup except where you type */
 html,body,body *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-input,textarea,[contenteditable],input *,textarea *,.selectable,.selectable *{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+input,textarea,[contenteditable],input *,textarea *{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
 img{-webkit-user-drag:none}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
   font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Helvetica Neue",Arial,sans-serif;
@@ -285,14 +285,10 @@ textarea.note{width:100%;border:0;background:var(--card);border-radius:var(--r);
 .mealtot span{font-size:12px;color:var(--sub)}
 
 .addchip{height:32px;padding:0 16px;border-radius:16px;background:var(--blue);color:#fff;font-weight:600;font-size:15px;flex:none}
-.addedchip{width:32px;height:32px;border-radius:16px;background:rgba(48,209,88,.18);color:var(--green);display:grid;place-items:center;flex:none}
-.addedchip svg{width:16px;height:16px}
 
 .seg.seg3{display:grid;grid-template-columns:repeat(3,1fr);gap:2px}
 .seg.seg3 button{font-size:14px;padding:7px 4px}
 
-.minibtn{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 16px;border-radius:17px;background:var(--fill);color:var(--blue);font-size:15px;font-weight:600}
-.minibtn svg{width:14px;height:14px}
 .rcompact{min-height:0;padding-top:8px;padding-bottom:8px}
 .rcompact .t{font-size:16px}
 .rcompact .s{font-size:13px}
@@ -350,8 +346,6 @@ textarea.note{width:100%;border:0;background:var(--card);border-radius:var(--r);
 @keyframes tin{from{transform:translate(-50%,-140%)}}
 
 /* workout */
-.wtop{display:flex;align-items:center;justify-content:space-between;padding:0 16px 12px}
-.wtimer{font-size:15px;color:var(--sub);font-variant-numeric:tabular-nums}
 .excard{background:var(--card);border-radius:16px;margin:0 16px 14px;padding:12px 0 8px}
 .exhead{display:flex;align-items:center;gap:10px;padding:0 12px 8px 16px}
 .exhead .n{font-size:17px;font-weight:600;color:var(--blue);flex:1;min-width:0}
@@ -543,7 +537,6 @@ ol.steps li+li{margin-top:6px}
 .view{overscroll-behavior-y:contain}
 .pagecol{border-bottom:.5px solid var(--sep)}
 .pagecol:last-child{border-bottom:0}
-.pagecol .pcl{font-weight:600;padding:12px 16px 0}
 .accents.sm{gap:10px;padding:10px 16px 14px}
 .accents.sm button{width:30px;height:30px}
 .accents button.same{background:var(--fill);color:var(--sub);font-weight:700;font-size:16px}
