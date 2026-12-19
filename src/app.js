@@ -1658,11 +1658,13 @@ function recoveryCard(day) {
   const now = Date.now(), groups = Object.entries(last).filter(([m]) => !/cardio/i.test(m)).sort((a, b) => b[1] - a[1]);
   if (!groups.length) return "";
   const pw = planWeek(), next = pw.next, nextMus = next ? [...new Set(next.items.map(i => EX(i).muscle))] : [];
-  const status = ts => { const h = (now - ts) / 36e5; return h < 48 ? ["recovering", "orange"] : h < 72 ? ["almost ready", "yellow"] : ["ready", "green"]; };
-  const ago = ts => { const d = Math.round((now - ts) / 864e5); return d <= 0 ? "today" : d === 1 ? "yesterday" : `${d} days ago`; };
-  let h = `<div class="sechead"><span>Rest day · recovery</span></div><div class="sec"><div class="group">${groups.slice(0, 8).map(([m, ts]) => { const [s, c] = status(ts); return `<div class="row"><span class="dot" style="background:var(--${c})"></span><div class="grow"><div class="t">${esc(m)}</div><div class="s">trained ${ago(ts)}</div></div><span class="v" style="color:var(--${c})">${s}</span></div>`; }).join("")}</div>`;
-  if (next) { const notReady = nextMus.filter(m => last[m] && now - last[m] < 48 * 36e5); h += `<div class="secfoot">Next session: <b>${esc(next.name)}</b> (${esc(nextMus.slice(0, 4).join(", "))})${notReady.length ? ` — ${esc(notReady.join(", "))} still recovering, so take today off and go tomorrow.` : " — those muscles are ready when you are."}</div>`; }
-  return h + `</div>`;
+  const col = ts => { const h = (now - ts) / 36e5; return h < 48 ? "orange" : h < 72 ? "yellow" : "green"; };
+  const ago = ts => { const d = Math.round((now - ts) / 864e5); return d <= 0 ? "today" : d + "d"; };
+  // one compact card: what's next on top, every muscle as a small coloured chip (orange = recovering, yellow = almost, green = ready)
+  const notReady = nextMus.filter(m => !/cardio/i.test(m) && last[m] && now - last[m] < 48 * 36e5);
+  const top = next ? `<div class="rnext"><b>Next: ${esc(next.name)}</b><span>${notReady.length ? `${esc(notReady.join(", "))} still recovering → tomorrow` : "all its muscles are ready"}</span></div>` : "";
+  const chips = groups.map(([m, ts]) => `<span class="rchip"><i style="background:var(--${col(ts)})"></i>${esc(m)}<em>${ago(ts)}</em></span>`).join("");
+  return `<div class="sechead"><span>Rest day · recovery</span></div><div class="sec"><div class="group rcard">${top}<div class="rchips">${chips}</div></div></div>`;
 }
 
 /* ---- recap: each exercise compared with the previous time you did it ---- */

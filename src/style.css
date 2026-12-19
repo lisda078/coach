@@ -567,3 +567,11 @@ body:not(.in-sheet) .rest{bottom:calc(66px + var(--safe-b))}
 .weekdots span.next{background:var(--blue);color:#fff}
 .ednum{width:22px;flex:none;color:var(--sub);font-size:13px;text-align:center;font-variant-numeric:tabular-nums}.subrow{padding-left:34px}.subrow .ico{transform:scale(.85)}
 .edrow .t{white-space:normal;line-height:1.25}.edrow .s{white-space:normal;line-height:1.25}.edrow .navbtn.tight{padding:0 2px;min-width:26px}
+
+.rcard{padding:12px 14px}
+.rnext{display:flex;flex-direction:column;gap:2px;margin-bottom:10px;font-size:15px}
+.rnext span{color:var(--sub);font-size:13px}
+.rchips{display:flex;flex-wrap:wrap;gap:6px}
+.rchip{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:99px;background:var(--fill);font-size:13px}
+.rchip i{width:8px;height:8px;border-radius:50%;display:inline-block}
+.rchip em{font-style:normal;color:var(--sub);font-size:12px}
