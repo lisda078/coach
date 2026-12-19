@@ -3168,7 +3168,8 @@ function shopItems() {
   (S.savedMeals || []).forEach(m => { const n = +counts[m.id] || 0; if (!n) return; const sv = Math.max(1, +m.servings || 1);
     (m.items || []).forEach(i => { const f = (i.fid && foods.find(x => x.id === i.fid)) || foods.find(x => low(x.name) === low(i.name));
       const name = i.flex ? "Vegetables (your pick)" : f ? f.name : i.name, key = low(name);
-      const o = agg[key] = agg[key] || { name, g: 0, ml: unitOf(f || i) === "ml", pack: f && +f.pack > 0 ? +f.pack : 0, mine: !!f, uses: new Set() };
+      const o = agg[key] = agg[key] || { name, g: 0, ml: unitOf(f || i) === "ml", pack: f && +f.pack > 0 ? +f.pack : 0, mine: !!f, uses: new Set(), pic: null };
+      if (!o.pic && !i.flex) { const src = (f && (f.photo || f.img)) ? f : (i.photo || i.img) ? i : null; if (src) o.pic = { photo: src.photo, img: src.img, emoji: src.emoji, name }; }
       o.g += (+i.grams || 0) * n / sv; o.uses.add(m.name); }); });
   return Object.values(agg).filter(o => o.g > 0).sort((a, b) => b.mine - a.mine || b.g - a.g);
 }
@@ -3182,7 +3183,7 @@ SCR.shop = () => {
   if (!meals.length) return h + `<div class="sec"><div class="card muted" style="font-size:15px">Save your usual meals first (Food → a meal → “Save this meal”). The list is then worked out for the whole week.</div></div>`;
   const items = shopItems(), extra = sh.extra;
   h += `<div class="sechead"><span>To buy</span>${items.length || extra.length ? `<button data-a="shopCopy">Copy list</button>` : ""}</div><div class="sec"><div class="group">`;
-  h += items.map(o => `<button class="row shopi ${sh.ticks[o.name] ? "got" : ""}" data-a="shopTick" data-n="${esc(o.name)}"><span class="chk">${sh.ticks[o.name] ? IC.check : ""}</span>${foodThumb({ name: o.name }, 28)}<div class="grow"><div class="t ell">${esc(o.name)}</div><div class="s ell">${o.pack ? `${fmtG(o.g, o.ml)} needed · ` : ""}${esc([...o.uses].join(", "))}</div></div><span class="v">${shopQty(o)}</span></button>`).join("");
+  h += items.map(o => `<button class="row shopi ${sh.ticks[o.name] ? "got" : ""}" data-a="shopTick" data-n="${esc(o.name)}"><span class="chk">${sh.ticks[o.name] ? IC.check : ""}</span>${foodThumb(o.pic || { name: o.name }, 36)}<div class="grow"><div class="t ell">${esc(o.name)}</div><div class="s ell">${o.pack ? `${fmtG(o.g, o.ml)} needed · ` : ""}${esc([...o.uses].join(", "))}</div></div><span class="v">${shopQty(o)}</span></button>`).join("");
   h += extra.map((x, i) => `<button class="row shopi ${sh.ticks["x:" + x] ? "got" : ""}" data-a="shopTick" data-n="${esc("x:" + x)}"><span class="chk">${sh.ticks["x:" + x] ? IC.check : ""}</span><div class="grow"><div class="t ell">${esc(x)}</div></div><span class="v" data-a="shopDelX" data-i="${i}" style="color:var(--red)">✕</span></button>`).join("");
   if (!items.length && !extra.length) h += `<div class="empty">Nothing planned for that week.</div>`;
   h += row({ t: "Add something else", a: "shopAddX", cls: "link" }) + `</div><div class="secfoot">Packs are counted from the pack size of your scanned foods. Amounts are as you weigh them — cooked rice and pasta weigh about 2.5× dry, so buy about 40% of the cooked amount dry.</div></div>`;
