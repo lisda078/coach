@@ -2070,7 +2070,9 @@ async function syncGist(manual) {
       seen.push(`${fn}: ${String(txt || "").slice(0, 140)}`);
       const day = dayFromText(fn) || dayFromText(txt) || (/health/i.test(fn) ? gistDay : null); if (!day) continue;
       const d = parseHealth(txt || ""); if (!d) continue;
-      S.health[day] = { ...(S.health[day] || {}), ...d, src: "watch", at: Date.now() }; n++;
+      // steps and calories only grow during a day: if two files land on the same day (an old one, an undated one), keep the bigger count
+      const prev = S.health[day] || {}; if (prev.src === "watch") ["steps", "active"].forEach(k => { if (prev[k] > (d[k] ?? -1)) d[k] = prev[k]; });
+      S.health[day] = { ...prev, ...d, src: "watch", at: Date.now() }; n++;
       if (day < addDays(dkey(), -21)) old.push(fn);
     }
     lastSeen = seen;
