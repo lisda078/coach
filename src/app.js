@@ -2074,6 +2074,8 @@ async function syncGist(manual) {
       const prev = S.health[day] || {}; if (prev.src === "watch") ["steps", "active"].forEach(k => { if (prev[k] > (d[k] ?? -1)) d[k] = prev[k]; });
       S.health[day] = { ...prev, ...d, src: "watch", at: Date.now() }; n++;
       if (day < addDays(dkey(), -21)) old.push(fn);
+      // tidy up: files from older Shortcut versions (no date, or another date format) are read once, then removed
+      else if (/^health/i.test(fn) && !/^health-\d{4}-\d{2}-\d{2}\.txt$/.test(fn)) old.push(fn);
     }
     lastSeen = seen;
     S.settings.lastSync = Date.now(); S.settings.syncErr = ""; save();
