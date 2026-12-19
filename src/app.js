@@ -190,6 +190,7 @@ const GV = k => gymCfg()[k] ?? GYM_DEF[k];
 function eqFamily(id) { const q = (EX(id).equipment || "").toLowerCase(); return /dumbbell/.test(q) ? "db" : /e-?z/.test(q) ? "ez" : /barbell/.test(q) ? "bb" : /kettle/.test(q) ? "kb" : /cable/.test(q) ? "cable" : /machine|smith|lever|sled/.test(q) ? "mach" : null; }
 function weightGrid(id) {
   const p = S.prog[id];
+  if (p && Array.isArray(p.wList) && p.wList.length) return { list: p.wList };
   if (p && p.step > 0) return { min: p.stepMin ?? p.step, step: p.step, max: 999 };
   switch (eqFamily(id)) {
     case "db": return gymCfg().dbList && gymCfg().dbList.length ? { list: gymCfg().dbList } : { min: GV("dbMin"), step: GV("dbStep"), max: GV("dbMax") };
@@ -1211,7 +1212,7 @@ function wkHTML() {
     const e = EX(ae.exId), p = P(ae.exId);
     const ssi = ssInfo(a.exercises, ei);
     h += `<div class="excard" ${ssi ? `style="box-shadow:inset 4px 0 0 ${ssi.color}"` : ""}>${ssi ? `<div class="sslabel" style="color:${ssi.color}">${ssi.label}${ssi.last ? " · rest after this one" : " · go straight to the next"}</div>` : ""}<div class="exhead">${thumb(e)}<button class="n" style="text-align:left" data-a="exInfo" data-id="${esc(e.id)}"><div class="ell">${esc(e.name)}</div><div class="tgt">${kindOf(e.id) === "cardio" ? "minutes & distance" : kindOf(e.id) === "time" ? `${p.sets} holds · rest ${fmtDur(Math.min(p.rest, 60) * 1000)}` : `${p.sets} × ${p.min}–${p.max} reps · rest ${fmtDur(p.rest * 1000)}`}${S.exNotes[e.id] ? " · 📝" : ""}</div></button><button class="more" data-a="exMenu" data-e="${ei}">${IC.more}</button></div>`;
-    h += coachBanner(ae, ei) + setsTable(ae, ei) + plateLine(ae, ei) + feelLine(ae, ei);
+    h += wLogChip(ae) + coachBanner(ae, ei) + setsTable(ae, ei) + plateLine(ae, ei) + feelLine(ae, ei);
     h += `<button class="addset" data-a="addSet" data-e="${ei}">+ Add set</button><input class="exnote" data-i="aeNote" data-e="${ei}" value="${esc(ae.note)}" placeholder="${S.exNotes[e.id] ? "📝 " + esc(S.exNotes[e.id]).slice(0, 60) : "Add a note…"}"></div>`;
   });
   h += `<div class="sec"><button class="btn gray" data-a="wkAddEx">${IC.plus}Add exercises</button></div><div class="sec"><button class="btn red" data-a="cancelWk">Cancel workout</button></div>`;
@@ -2235,6 +2236,8 @@ const A = {
     if (a.i === 1) { g.kcalGoal = r.gym; g.restDrop = Math.max(0, r.gym - r.off); g.proteinGoal = Math.round(r.bw * 2); save(); rerender(); toast(`Goal set: ${fmtN(r.gym)} kcal gym days · ${fmtN(r.off)} rest days`); }
   },
   sugHide: d => { const day = foodDay; S.sugHide = S.sugHide || {}; Object.keys(S.sugHide).forEach(k => { if (k < addDays(dkey(), -7)) delete S.sugHide[k]; }); (S.sugHide[day] = S.sugHide[day] || []).push(d.id); save(); rerender(); toastUndo("Hidden for today", () => { S.sugHide[day] = (S.sugHide[day] || []).filter(x => x !== d.id); save(); rerender(); }); },
+  wLog: d => wLogStart(d.id),
+  wLogLater: d => { S.wLogSkip = S.wLogSkip || {}; S.wLogSkip[d.id] = dkey(); save(); rerender(); },
   refreshFood: () => { const r = refreshDayFood(foodDay); toast(r.changed ? `${r.changed} item${r.changed > 1 ? "s" : ""} updated · ${fmtN(r.before)} → ${fmtN(r.after)} kcal` : "Everything already matches your foods"); rerender(); },
   async copyDayMenu() {
     const days = Array.from({ length: 14 }, (_, i) => addDays(foodDay, -(i + 1))).filter(x => (S.meals[x] || []).length).slice(0, 8);
@@ -2394,8 +2397,9 @@ const A = {
   async exMenu(d) {
     const i = +d.e, ae = S.active.exercises[i];
     const hasW = ae.sets.some(s => s.wu), wk = (ae.sets.find(s => isW(s) && !s.done) || ae.sets.filter(isW).pop() || {}).w;
-    const k = await actionSheet(EX(ae.exId).name, [{ t: "Demo & how-to" }, { t: "Remove last set" }, { t: "Move up" }, { t: "Move down" }, { t: hasW ? "Remove warm-up sets" : "Add warm-up sets" }, { t: "Plate calculator" }, { t: "Swap exercise (machine busy?)" }, { t: ae.ss ? "Remove from superset" : i < S.active.exercises.length - 1 ? "Superset with next exercise" : "Superset (needs an exercise below)" }, { t: "Remove exercise", d: true }]);
+    const k = await actionSheet(EX(ae.exId).name, [{ t: "Demo & how-to" }, { t: "Remove last set" }, { t: "Move up" }, { t: "Move down" }, { t: hasW ? "Remove warm-up sets" : "Add warm-up sets" }, { t: "Plate calculator" }, { t: "Swap exercise (machine busy?)" }, { t: ae.ss ? "Remove from superset" : i < S.active.exercises.length - 1 ? "Superset with next exercise" : "Superset (needs an exercise below)" }, { t: S.prog[ae.exId] && S.prog[ae.exId].wList ? "Machine weights (edit / rescan)" : "Log machine weights (photo)" }, { t: "Remove exercise", d: true }]);
     const L = S.active.exercises;
+    if (k === 8) { wLogStart(ae.exId); return; }
     if (k === 4) { if (hasW) ae.sets = ae.sets.filter(s => isW(s) || s.done); else { const ws = warmupSets(ae.exId, wk, true); if (!ws.length) toast(+wk > 0 ? "Too light for warm-up sets" : "Enter a working weight first"); else toast(`Added ${ws.length} warm-up sets`); ae.sets = [...ws, ...ae.sets]; } }
     if (k === 5) plateSheet(+wk || 60);
     if (k === 0) exInfoSheet(ae.exId);
@@ -2404,7 +2408,7 @@ const A = {
     if (k === 3 && i < L.length - 1) [L[i + 1], L[i]] = [L[i], L[i + 1]];
     if (k === 6) { swapSheet(i); return; }
     if (k === 7) { if (ae.ss) { const g = ae.ss; ae.ss = null; const left = L.filter(x => x.ss === g); if (left.length < 2) left.forEach(x => x.ss = null); } else if (i < L.length - 1) { const g = L[i + 1].ss || ae.ss || uid(); ae.ss = g; L[i + 1].ss = g; toast("Superset made — rest only after the second exercise"); } }
-    if (k === 8) { const g = ae.ss; L.splice(i, 1); if (g) { const left = L.filter(x => x.ss === g); if (left.length < 2) left.forEach(x => x.ss = null); } }
+    if (k === 9) { const g = ae.ss; L.splice(i, 1); if (g) { const left = L.filter(x => x.ss === g); if (left.length < 2) left.forEach(x => x.ss = null); } }
     save(); wkSheet.refresh();
   },
   wkAddEx: () => openPicker(ids => { ids.forEach(id => S.active.exercises.push(makeActiveExercise(id))); save(); wkSheet && wkSheet.refresh(); }),
@@ -3658,4 +3662,43 @@ function goalCalc() {
     routineMeals().filter(m => menuOf(m) === mid0.id).forEach(m => { if (seen.has(m.slot)) return; seen.add(m.slot); const x = mealTotals(m), sv = Math.max(1, +m.servings || 1); t.k += x.k / sv; t.p += x.p / sv; t.c += x.c / sv; t.f += x.f / sv; });
     if (seen.size) plan = t; } catch (e) { }
   return { bw, rest: rnd(rest), gymActive: rnd(gymActive), offActive: rnd(offActive), mid, gym: rnd(rest + gymActive + mid), off: rnd(rest + offActive + mid), plan, planName, src };
+}
+
+/* ---- per-exercise weights from a photo (machine stack, cable, plate-loaded) ---- */
+function wLogChip(ae) {
+  const id = ae.exId, k = kindOf(id), fam = eqFamily(id), p = S.prog[id];
+  if (k !== "w" || ["db", "bb", "ez", "kb"].includes(fam) || (p && p.wList && p.wList.length) || (S.wLogSkip || {})[id] === dkey()) return "";
+  return `<div class="wlog"><button class="wlogbtn" data-a="wLog" data-id="${esc(id)}">📸 Log weights · ${esc(EX(id).name)}</button><button class="wlogx" data-a="wLogLater" data-id="${esc(id)}" aria-label="Not today">✕</button></div>`;
+}
+const wPrompt = name => `This photo shows the weights of a gym machine used for "${name}". It is either a weight stack (numbered plates with a pin) or a plate-loaded machine. Read every weight number on the stack, top to bottom (in kg; if clearly lb, convert to kg and round to 0.5). If the stack has a small add-on weight (e.g. +1.25 or +2.5 kg) note it. Reply with JSON only: {"type":"stack" or "plates","weights":[5,10,15],"addon":0,"start":0,"note":"short remark if unclear"}. For a plate-loaded machine put the plate sizes you see in "weights" and the machine's own starting weight in "start" if printed (else 0). If you can't read any number reply {"weights":[],"note":"why"}.`;
+function wFromPlates(plates, start = 0) {
+  // every total reachable by loading the same plates on both sides, up to 300 kg
+  const ps = [...new Set(plates.filter(x => x > 0))].sort((a, b) => b - a); if (!ps.length) return [];
+  const sums = new Set([0]); ps.forEach(pl => { [...sums].forEach(x => { for (let n = 1; n <= 6; n++) { const v = r1(x + pl * n); if (v <= 150) sums.add(v); } }); });
+  return [...sums].map(x => r1(start + 2 * x)).filter(x => x > 0).sort((a, b) => a - b);
+}
+function wLogStart(id) {
+  const inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*";
+  inp.onchange = async () => {
+    const f = inp.files && inp.files[0]; if (!f) return;
+    const name = EX(id).name, wait = openSheet(() => `<div class="grab"></div><div class="empty"><div class="spinner"></div><br>Reading the weights of ${esc(name)}…</div>`, { cls: "half" });
+    let list = [], note = "";
+    try {
+      const img = await fileToJpeg(f, 1600), o = await analyzeFood(img, wPrompt(name)); closeSheet(wait);
+      const ws = (o.weights || []).map(Number).filter(x => x > 0); note = o.note || "";
+      if (o.type === "plates") { list = wFromPlates(ws, +o.start || 0); note = `Plate-loaded: plates ${ws.map(fmtKg).join(", ")} kg${+o.start ? `, machine ${fmtKg(+o.start)} kg` : ""}. ${note}`; }
+      else { list = [...new Set(ws)].sort((a, b) => a - b); if (+o.addon > 0) list = [...new Set([...list, ...list.map(x => r1(x + +o.addon))])].sort((a, b) => a - b); }
+    } catch (e) { closeSheet(wait); if (e.message === "NOKEY") { alertBox({ title: "AI key needed", msg: "Add your AI key in Settings first (the same one the meal scan uses) — or type the weights in." }); } note = e.message === "NOKEY" ? "" : "Couldn't read the photo — type the weights in."; }
+    wLogReview(id, list, note);
+  };
+  inp.click();
+}
+async function wLogReview(id, list, note) {
+  const name = EX(id).name, cur = (S.prog[id] && S.prog[id].wList) || [];
+  const r = await alertBox({ title: `Weights · ${name}`, msg: `${list.length ? `Found ${list.length} weights. Fix any mistakes, then save.` : "No weights read — type them in."}${note ? `<br><br><i>${esc(note)}</i>` : ""}<br><br><span style="opacity:.7">Separate with commas, e.g. 5, 10, 15, 20</span>`, input: { value: (list.length ? list : cur).map(fmtKg).join(", "), mode: "text", ph: "5, 10, 15, 20, 25" }, buttons: [{ t: "Cancel" }, { t: "Save", b: true }] });
+  if (r.i !== 1) return;
+  const l = [...new Set(String(r.v || "").split(/[;\s]+/).map(t => t.replace(/,+$/, "")).flatMap(t => /^\d+,\d$/.test(t) ? [t.replace(",", ".")] : t.split(",")).map(x => parseFloat(x)).filter(x => x > 0))].sort((a, b) => a - b);
+  if (!l.length) { toast("No weights saved"); return; }
+  S.prog[id] = S.prog[id] || {}; S.prog[id].wList = l; S.prog[id].wAt = Date.now(); delete S.prog[id].step; save(); rerender();
+  toast(`${name}: ${l.length} weights saved (${fmtKg(l[0])}–${fmtKg(l[l.length - 1])} kg)`);
 }
