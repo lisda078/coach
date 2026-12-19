@@ -1793,7 +1793,7 @@ function focusHTML() {
     return h + `<div class="fbody"><div class="flabel">REST</div><div class="frest" id="fRestT">${fmtDur(left + 999)}</div><div class="fbar"><i id="fRestBar" style="width:${left / 1000 / rest.total * 100}%"></i></div>
       <div class="frow"><button class="fpill" data-a="restAdj" data-d="-15">−15 s</button><button class="fpill" data-a="restAdj" data-d="15">+15 s</button></div>
       ${rest.set && !rest.set.wu ? `<div class="fprev" style="margin-top:6px">Reps left in the tank?</div><div class="frow">${[0, 1, 2, 3, 4].map(v => `<button class="fpill rir ${rest.set.rir === v ? "on" : ""}" data-a="focusRir" data-v="${v}">${v === 4 ? "4+" : v}</button>`).join("")}</div>` : ""}
-      ${c ? `<div class="fnext">Next: <b>${esc(EX(c.ae.exId).name)}</b><br>${c.s.wu ? "Warm-up · " : ""}${c.s.w !== "" ? esc(LD(c.ae.exId, c.s.w)) + " × " : ""}${esc(c.s.r || c.s.ph || "")}</div>` : ""}
+      ${c ? `<div class="fnext">Next: <b>${esc(EX(c.ae.exId).name)}</b><br>${c.s.wu ? "Warm-up · " : ""}${c.s.w !== "" ? esc(LD(c.ae.exId, c.s.w)) + " × " : ""}${esc(c.s.r || c.s.ph || "")}${miniPlates(c.ae.exId, +(c.s.w || c.s.phW))}</div>` : ""}
       <button class="fdone" data-a="restSkip">Skip rest</button></div>`;
   }
   const c = focusCur();
@@ -1806,7 +1806,7 @@ function focusHTML() {
   if (kd === "cardio" || kd === "time") mid = `<div class="fname" style="margin-top:30px">${kd === "time" ? `Hold ${esc(s.sec || s.ph || 30)} s` : "Cardio"}</div>`;
   else { focusFill(c); mid = `
     <div class="fnum"><button data-a="focusAdj" data-f="w" data-d="-1">−</button><div><b>${esc(fmtKg(+s.w || 0))}</b><span>${kd === "bw" ? "extra kg" : "kg"}</span></div><button data-a="focusAdj" data-f="w" data-d="1">+</button></div>
-    <div class="fnum"><button data-a="focusAdj" data-f="r" data-d="-1">−</button><div><b>${esc(s.r)}</b><span>reps</span></div><button data-a="focusAdj" data-f="r" data-d="1">+</button></div>`; }
+    ${miniPlates(ae.exId, +s.w)}<div class="fnum"><button data-a="focusAdj" data-f="r" data-d="-1">−</button><div><b>${esc(s.r)}</b><span>reps</span></div><button data-a="focusAdj" data-f="r" data-d="1">+</button></div>`; }
   const after = (() => { const n = ae.sets.slice(si + 1).find(x => !x.done); if (n) return `then ${n.wu ? "warm-up" : "set"} at ${esc(LD(ae.exId, n.w !== "" ? n.w : s.w))}`; const nx = a.exercises.slice(ei + 1).find(x => x.sets.some(y => !y.done)); return nx ? `then ${esc(EX(nx.exId).name)}` : "last set of the workout 💪"; })();
   return h + `<div class="fbody"><div class="flabel">${label.toUpperCase()}</div><div class="fname">${esc(e.name)}</div>
     ${pv ? `<div class="fprev">Last time: ${esc(fmtKg(+pv.w || 0))} kg × ${esc(pv.r)}</div>` : `<div class="fprev">&nbsp;</div>`}
@@ -3744,3 +3744,13 @@ function loadSheet(ei) {
 try { Object.values(S.prog || {}).forEach(p => { if (p && p.wSrc === "plates") { p.wMode = "plates"; delete p.wList; delete p.wSrc; } }); } catch (e) { }
 
 try { Object.keys(S.prog || {}).forEach(id => { const p = S.prog[id]; if (p && p.sets == null) { const keep = { ...p }; delete S.prog[id]; Object.assign(P(id), keep); } }); save(); rerender(); } catch (e) { }
+
+// small one-side plate picture for focus mode: sleeve + coloured plates + "each side"
+function miniPlates(id, w) {
+  const base = plateBase(id); if (base == null || !(w > 0)) return "";
+  const r = platesFor(w, base); if (!r.out.length) return `<div class="fplates"><span>no plates</span></div>`;
+  let x = 14, g = `<rect x="0" y="15" width="${Math.max(60, 20 + r.out.length * 13)}" height="6" rx="3" fill="#8e8e93"/><rect x="8" y="9" width="5" height="18" rx="2" fill="#6e6e73"/>`;
+  r.out.forEach(kg => { const h = kg >= 20 ? 34 : kg >= 15 ? 30 : kg >= 10 ? 26 : kg >= 5 ? 20 : kg >= 2.5 ? 16 : 12, wd = kg >= 10 ? 10 : 7; g += `<rect x="${x}" y="${18 - h / 2}" width="${wd}" height="${h}" rx="2" fill="${plateColor(kg)}" stroke="rgba(0,0,0,.3)" stroke-width=".5"/>`; x += wd + 2; });
+  const W = Math.max(60, x + 8);
+  return `<div class="fplates"><svg viewBox="0 0 ${W} 36" width="${W}" height="36">${g}</svg><span>${r.out.map(fmtKg).join(" + ")} each side${r.ok ? "" : ` · ${fmtKg(r.rest)} short`}</span></div>`;
+}

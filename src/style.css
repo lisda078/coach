@@ -561,3 +561,4 @@ body:not(.in-sheet) .rest{bottom:calc(66px + var(--safe-b))}
 .wedseg{margin:2px 0 10px}.wedchips{display:flex;flex-wrap:wrap;gap:6px}.wedchips span{padding:4px 9px;border-radius:8px;background:rgba(120,120,128,.16);font-size:14px;font-variant-numeric:tabular-nums}.wedchips span.muted{background:none}
 .platemore{margin-left:auto;color:var(--blue,#0a84ff);font-weight:600}.loadnext{font-size:17px;margin-bottom:8px}.loadside{margin-top:8px;display:flex;gap:5px;align-items:center;justify-content:center;flex-wrap:wrap}
 .loadrow{display:flex;align-items:center;gap:10px;min-height:44px}.loadw{width:58px;font-variant-numeric:tabular-nums}.loadchips{display:flex;gap:4px;flex-wrap:wrap}
+.fplates{display:flex;align-items:center;justify-content:center;gap:10px;margin:-4px 0 10px;color:var(--sub);font-size:14px;font-variant-numeric:tabular-nums}.fplates svg{flex:none}
