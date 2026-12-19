@@ -3728,6 +3728,7 @@ function wLogReview(id, list, note, fromPhoto) {
 /* ---- clean table editor for a list of weights ---- */
 function wEditor({ title, sub = "", list = [], note = "", prompt, plates, onSave, onClear }) {
   const sh = openSheet(sh => {
+    if (!sh.st) return "";
     const st = sh.st, L = st.list, valid = uniqSort(L.map(x => parseFloat(String(x).replace(",", "."))));
     return `<div class="sheethead"><button class="navbtn" data-a="wedCancel">Cancel</button><div class="ttl ell">${esc(title)}</div><button class="navbtn" style="font-weight:600" data-a="wedSave">Save</button></div>
     <div class="px"><div class="wedsub">${esc(sub)}${valid.length ? ` · <b>${valid.length}</b> weights · ${fmtKg(valid[0])}–${fmtKg(valid[valid.length - 1])} kg` : ""}</div>${st.note ? `<div class="wednote">${esc(st.note)}</div>` : ""}
