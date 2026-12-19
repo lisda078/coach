@@ -2237,6 +2237,7 @@ const A = {
   },
   sugHide: d => { const day = foodDay; S.sugHide = S.sugHide || {}; Object.keys(S.sugHide).forEach(k => { if (k < addDays(dkey(), -7)) delete S.sugHide[k]; }); (S.sugHide[day] = S.sugHide[day] || []).push(d.id); save(); rerender(); toastUndo("Hidden for today", () => { S.sugHide[day] = (S.sugHide[day] || []).filter(x => x !== d.id); save(); rerender(); }); },
   wLog: d => wLogStart(d.id),
+  wPlates: d => usePlatesFor(d.id),
   wLogLater: d => { S.wLogSkip = S.wLogSkip || {}; S.wLogSkip[d.id] = dkey(); save(); rerender(); },
   refreshFood: () => { const r = refreshDayFood(foodDay); toast(r.changed ? `${r.changed} item${r.changed > 1 ? "s" : ""} updated · ${fmtN(r.before)} → ${fmtN(r.after)} kcal` : "Everything already matches your foods"); rerender(); },
   async copyDayMenu() {
@@ -2397,9 +2398,9 @@ const A = {
   async exMenu(d) {
     const i = +d.e, ae = S.active.exercises[i];
     const hasW = ae.sets.some(s => s.wu), wk = (ae.sets.find(s => isW(s) && !s.done) || ae.sets.filter(isW).pop() || {}).w;
-    const k = await actionSheet(EX(ae.exId).name, [{ t: "Demo & how-to" }, { t: "Remove last set" }, { t: "Move up" }, { t: "Move down" }, { t: hasW ? "Remove warm-up sets" : "Add warm-up sets" }, { t: "Plate calculator" }, { t: "Swap exercise (machine busy?)" }, { t: ae.ss ? "Remove from superset" : i < S.active.exercises.length - 1 ? "Superset with next exercise" : "Superset (needs an exercise below)" }, { t: S.prog[ae.exId] && S.prog[ae.exId].wList ? "Machine weights (edit / rescan)" : "Log machine weights (photo)" }, { t: "Remove exercise", d: true }]);
+    const k = await actionSheet(EX(ae.exId).name, [{ t: "Demo & how-to" }, { t: "Remove last set" }, { t: "Move up" }, { t: "Move down" }, { t: hasW ? "Remove warm-up sets" : "Add warm-up sets" }, { t: "Plate calculator" }, { t: "Swap exercise (machine busy?)" }, { t: ae.ss ? "Remove from superset" : i < S.active.exercises.length - 1 ? "Superset with next exercise" : "Superset (needs an exercise below)" }, { t: S.prog[ae.exId] && S.prog[ae.exId].wList ? "Machine weights (edit / rescan)" : "Machine weights (plates or photo)" }, { t: "Remove exercise", d: true }]);
     const L = S.active.exercises;
-    if (k === 8) { wLogStart(ae.exId); return; }
+    if (k === 8) { const c = await actionSheet(`${EX(ae.exId).name} · weights`, [{ t: "Plate-loaded — use my plates" }, { t: "Weight stack — photo" }, { t: "Type them in" }]); if (c === 0) usePlatesFor(ae.exId); if (c === 1) wLogStart(ae.exId); if (c === 2) wLogReview(ae.exId, [], ""); return; }
     if (k === 4) { if (hasW) ae.sets = ae.sets.filter(s => isW(s) || s.done); else { const ws = warmupSets(ae.exId, wk, true); if (!ws.length) toast(+wk > 0 ? "Too light for warm-up sets" : "Enter a working weight first"); else toast(`Added ${ws.length} warm-up sets`); ae.sets = [...ws, ...ae.sets]; } }
     if (k === 5) plateSheet(+wk || 60);
     if (k === 0) exInfoSheet(ae.exId);
@@ -2973,7 +2974,7 @@ function gymScan(kind) {
       if (!g) { alertBox({ title: "Couldn't read the weights", msg: esc(o.note || "Try a closer, sharper photo where the numbers are visible.") }); return; }
       const c = gymCfg(); let msg = "", apply;
       if (kind === "db") { msg = g.even ? `Dumbbells <b>${fmtKg(g.min)}–${fmtKg(g.max)} kg</b>${g.step ? ` in <b>${fmtKg(g.step)} kg</b> steps` : ""}.` : `Dumbbells: <b>${g.l.map(fmtKg).join(", ")} kg</b>.`; apply = () => { c.dbMin = g.min; c.dbMax = g.max; if (g.step) c.dbStep = g.step; if (g.even) delete c.dbList; else c.dbList = g.l; }; }
-      if (kind === "plates") { msg = `Plates: ${g.l.map(fmtKg).join(", ")} kg. Smallest plate <b>${fmtKg(g.min)} kg</b> → the bar goes up ${fmtKg(2 * g.min)} kg at a time.`; apply = () => { c.plate = g.min; }; }
+      if (kind === "plates") { msg = `Plates: ${g.l.map(fmtKg).join(", ")} kg. Smallest plate <b>${fmtKg(g.min)} kg</b> → the bar goes up ${fmtKg(2 * g.min)} kg at a time.`; apply = () => { c.plate = g.min; c.plateList = g.l; }; }
       if (kind === "mach") { msg = `Machine stack ${fmtKg(g.min)}–${fmtKg(g.max)} kg${g.step ? ` in <b>${fmtKg(g.step)} kg</b> steps` : ""}.`; apply = () => { c.machMin = g.min; if (g.step) c.machStep = g.step; }; }
       if (kind === "cable") { msg = `Cable stack ${fmtKg(g.min)}–${fmtKg(g.max)} kg${g.step ? ` in <b>${fmtKg(g.step)} kg</b> steps` : ""}.`; apply = () => { c.cableMin = g.min; if (g.step) c.cableStep = g.step; }; }
       if (kind === "kb") { msg = `Kettlebells: ${g.l.map(fmtKg).join(", ")} kg.`; apply = () => { c.kb = g.l.join(", "); }; }
@@ -3665,10 +3666,17 @@ function goalCalc() {
 }
 
 /* ---- per-exercise weights from a photo (machine stack, cable, plate-loaded) ---- */
+const gymPlates = () => { const l = gymCfg().plateList; return l && l.length ? l : [1.25, 2.5, 5, 10, 15, 20, 25].filter(x => x >= GV("plate")); };
+// totals you can load on a plate-loaded machine (any mix of your plates), up to 250 kg of plates
+function plateTotals(plates) { const ps = [...new Set(plates.filter(x => x > 0))]; const sums = new Set([0]); ps.forEach(pl => [...sums].forEach(x => { for (let n = 1; n <= 8; n++) { const v = r1(x + pl * n); if (v <= 250) sums.add(v); } })); return [...sums].filter(x => x > 0).sort((a, b) => a - b); }
+const plateLoaded = id => /lever|plate[- ]?loaded|hammer strength|leg press|hack squat|t-?bar|sled/i.test(`${EX(id).name} ${EX(id).equipment || ""}`);
+function usePlatesFor(id, quiet) { S.prog[id] = S.prog[id] || {}; S.prog[id].wList = plateTotals(gymPlates()); S.prog[id].wSrc = "plates"; delete S.prog[id].step; save(); if (!quiet) { rerender(); toast(`${EX(id).name}: using your plates (${gymPlates().map(fmtKg).join(", ")} kg)`); } }
 function wLogChip(ae) {
   const id = ae.exId, k = kindOf(id), fam = eqFamily(id), p = S.prog[id];
   if (k !== "w" || ["db", "bb", "ez", "kb"].includes(fam) || (p && p.wList && p.wList.length) || (S.wLogSkip || {})[id] === dkey()) return "";
-  return `<div class="wlog"><button class="wlogbtn" data-a="wLog" data-id="${esc(id)}">📸 Log weights · ${esc(EX(id).name)}</button><button class="wlogx" data-a="wLogLater" data-id="${esc(id)}" aria-label="Not today">✕</button></div>`;
+  // obviously plate-loaded and the plates are already known → set it up silently, nothing to ask
+  if (plateLoaded(id) && (gymCfg().plateList || (S.settings.gymScanned || {}).plates)) { usePlatesFor(id, true); return ""; }
+  return `<div class="wlog"><button class="wlogbtn" data-a="wPlates" data-id="${esc(id)}">🏋️ Uses my plates</button><button class="wlogbtn" data-a="wLog" data-id="${esc(id)}">📸 Weight stack</button><button class="wlogx" data-a="wLogLater" data-id="${esc(id)}" aria-label="Not today">✕</button></div>`;
 }
 const wPrompt = name => `This photo shows the weights of a gym machine used for "${name}". It is either a weight stack (numbered plates with a pin) or a plate-loaded machine. Read every weight number on the stack, top to bottom (in kg; if clearly lb, convert to kg and round to 0.5). If the stack has a small add-on weight (e.g. +1.25 or +2.5 kg) note it. Reply with JSON only: {"type":"stack" or "plates","weights":[5,10,15],"addon":0,"start":0,"note":"short remark if unclear"}. For a plate-loaded machine put the plate sizes you see in "weights" and the machine's own starting weight in "start" if printed (else 0). If you can't read any number reply {"weights":[],"note":"why"}.`;
 function wFromPlates(plates, start = 0) {
