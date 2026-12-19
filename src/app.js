@@ -1069,7 +1069,7 @@ SCR.settings = () => {
    ${row({ t: "Top-range sessions before going up", tail: `<div class="seg" style="margin:0;width:110px">${[1, 2].map(n => `<button class="${g.topSessions === n ? "on" : ""}" data-a="setTop" data-n="${n}">${n}</button>`).join("")}</div>` })}
    ${row({ t: "Default rest", tail: inp("defaultRest", g.defaultRest, "numeric", "sec") })}
    ${row({ t: "Automatic warm-up sets", tail: `<div class="seg" style="margin:0;width:110px">${[[true, "On"], [false, "Off"]].map(([v, l]) => `<button class="${!!g.warmups === v ? "on" : ""}" data-a="setWarm" data-v="${v ? 1 : 0}">${l}</button>`).join("")}</div>` })}
-   ${row({ t: "My gym's weights", s: "Dumbbells, plates, machines, cables", a: "openGymEq", chev: 1 })}
+   ${row({ t: "Weights", s: "Plates, dumbbells and every machine", a: "openWeights", chev: 1 })}
    ${row({ t: "Workout sounds", s: "Voice reads rest & next set · Beep only · Silent", tail: `<div class="seg" style="margin:0;width:170px">${[["voice", "Voice"], ["beep", "Beep"], ["off", "Off"]].map(([v, l]) => `<button class="${soundMode() === v ? "on" : ""}" data-a="setSound" data-v="${v}">${l}</button>`).join("")}</div>` })}${row({ t: "Keep screen on during workouts", s: "Stops the screen going dark so beeps and voice keep playing", tail: `<button class="switch ${S.settings.keepAwake !== false ? "on" : ""}" data-a="toggleKeepAwake"><i></i></button>` })}
    ${row({ t: "Strength standards", tail: `<div class="seg" style="margin:0;width:150px">${[["m", "Men"], ["f", "Women"]].map(([v, l]) => `<button class="${(g.sex || "m") === v ? "on" : ""}" data-a="setSex" data-v="${v}">${l}</button>`).join("")}</div>` })}
    ${row({ t: "Lighter week every", tail: `<div class="seg" style="margin:0;width:160px">${[[0, "Off"], [6, "6 wk"], [8, "8 wk"]].map(([v, l]) => `<button class="${(+g.deloadEvery || 0) === v ? "on" : ""}" data-a="setDeload" data-v="${v}">${l}</button>`).join("")}</div>` })}
@@ -2237,7 +2237,16 @@ const A = {
   },
   sugHide: d => { const day = foodDay; S.sugHide = S.sugHide || {}; Object.keys(S.sugHide).forEach(k => { if (k < addDays(dkey(), -7)) delete S.sugHide[k]; }); (S.sugHide[day] = S.sugHide[day] || []).push(d.id); save(); rerender(); toastUndo("Hidden for today", () => { S.sugHide[day] = (S.sugHide[day] || []).filter(x => x !== d.id); save(); rerender(); }); },
   wLog: d => wLogStart(d.id),
-  wPlates: d => usePlatesFor(d.id),
+  wedCancel: () => closeSheet(topSheet()),
+  wedDel: d => { const sh = topSheet(); sh.st.list.splice(+d.i, 1); sh.refresh(); },
+  wedAdd: () => { const sh = topSheet(); sh.st.list.push(""); sh.refresh(); const ins = sh.el.querySelectorAll(".wedin"); const last = ins[ins.length - 1]; if (last) { last.focus(); last.scrollIntoView({ block: "center" }); } },
+  wedSave: () => { const sh = topSheet(), l = uniqSort(sh.st.list.map(x => parseFloat(String(x).replace(",", ".")))); if (!l.length) { toast("Add at least one weight"); return; } sh.st.onSave(l); closeSheet(sh); rerender(); },
+  wedClear: async () => { const sh = topSheet(); if (!(await confirmBox("Remove these weights?", "Coach goes back to the general settings for this.", "Remove"))) return; sh.st.onClear(); closeSheet(sh); rerender(); },
+  wedPlates: () => { const sh = topSheet(); sh.st.list = plateTotals(gymPlates()).map(fmtKg); sh.st.note = `Every total you can load with your plates (${gymPlates().map(fmtKg).join(", ")} kg). Delete any you never use.`; sh.refresh(); },
+  wedPhotos: () => { const sh = topSheet(); pickPhotos(async files => { try { const o = await readWeightPhotos(files, sh.st.prompt, "weights"); const add = sh.st.plates ? machineListFrom(o) : uniqSort([...o.stack, ...o.plates]); const cur = sh.st.list.map(x => parseFloat(String(x).replace(",", "."))); sh.st.list = uniqSort([...cur, ...add]).map(fmtKg); sh.st.note = add.length ? `Added ${add.length} weights from ${files.length > 1 ? files.length + " photos" : "the photo"}. ${o.notes.join(" ")}` : `Nothing readable found. ${o.notes.join(" ")}`; } catch (e) { sh.st.note = e.message === "NOKEY" ? "Add your AI key in Settings to read photos." : "Couldn't read the photos."; } sh.refresh(); }); },
+  openWeights: () => push("weightsPage"),
+  wpEdit: d => weightsEdit(d.k, d.id),
+  wPlates: d => wEditor({ title: EX(d.id).name, sub: "Machine weights · your plates", list: plateTotals(gymPlates()), note: `Every total you can load with your plates (${gymPlates().map(fmtKg).join(", ")} kg). Remove any you never use, then save.`, prompt: wPrompt(EX(d.id).name), plates: true, onSave: l => { S.prog[d.id] = S.prog[d.id] || {}; S.prog[d.id].wList = l; S.prog[d.id].wSrc = "plates"; delete S.prog[d.id].step; save(); toast(`${EX(d.id).name}: ${l.length} weights saved`); } }),
   wLogLater: d => { S.wLogSkip = S.wLogSkip || {}; S.wLogSkip[d.id] = dkey(); save(); rerender(); },
   refreshFood: () => { const r = refreshDayFood(foodDay); toast(r.changed ? `${r.changed} item${r.changed > 1 ? "s" : ""} updated · ${fmtN(r.before)} → ${fmtN(r.after)} kcal` : "Everything already matches your foods"); rerender(); },
   async copyDayMenu() {
@@ -3685,28 +3694,75 @@ function wFromPlates(plates, start = 0) {
   const sums = new Set([0]); ps.forEach(pl => { [...sums].forEach(x => { for (let n = 1; n <= 6; n++) { const v = r1(x + pl * n); if (v <= 150) sums.add(v); } }); });
   return [...sums].map(x => r1(start + 2 * x)).filter(x => x > 0).sort((a, b) => a - b);
 }
+// pick one or several photos (camera or library), read them all, merge the weights
+function pickPhotos(cb) { const inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*"; inp.multiple = true; inp.onchange = () => { const fs = [...(inp.files || [])]; if (fs.length) cb(fs); }; inp.click(); }
+async function readWeightPhotos(files, prompt, label) {
+  const wait = openSheet(() => `<div class="grab"></div><div class="empty"><div class="spinner"></div><br>Reading ${files.length > 1 ? files.length + " photos" : "the photo"} · ${esc(label)}…</div>`, { cls: "half" });
+  const out = { stack: [], plates: [], start: 0, addon: 0, notes: [] };
+  try {
+    for (const f of files) {
+      try { const img = await fileToJpeg(f, 1600), o = await analyzeFood(img, prompt); const ws = (o.weights || []).map(Number).filter(x => x > 0);
+        if (o.type === "plates") { out.plates.push(...ws); if (+o.start) out.start = +o.start; } else out.stack.push(...ws);
+        if (+o.addon > 0) out.addon = +o.addon; if (o.note) out.notes.push(o.note);
+      } catch (e) { if (e.message === "NOKEY") throw e; out.notes.push("One photo couldn't be read."); }
+    }
+  } finally { closeSheet(wait); }
+  return out;
+}
+const uniqSort = l => [...new Set(l.map(Number).filter(x => x > 0).map(r1))].sort((a, b) => a - b);
+function machineListFrom(o) { let l = uniqSort(o.stack); if (o.addon > 0) l = uniqSort([...l, ...l.map(x => x + o.addon)]); if (o.plates.length) l = uniqSort([...l, ...plateTotals(uniqSort(o.plates)).map(x => x + (o.start || 0))]); return l; }
 function wLogStart(id) {
-  const inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*";
-  inp.onchange = async () => {
-    const f = inp.files && inp.files[0]; if (!f) return;
-    const name = EX(id).name, wait = openSheet(() => `<div class="grab"></div><div class="empty"><div class="spinner"></div><br>Reading the weights of ${esc(name)}…</div>`, { cls: "half" });
+  pickPhotos(async files => {
     let list = [], note = "";
-    try {
-      const img = await fileToJpeg(f, 1600), o = await analyzeFood(img, wPrompt(name)); closeSheet(wait);
-      const ws = (o.weights || []).map(Number).filter(x => x > 0); note = o.note || "";
-      if (o.type === "plates") { list = wFromPlates(ws, +o.start || 0); note = `Plate-loaded: plates ${ws.map(fmtKg).join(", ")} kg${+o.start ? `, machine ${fmtKg(+o.start)} kg` : ""}. ${note}`; }
-      else { list = [...new Set(ws)].sort((a, b) => a - b); if (+o.addon > 0) list = [...new Set([...list, ...list.map(x => r1(x + +o.addon))])].sort((a, b) => a - b); }
-    } catch (e) { closeSheet(wait); if (e.message === "NOKEY") { alertBox({ title: "AI key needed", msg: "Add your AI key in Settings first (the same one the meal scan uses) — or type the weights in." }); } note = e.message === "NOKEY" ? "" : "Couldn't read the photo — type the weights in."; }
-    wLogReview(id, list, note);
-  };
-  inp.click();
+    try { const o = await readWeightPhotos(files, wPrompt(EX(id).name), EX(id).name); list = machineListFrom(o); note = o.notes.join(" "); }
+    catch (e) { if (e.message === "NOKEY") note = "Add your AI key in Settings to read photos — or type the weights in below."; }
+    wLogReview(id, list, note, true);
+  });
 }
-async function wLogReview(id, list, note) {
-  const name = EX(id).name, cur = (S.prog[id] && S.prog[id].wList) || [];
-  const r = await alertBox({ title: `Weights · ${name}`, msg: `${list.length ? `Found ${list.length} weights. Fix any mistakes, then save.` : "No weights read — type them in."}${note ? `<br><br><i>${esc(note)}</i>` : ""}<br><br><span style="opacity:.7">Separate with commas, e.g. 5, 10, 15, 20</span>`, input: { value: (list.length ? list : cur).map(fmtKg).join(", "), mode: "text", ph: "5, 10, 15, 20, 25" }, buttons: [{ t: "Cancel" }, { t: "Save", b: true }] });
-  if (r.i !== 1) return;
-  const l = [...new Set(String(r.v || "").split(/[;\s]+/).map(t => t.replace(/,+$/, "")).flatMap(t => /^\d+,\d$/.test(t) ? [t.replace(",", ".")] : t.split(",")).map(x => parseFloat(x)).filter(x => x > 0))].sort((a, b) => a - b);
-  if (!l.length) { toast("No weights saved"); return; }
-  S.prog[id] = S.prog[id] || {}; S.prog[id].wList = l; S.prog[id].wAt = Date.now(); delete S.prog[id].step; save(); rerender();
-  toast(`${name}: ${l.length} weights saved (${fmtKg(l[0])}–${fmtKg(l[l.length - 1])} kg)`);
+function wLogReview(id, list, note, fromPhoto) {
+  const cur = (S.prog[id] && S.prog[id].wList) || [];
+  wEditor({ title: EX(id).name, sub: "Machine weights", list: fromPhoto && list.length ? list : (list.length ? list : cur), note, prompt: wPrompt(EX(id).name), plates: true, onSave: l => { S.prog[id] = S.prog[id] || {}; S.prog[id].wList = l; S.prog[id].wSrc = fromPhoto ? "photo" : (S.prog[id].wSrc || "manual"); S.prog[id].wAt = Date.now(); delete S.prog[id].step; save(); toast(`${EX(id).name}: ${l.length} weights saved`); },
+    onClear: cur.length ? () => { delete S.prog[id].wList; delete S.prog[id].wSrc; save(); toast(`${EX(id).name}: back to the general machine settings`); } : null });
 }
+/* ---- clean table editor for a list of weights ---- */
+function wEditor({ title, sub = "", list = [], note = "", prompt, plates, onSave, onClear }) {
+  const sh = openSheet(sh => {
+    const st = sh.st, L = st.list, valid = uniqSort(L.map(x => parseFloat(String(x).replace(",", "."))));
+    return `<div class="sheethead"><button class="navbtn" data-a="wedCancel">Cancel</button><div class="ttl ell">${esc(title)}</div><button class="navbtn" style="font-weight:600" data-a="wedSave">Save</button></div>
+    <div class="px"><div class="wedsub">${esc(sub)}${valid.length ? ` · <b>${valid.length}</b> weights · ${fmtKg(valid[0])}–${fmtKg(valid[valid.length - 1])} kg` : ""}</div>${st.note ? `<div class="wednote">${esc(st.note)}</div>` : ""}
+    <div class="wedacts"><button class="btn small gray" data-a="wedPhotos">📸 Add from photos</button>${plates ? `<button class="btn small gray" data-a="wedPlates">🏋️ From my plates</button>` : ""}</div></div>
+    <div class="sec"><div class="group wedtable">${L.length ? L.map((x, i) => `<div class="row wedrow"><span class="wednum">${i + 1}</span><input class="wedin" data-wv="${i}" inputmode="decimal" value="${esc(x)}" placeholder="0"><span class="wedkg">kg</span><button class="wedx" data-a="wedDel" data-i="${i}" aria-label="Remove">✕</button></div>`).join("") : `<div class="empty" style="padding:22px">No weights yet — add photos or type them in.</div>`}
+    <button class="row wedadd" data-a="wedAdd">＋ Add weight</button></div><div class="secfoot">Sorted lightest to heaviest when you save. Tap a number to change it.</div></div>
+    ${st.onClear ? `<div class="sec"><button class="btn gray" style="color:var(--red)" data-a="wedClear">Remove these weights</button></div>` : ""}<div style="height:30px"></div>`;
+  }, { cls: "full" });
+  sh.st = { list: list.map(fmtKg), note, prompt, onSave, onClear, plates };
+  sh.refresh(); return sh;
+}
+document.addEventListener("input", e => { const el = e.target.closest && e.target.closest("[data-wv]"); if (!el) return; const sh = topSheet(); if (sh && sh.st && sh.st.list) sh.st.list[+el.dataset.wv] = el.value; });
+
+/* ---- Weights page: plates, dumbbells, kettlebells and every machine ---- */
+const routineExIds = () => [...new Set((S.routines || []).flatMap(r => (r.items || []).map(x => typeof x === "string" ? x : x && (x.exId || x.id))).filter(Boolean))];
+const isMachineEx = id => kindOf(id) === "w" && !["db", "bb", "ez", "kb"].includes(eqFamily(id));
+function weightsEdit(k, id) {
+  const c = gymCfg();
+  if (k === "plates") wEditor({ title: "Weight plates", sub: "Plates at your gym", list: gymPlates(), prompt: gymPrompt(GYM_SCAN.plates[1]), onSave: l => { c.plateList = l; c.plate = l[0]; S.settings.gymScanned = { ...(S.settings.gymScanned || {}), plates: Date.now() }; save(); toast("Plates saved"); } });
+  if (k === "db") { const dl = c.dbList && c.dbList.length ? c.dbList : (() => { const o = []; for (let x = GV("dbMin"); x <= GV("dbMax") + 1e-6 && o.length < 200; x = r1(x + GV("dbStep"))) o.push(x); return o; })(); wEditor({ title: "Dumbbells", sub: "Dumbbells at your gym", list: dl, prompt: gymPrompt(GYM_SCAN.db[1]), onSave: l => { c.dbList = l; c.dbMin = l[0]; c.dbMax = l[l.length - 1]; save(); toast("Dumbbells saved"); } }); }
+  if (k === "kb") wEditor({ title: "Kettlebells", sub: "Kettlebells at your gym", list: String(GV("kb")).split(/[^\d.]+/).map(Number).filter(x => x > 0), prompt: gymPrompt(GYM_SCAN.kb[1]), onSave: l => { c.kb = l.join(", "); save(); toast("Kettlebells saved"); } });
+  if (k === "mach") wLogReview(id, [], "", false);
+}
+SCR.weightsPage = () => {
+  let h = nav("Weights", { back: "Back" }) + `<div class="large">Weights</div><div class="subhead">Everything Coach is allowed to suggest. Tap any line to see and change its weights.</div>`;
+  const c = gymCfg(), pl = gymPlates(), kb = String(GV("kb")).split(/[^\d.]+/).map(Number).filter(x => x > 0);
+  const rng = l => l.length ? `${fmtKg(l[0])}–${fmtKg(l[l.length - 1])} kg` : "not set";
+  h += `<div class="sechead"><span>Free weights</span></div><div class="sec"><div class="group">
+    ${row({ ico: "spark", bg: "var(--orange)", t: "Weight plates", s: pl.map(fmtKg).join(" · ") + " kg", a: "wpEdit", d: { k: "plates" }, chev: 1 })}
+    ${row({ ico: "spark", bg: "var(--blue)", t: "Dumbbells", s: c.dbList && c.dbList.length ? `${c.dbList.length} weights · ${rng(c.dbList)}` : `${fmtKg(GV("dbMin"))}–${fmtKg(GV("dbMax"))} kg in ${fmtKg(GV("dbStep"))} kg steps`, a: "wpEdit", d: { k: "db" }, chev: 1 })}
+    ${row({ ico: "spark", bg: "var(--purple)", t: "Kettlebells", s: kb.length ? kb.map(fmtKg).join(" · ") + " kg" : "not set", a: "wpEdit", d: { k: "kb" }, chev: 1 })}
+    ${row({ ico: "spark", bg: "var(--gray,#8e8e93)", t: "Bars & default steps", s: `Olympic bar ${fmtKg(S.settings.barWeight || 20)} kg · EZ ${fmtKg(GV("ez"))} kg`, a: "openGymEq", chev: 1 })}</div></div>`;
+  const done = Object.keys(S.prog).filter(id => S.prog[id] && S.prog[id].wList && S.prog[id].wList.length && LIB.has(id)).sort((a, b) => EX(a).name.localeCompare(EX(b).name));
+  const src = { photo: "from photo", plates: "your plates", manual: "typed in" };
+  h += `<div class="sechead"><span>Machines · ${done.length}</span></div><div class="sec"><div class="group">${done.length ? done.map(id => { const l = S.prog[id].wList; return row({ lead: thumb(EX(id)), t: esc(EX(id).name), s: `${l.length} weights · ${rng(l)} · ${src[S.prog[id].wSrc] || "saved"}`, a: "wpEdit", d: { k: "mach", id }, chev: 1 }); }).join("") : `<div class="empty" style="padding:18px">No machine logged yet. Tap one below, or use 📸 in a workout.</div>`}</div></div>`;
+  const todo = routineExIds().filter(id => LIB.has(id) && isMachineEx(id) && !done.includes(id));
+  if (todo.length) h += `<div class="sechead"><span>Not set up yet</span></div><div class="sec"><div class="group">${todo.map(id => row({ lead: thumb(EX(id)), t: esc(EX(id).name), s: "using the general machine steps", a: "wpEdit", d: { k: "mach", id }, chev: 1 })).join("")}</div><div class="secfoot">Machines from your routines. Coach won't ask about them — set one up only if its suggestions are off.</div></div>`;
+  return h;
+};
