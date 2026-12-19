@@ -1150,7 +1150,7 @@ SCR.guide = () => {
  <li><b>Calculate Statistics</b> → <b>Sum</b> (not Average — calories add up over the day).</li>
  <li><b>Set Variable</b> → name <b>ACTIVE</b>.</li>
  <li>Same 3 actions for <b>Resting Energy</b> → Sum → variable <b>RESTING</b>.</li>
- <li><b>Sleep:</b> <b>Find Health Samples</b> → Type <b>Sleep Analysis</b> → filters <b>End Date is today</b> and <b>Value is Asleep</b> (if your iPhone lists Core / Deep / REM instead, add those three with “Any of the following”) → <b>Get Details of Health Sample</b> → <b>Duration</b> → <b>Calculate Statistics</b> → <b>Sum</b> → <b>Set Variable</b> <b>SLEEP</b>.</li>
+ <li><b>Sleep:</b> <b>Find Health Samples</b> → Type <b>Sleep</b> → filters <b>End Date is today</b>, <b>Source is Zepp</b> and <b>Value is Asleep</b> (if your iPhone lists Core / Deep / REM instead, add those three with “Any of the following”) → <b>Get Details of Health Sample</b> (shows as “Get Detail from”, tap Detail → <b>Duration</b>) → <b>Calculate Statistics</b> → <b>Sum</b> → <b>Set Variable</b> <b>SLEEP</b>.</li>
  <li><b>Deep sleep:</b> the same, with <b>Value is Deep</b> → variable <b>DEEP</b>. <b>REM:</b> the same with <b>Value is REM</b> → variable <b>REM</b>. Skip both if your iPhone has no Deep / REM values for Zepp.</li>
  <li><b>Resting heart rate:</b> <b>Find Health Samples</b> → Type <b>Resting Heart Rate</b> → <b>Start Date is today</b>, Sort by Start Date, Latest First, Limit 1 → <b>Set Variable</b> <b>RHR</b>.</li>
  <li><b>Format Date</b> → Date: Current Date, Date Format <b>Custom</b>, type <span class="kbd">yyyy-MM-dd</span>.</li>
