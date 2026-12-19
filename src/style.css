@@ -557,3 +557,8 @@ body:not(.in-sheet) .rest{bottom:calc(66px + var(--safe-b))}
 .platemore{margin-left:auto;color:var(--blue,#0a84ff);font-weight:600}.loadnext{font-size:17px;margin-bottom:8px}.loadside{margin-top:8px;display:flex;gap:5px;align-items:center;justify-content:center;flex-wrap:wrap}
 .loadrow{display:flex;align-items:center;gap:10px;min-height:44px}.loadw{width:58px;font-variant-numeric:tabular-nums}.loadchips{display:flex;gap:4px;flex-wrap:wrap}
 .fplates{display:flex;align-items:center;justify-content:center;gap:10px;margin:-4px 0 10px;color:var(--sub);font-size:14px;font-variant-numeric:tabular-nums}.fplates svg{flex:none}
+.weekdots{display:flex;flex-wrap:wrap;gap:6px;padding:10px 4px 0}
+.weekdots span{display:inline-flex;align-items:center;gap:4px;height:26px;padding:0 10px;border-radius:13px;background:var(--fill);color:var(--sub);font-size:13px;font-weight:500}
+.weekdots span svg{width:12px;height:12px}
+.weekdots span.done{background:rgba(48,209,88,.18);color:var(--green)}
+.weekdots span.next{background:var(--blue);color:#fff}

@@ -656,16 +656,19 @@ const SCR = {};
 /* ---- Page layouts: every tab's sections can be hidden and reordered ---- */
 // [key, title, subtitle, pinned?]  pinned = can move but not hide
 const LAYOUTS = {
-  gym: { title: "Gym page", items: [["readiness", "Readiness check", "Lighter day after a short night or high resting heart rate"], ["plancard", "Weekly plan card", "Up next & this week's progress"], ["notices", "Reports & lighter-week notices", "Weekly report and deload messages"], ["heavier", "Time to go heavier", "Coach banner when a weight increase is due"], ["tiles", "This week & Coach tiles", "Workouts, kg lifted, weights ready"], ["routines", "My routines & Empty workout", "Two small buttons", 1], ["menu", "Menu", "Weekly plan, library, history…"], ["recent", "Recent workouts", "Your last three sessions"]] },
+  gym: { title: "Gym page", items: [["readiness", "Readiness check", "Lighter day after a short night or high resting heart rate"], ["plancard", "Up next card", "Next routine with a Start button"], ["weekchips", "This week's routines", "Coach 1, Coach 2… ticked off as you go"], ["notices", "Reports & lighter-week notices", "Weekly report and deload messages"], ["heavier", "Time to go heavier", "Coach banner when a weight increase is due"], ["tiles", "This week & Coach tiles", "Workouts, kg lifted, weights ready"], ["routines", "My routines & Empty workout", "Two small buttons"], ["menu", "Menu", "Weekly plan, library, history…"], ["recent", "Recent workouts", "Your last three sessions"]] },
   gymMenu: { title: "Menu items", items: [["plan", "Weekly plan", "list", "var(--green)"], ["lib", "Exercise library", "book", "var(--blue)"], ["history", "History", "history", "var(--teal)"], ["recap", "Year recap", "trophy", "var(--yellow)"], ["muscles", "Muscle balance", "bolt", "var(--red)"], ["strength", "Strength level", "trophy", "var(--orange)"], ["badges", "Badges", "spark", "var(--purple)"]], icons: 1 },
-  food: { title: "Food page", items: [["day", "Day switcher", "Go back to earlier days"], ["calories", "Calories & macros", "Ring, kcal left, protein / carbs / fat"], ["water", "Water", "Glasses for the day"], ["myfoods", "My foods & meals", "Your product database"], ["shop", "Shopping list", "Built from your saved meals"], ["tip", "Protein tip", "Suggestion when protein is low"], ["suggest", "Meal suggestions", "Your usual meal for this time of day"], ["scan", "Scan your meal", "Photo → AI finds the foods"], ["saved", "Today's menu line", "Gym day / No gym day — tap to change"], ["meals", "Meals", "Always on", 1]] },
-  sum: { title: "Summary page", items: [["recovery", "Rest-day recovery", "Shown on rest days"], ["week", "Week strip", "Pick a day this week"], ["rings", "Activity rings", "Eaten, active burn, steps"], ["report", "Weekly report", "Shown when a new report is ready"], ["verdict", "Coach verdict", "How the day went"], ["tiles", "Day tiles", "Eaten, burned, steps…"], ["chart", "Eaten vs burned chart", "This week"], ["last7", "Last 7 days", "Averages"], ["links", "Reports & measurements", "Weekly reports, measurements & photos"], ["bodyweight", "Body weight", "Log weight and see the trend"], ["watch", "Amazfit watch", "Sync and manual entry"]] },
+  food: { title: "Food page", items: [["nudge", "Meal reminder", "Time for lunch, dinner…"], ["day", "Day switcher", "Go back to earlier days"], ["calories", "Calories & macros", "Ring, kcal left, protein / carbs / fat"], ["water", "Water", "Glasses for the day"], ["myfoods", "My foods & meals", "Your product database"], ["shop", "Shopping list", "Built from your saved meals"], ["tip", "Protein tip", "Suggestion when protein is low"], ["suggest", "Meal suggestions", "Your usual meal for this time of day"], ["scan", "Scan your meal", "Photo → AI finds the foods"], ["saved", "Today's menu line", "Gym day / No gym day — tap to change"], ["meals", "Meals", "Breakfast, lunch, dinner…"]] },
+  sum: { title: "Summary page", items: [["watchwarn", "Watch sync warning", "When last night's data is missing"], ["backup", "Backup card", "Cloud backup status"], ["recovery", "Rest-day recovery", "Shown on rest days"], ["week", "Week strip", "Pick a day this week"], ["rings", "Activity rings", "Eaten, active burn, steps"], ["report", "Weekly report", "Shown when a new report is ready"], ["verdict", "Coach verdict", "How the day went"], ["tiles", "Day tiles", "Eaten, burned, steps…"], ["chart", "Eaten vs burned chart", "This week"], ["last7", "Last 7 days", "Averages"], ["links", "Reports & measurements", "Weekly reports, measurements & photos"], ["bodyweight", "Body weight", "Log weight and see the trend"], ["watch", "Amazfit watch", "Sync and manual entry"]] },
   sumTiles: { title: "Day tiles", items: [["eaten", "Eaten"], ["burned", "Burned"], ["balance", "Balance"], ["steps", "Steps"], ["training", "Training"], ["water", "Water"], ["weight", "Weight"], ["protein", "Protein"]] },
 };
 const PAGE_GROUPS = { gym: ["gym", "gymMenu"], food: ["food"], sum: ["sum", "sumTiles"] };
 function layCfg(g) { const L = S.settings.lay = S.settings.lay || {}; return L[g] = L[g] || { order: [], hide: [] }; }
 function layOrder(g) {
-  if (g === "gym" && !S.settings.startMovedV1) { const o = layCfg("gym").order; const i = o.indexOf("start"), j = o.indexOf("routines"); if (i >= 0 && j > i) { o.splice(i, 1); o.splice(o.indexOf("routines") + 1, 0, "start"); } S.settings.startMovedV1 = 1; } const keys = LAYOUTS[g].items.map(x => x[0]), o = layCfg(g).order.filter(k => keys.includes(k)); return [...o, ...keys.filter(k => !o.includes(k))]; }
+  if (g === "gym" && !S.settings.startMovedV1) { const o = layCfg("gym").order; const i = o.indexOf("start"), j = o.indexOf("routines"); if (i >= 0 && j > i) { o.splice(i, 1); o.splice(o.indexOf("routines") + 1, 0, "start"); } S.settings.startMovedV1 = 1; } const keys = LAYOUTS[g].items.map(x => x[0]), o = layCfg(g).order.filter(k => keys.includes(k)); if (!o.length) return keys;
+  // a section added in an update lands right after the one it follows by default, not at the bottom
+  keys.forEach((k, n) => { if (!o.includes(k)) { const prev = keys.slice(0, n).reverse().find(x => o.includes(x)); o.splice(prev ? o.indexOf(prev) + 1 : 0, 0, k); } }); return o;
+}
 const layHidden = (g, k) => { const it = LAYOUTS[g].items.find(x => x[0] === k); return !(it && it[3] === 1 && !LAYOUTS[g].icons) && layCfg(g).hide.includes(k); };
 // html contains <!--b:key--> (or <!--t:key-->) markers; text before the first marker stays on top, keys starting with _ stay at the end
 function applyLayout(g, html, tag = "b") {
@@ -702,7 +705,7 @@ SCR.gymHome = () => {
   let h = nav("Workouts", { right: gearBtn() });
   h += `<div class="large">Workouts</div><div class="subhead">${["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"][now.getDay()]} ${now.getDate()} ${MONTHS[now.getMonth()]}${S.settings.name ? " · Let's go, " + esc(S.settings.name) : ""}</div>`;
   if (S.active) h += `<div class="sec"><button class="coach blue" data-a="openActive" style="width:100%;text-align:left"><span class="cicon">${IC.play}</span><span class="cbody"><b>Workout in progress</b><br><span data-elapsed>${fmtDur(Date.now() - S.active.start)}</span> · ${esc(S.active.name)} — tap to resume</span></button></div>`;
-  h += "<!--b:readiness-->" + readinessCard() + "<!--b:plancard-->" + planCard() + "<!--b:notices-->" + reportCard() + deloadCard() + "<!--b:heavier-->";
+  h += "<!--b:readiness-->" + readinessCard() + "<!--b:plancard-->" + planCard() + "<!--b:weekchips-->" + weekChips() + "<!--b:notices-->" + reportCard() + deloadCard() + "<!--b:heavier-->";
   if (ready.length && !deloadActive()) {
     h += `<div class="sec"><div class="coach"><span class="cicon">${IC.spark}</span><div class="cbody"><b>Coach: time to go heavier</b><br>${ready.slice(0, 4).map(([id, p]) => `${esc(EX(id).name)}: ${LD(id, p.weight).replace(" (assisted)", "")} → <b>${LD(id, nextWeight(p)).replace(" (assisted)", "")}</b>`).join("<br>")}${ready.length > 4 ? `<br>+${ready.length - 4} more` : ""}</div></div></div>`;
   }
@@ -938,7 +941,7 @@ SCR.foodHome = () => {
   const items = S.meals[foodDay] || [], t = dayFood(foodDay), g = S.settings;
   const G = goalsFor(foodDay), left = Math.round(G.kcal - t.kcal);
   let h = nav("Food", { right: tabShown("gym") ? "" : gearBtn() }) + `<div class="large">Food</div>`;
-  if (foodDay === dkey()) h += mealNudge();
+  h += "<!--b:nudge-->"; if (foodDay === dkey()) h += mealNudge();
   h += `<!--b:day--><div class="daynav"><button data-a="foodDay" data-d="-1">${IC.prev}</button><div class="dl">${fmtDay(foodDay)}</div><button data-a="foodDay" data-d="1" ${foodDay >= dkey() ? 'style="opacity:.3;pointer-events:none"' : ""}>${IC.next}</button></div>`;
   const kcalPct = t.kcal / G.kcal;
   h += `<!--b:calories--><div class="sec" data-tour="foodring"><div class="card"><div style="display:flex;align-items:center;gap:16px"><svg width="104" height="104" viewBox="0 0 104 104">${ring(52, 44, 12, kcalPct, "#ff2d55")}<text x="52" y="50" text-anchor="middle" font-size="22" font-weight="700" fill="var(--text)">${fmtN(t.kcal)}</text><text x="52" y="67" text-anchor="middle" font-size="11" fill="var(--sub)">kcal eaten</text></svg>
@@ -978,7 +981,7 @@ SCR.sumHome = () => {
   let h = nav("Summary", { right: watchBtn() + syncBtn() + `<button class="navbtn pfbtn" data-a="openBadges" aria-label="Profile"><span class="pfav">${esc(((S.settings.name || "Me").trim()[0] || "M").toUpperCase())}</span></button><button class="navbtn" data-a="openSettings" aria-label="Settings">${IC.gear}</button>` });
   h += `<div class="large">Summary</div><div class="subhead">${fmtDay(sumDay)}${d.watch ? " · ⌚ watch data" : ""}</div>`;
   const sel = parseKey(sumDay), monday = addDays(sumDay, -((sel.getDay() + 6) % 7));
-  h += watchCard() + syncCard();
+  h += "<!--b:watchwarn-->" + watchCard() + "<!--b:backup-->" + syncCard();
   h += "<!--b:recovery-->" + recoveryCard(sumDay);
   h += `<!--b:week--><div class="weekstrip" data-tour="week">${Array.from({ length: 7 }, (_, i) => { const k = addDays(monday, i), dd = dayFood(k), dt = parseKey(k); const fut = k > dkey(); return `<button class="${k === sumDay ? "on" : ""}" data-a="sumDay" data-k="${k}" ${fut ? 'style="opacity:.35;pointer-events:none"' : ""}><span class="wd">${"MTWTFSS"[i]}</span>${miniRing(dd.kcal / g.kcalGoal)}<span style="font-size:11px;color:var(--sub)">${dt.getDate()}</span></button>`; }).join("")}</div>`;
   const GD = goalsFor(sumDay);
@@ -2882,6 +2885,11 @@ SCR.plan = () => {
   if (n) h += `<div class="sechead"><span>Reminders</span></div><div class="sec"><div class="group">${row({ t: "Training time", tail: `<input type="time" class="inl" data-c="remTime" value="${esc(S.settings.remTime || "18:00")}" style="width:auto">` })}${row({ t: "Alert", tail: `<select class="inl" data-c="remBefore" style="width:auto;direction:ltr;text-align-last:right">${[[0, "At start"], [15, "15 min before"], [30, "30 min before"], [60, "1 hour before"], [120, "2 hours before"]].map(([v, l]) => `<option value="${v}" ${+(S.settings.remBefore ?? 30) === v ? "selected" : ""}>${l}</option>`).join("")}</select>` })}${row({ ico: "clock", bg: "var(--red)", t: "Add reminders to Calendar", s: `${n} weekly event${n > 1 ? "s" : ""} with an alert`, a: "remCal", chev: 1 })}</div><div class="secfoot">Adds a repeating event for each training day to your iPhone Calendar, so you get a lock-screen alert even when Coach is closed. If you change the plan, add them again (and delete the old ones in Calendar).</div></div>`;
   return h;
 };
+function weekChips() {
+  if (S.active) return "";
+  const { slots, next, nDone } = planWeek(); if (!slots.length) return "";
+  return `<div class="sec"><div class="weekdots">${slots.map(s => `<span class="${s.done ? "done" : s.r === next ? "next" : ""}">${s.done ? IC.check : ""}${esc(s.r.name)}</span>`).join("")}</div><div class="secfoot" style="padding-top:6px">${nDone} of ${slots.length} done this week · resets Monday</div></div>`;
+}
 function planCard() {
   if (S.active) return "";
   const { slots, next, todayW, restToday } = planWeek(); if (!slots.length) return "";
