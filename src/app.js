@@ -2070,7 +2070,7 @@ function nightFromSamples(txt) {
   const sum = (n, re) => { const iv = n.pcs.filter(p => re.test(p.v)).map(p => [p.t, p.t + p.s * 1000]).sort((a, b) => a[0] - b[0]); let tot = 0, a = null, b = null; iv.forEach(([x, y]) => { if (a == null || x > b) { if (a != null) tot += b - a; a = x; b = y; } else b = Math.max(b, y); }); if (a != null) tot += b - a; return tot / 3600e3; };
   const asleep = n => sum(n, /core|deep|rem|asleep|light|unspec/);
   const best = nights.sort((a, b) => asleep(b) - asleep(a))[0]; const tot = asleep(best); if (!(tot > 0)) return null;
-  return { sleep: r1(tot), deep: r1(sum(best, /deep/)), rem: r1(sum(best, /rem/)), core: r1(sum(best, /core|light/)), awake: r1(sum(best, /awake/)) };
+  return { pieces: best.pcs.length, sleep: r1(tot), deep: r1(sum(best, /deep/)), rem: r1(sum(best, /rem/)), core: r1(sum(best, /core|light/)), awake: r1(sum(best, /awake/)) };
 }
 let syncing = false, lastSeen = [];
 function dayFromText(t) {
@@ -2081,9 +2081,9 @@ function dayFromText(t) {
   if ((m = t.toLowerCase().match(/(\d{1,2})\.?\s+([a-zéû]{3,4})[a-zéû]*\.?\s+(\d{4})/)) && mon[m[2]] ) return `${m[3]}-${pad(mon[m[2]])}-${pad(+m[1])}`;
   return null;
 }
-async function syncGist(manual) {
+async function syncGist(manual, force) {
   const id = (S.settings.gistId || "").trim(); if (!id || syncing) { if (manual && !id) toast("Add your Gist ID in Settings first"); return; }
-  if (!manual && Date.now() - (S.settings.lastSync || 0) < 10 * 60000) return;
+  if (!manual && !force && Date.now() - (S.settings.lastSync || 0) < 10 * 60000) return;
   syncing = true;
   try {
     if (!S.settings.sleepFix2) { const h = S.health && S.health["2026-12-19"]; if (h) ["sleep", "deep", "rem", "core"].forEach(k => delete h[k]); S.settings.sleepFix2 = 1; }
@@ -2097,6 +2097,7 @@ async function syncGist(manual) {
       if (fn === "readme.txt" || fn === "coach-backup.json") continue;
       let txt = f.content; if (f.truncated && f.raw_url) txt = await (await fetch(f.raw_url)).text();
       seen.push(`${fn}: ${String(txt || "").slice(0, 140)}`);
+      if (/^health/i.test(fn)) S.settings.lastRaw = String(txt || "").slice(0, 8000);
       const day = dayFromText(fn) || dayFromText(txt) || (/health/i.test(fn) ? gistDay : null); if (!day) continue;
       const d = parseHealth(txt || ""); if (!d) continue;
       // steps and calories only grow during a day: if two files land on the same day (an old one, an undated one), keep the bigger count
@@ -2513,7 +2514,7 @@ const A = {
   watchFix: async () => { const k = await actionSheet("Watch sync didn't arrive", [{ t: "Run the Shortcut now on this iPhone" }, { t: "Open the setup guide" }, { t: "Enter yesterday's numbers by hand" }]); if (k === 0) location.href = "shortcuts://"; else if (k === 1) A.openGuide(); else if (k === 2) healthSheet(addDays(dkey(), -1)); },
   async logWeight() { const last = Object.entries(S.body).sort().pop(); const v = await ask("Body weight today (kg)", last ? last[1] : S.settings.bodyWeight); if (v == null) return; const n = num(v); if (n > 20 && n < 400) { S.body[dkey()] = r1(n); S.settings.bodyWeight = r1(n); save(); rerender(); } },
   manualHealth: () => healthSheet(sumDay),
-  sleepInfo: () => { const h = (dayData(sumDay).h) || {}; if (h.sleep == null) { alertBox({ title: "🌙 Sleep", msg: "No sleep data for this day yet. Add sleep to your watch Shortcut (Settings → Watch setup) or enter it by hand under Amazfit watch." }); return; } const base = median(Array.from({ length: 14 }, (_, i) => (S.health[addDays(sumDay, -(i + 1))] || {}).sleep).filter(x => x > 0)); alertBox({ title: `🌙 Sleep · ${fmtHm(h.sleep)}`, msg: [h.deep != null && `Deep: <b>${fmtHm(h.deep)}</b> (${Math.round(h.deep / h.sleep * 100)}%)`, h.rem != null && `REM: <b>${fmtHm(h.rem)}</b> (${Math.round(h.rem / h.sleep * 100)}%)`, h.core != null && `Light: <b>${fmtHm(h.core)}</b>`, h.awake != null && `Awake: ${fmtHm(h.awake)}`, h.rhr != null && `Resting heart rate: ${h.rhr} bpm`, base && `Your usual: ${fmtHm(base)}`, sleepWord(h.sleep)].filter(Boolean).join("<br>") }); },
+  sleepInfo: () => { const h = (dayData(sumDay).h) || {}; if (h.sleep == null) { alertBox({ title: "🌙 Sleep", msg: "No sleep data for this day yet. Add sleep to your watch Shortcut (Settings → Watch setup) or enter it by hand under Amazfit watch." }); return; } const base = median(Array.from({ length: 14 }, (_, i) => (S.health[addDays(sumDay, -(i + 1))] || {}).sleep).filter(x => x > 0)); alertBox({ title: `🌙 Sleep · ${fmtHm(h.sleep)}`, msg: [h.deep != null && `Deep: <b>${fmtHm(h.deep)}</b> (${Math.round(h.deep / h.sleep * 100)}%)`, h.rem != null && `REM: <b>${fmtHm(h.rem)}</b> (${Math.round(h.rem / h.sleep * 100)}%)`, h.core != null && `Light: <b>${fmtHm(h.core)}</b>`, h.awake != null && `Awake: ${fmtHm(h.awake)}`, h.rhr != null && `Resting heart rate: ${h.rhr} bpm`, base && `Your usual: ${fmtHm(base)}`, sleepWord(h.sleep), `<span style="opacity:.55;font-size:13px">${h.pieces ? h.pieces + " pieces from Health · " : ""}synced ${S.settings.lastSync ? new Date(S.settings.lastSync).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "never"}</span>`].filter(Boolean).join("<br>"), buttons: [{ t: "Sync now", b: true }, { t: "Copy raw watch data" }, { t: "OK" }], vertical: true }).then(async r => { if (r.i === 0) { await syncGist(false, true); rerender(); A.sleepInfo(); } else if (r.i === 1) { try { await navigator.clipboard.writeText(S.settings.lastRaw || "nothing synced yet"); toast("Copied — paste it to Claude"); } catch (e) { toast("Couldn't copy"); } } }); },
   healthSave: () => { const sh = topSheet(); const vals = {}; $$("[data-hk]", sh.el).forEach(i => { const n = num(i.value); if (!isNaN(n)) vals[i.dataset.hk] = i.dataset.hk === "sleep" ? r1(n) : Math.round(n); }); if (Object.keys(vals).length) S.health[sh.k] = { ...(S.health[sh.k] || {}), ...vals, src: "manual", at: Date.now() }; else delete S.health[sh.k]; save(); closeSheet(sh); rerender(); },
   setGoal: d => { S.settings.goal = d.k; save(); rerender(); },
   setTop: d => { S.settings.topSessions = +d.n; save(); rerender(); },
