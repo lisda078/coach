@@ -3152,10 +3152,12 @@ const fmtG = (g, ml) => g >= 1000 ? `${r1(g / 1000)} ${ml ? "L" : "kg"}` : `${Ma
 // the week ahead: each day is a gym or rest day (weekly plan; your usual Mon Tue Thu Fri Sat if no plan is set)
 const USUAL_GYM = [1, 2, 4, 5, 6];
 function shopDayMenu(day) { const ids = menus().map(x => x.id), hasPlan = Object.values(S.plan || {}).some(id => S.routines.some(r => r.id === id)); if (hasPlan) return planMenu(day); const gym = USUAL_GYM.includes(parseKey(day).getDay()); return gym ? (ids.includes("gym") ? "gym" : ids[0]) : (ids.includes("rest") ? "rest" : ids[0]); }
+// you shop and cook on Sunday: the list covers that Sunday to Saturday (the coming Sunday, or today if it's Sunday)
+const shopSunday = () => addDays(dkey(), (7 - parseKey(dkey()).getDay()) % 7);
 // one usual meal per meal slot and day — the first one you saved for that slot in that day's menu
 function shopWeek() {
   const counts = {}, days = []; let gym = 0;
-  for (let i = 0; i < 7; i++) { const day = addDays(dkey(), i), mid = shopDayMenu(day); if (mid === "gym") gym++; days.push(mid);
+  for (let i = 0; i < 7; i++) { const day = addDays(shopSunday(), i), mid = shopDayMenu(day); if (mid === "gym") gym++; days.push(mid);
     const seen = new Set(); routineMeals().filter(m => menuOf(m) === mid).forEach(m => { if (seen.has(m.slot)) return; seen.add(m.slot); counts[m.id] = (counts[m.id] || 0) + 1; }); }
   const adj = (S.shop && S.shop.adj) || {}; Object.keys(adj).forEach(id => { counts[id] = Math.max(0, (counts[id] || 0) + adj[id]); });
   return { counts, gym, rest: 7 - gym };
@@ -3173,14 +3175,16 @@ function shopItems() {
 const shopQty = o => o.pack ? `${Math.ceil(o.g / o.pack - .05)} × ${fmtG(o.pack, o.ml)}` : fmtG(o.g, o.ml);
 SCR.shop = () => {
   const sh = S.shop = S.shop || { ticks: {}, extra: [] }; sh.ticks = sh.ticks || {}; sh.extra = sh.extra || [];
+  // a new market Sunday starts a fresh list
+  if (sh.week !== shopSunday()) { if (sh.week) { sh.ticks = {}; sh.extra = []; delete sh.adj; } sh.week = shopSunday(); save(); }
   const meals = S.savedMeals || [], wk = shopWeek();
-  let h = nav("Shopping list", { back: "Food" }) + `<div class="large">Shopping list</div><div class="subhead">Next 7 days · ${wk.gym} gym days + ${wk.rest} rest days, from your usual meals</div>`;
+  let h = nav("Shopping list", { back: "Food" }) + `<div class="large">Shopping list</div><div class="subhead">Market on ${fmtDay(shopSunday())} · cooking for Sunday to Saturday (${wk.gym} gym + ${wk.rest} rest days)</div>`;
   if (!meals.length) return h + `<div class="sec"><div class="card muted" style="font-size:15px">Save your usual meals first (Food → a meal → “Save this meal”). The list is then worked out for the whole week.</div></div>`;
   const items = shopItems(), extra = sh.extra;
   h += `<div class="sechead"><span>To buy</span>${items.length || extra.length ? `<button data-a="shopCopy">Copy list</button>` : ""}</div><div class="sec"><div class="group">`;
   h += items.map(o => `<button class="row shopi ${sh.ticks[o.name] ? "got" : ""}" data-a="shopTick" data-n="${esc(o.name)}"><span class="chk">${sh.ticks[o.name] ? IC.check : ""}</span>${foodThumb({ name: o.name }, 28)}<div class="grow"><div class="t ell">${esc(o.name)}</div><div class="s ell">${o.pack ? `${fmtG(o.g, o.ml)} needed · ` : ""}${esc([...o.uses].join(", "))}</div></div><span class="v">${shopQty(o)}</span></button>`).join("");
   h += extra.map((x, i) => `<button class="row shopi ${sh.ticks["x:" + x] ? "got" : ""}" data-a="shopTick" data-n="${esc("x:" + x)}"><span class="chk">${sh.ticks["x:" + x] ? IC.check : ""}</span><div class="grow"><div class="t ell">${esc(x)}</div></div><span class="v" data-a="shopDelX" data-i="${i}" style="color:var(--red)">✕</span></button>`).join("");
-  if (!items.length && !extra.length) h += `<div class="empty">Nothing planned for the next 7 days.</div>`;
+  if (!items.length && !extra.length) h += `<div class="empty">Nothing planned for that week.</div>`;
   h += row({ t: "Add something else", a: "shopAddX", cls: "link" }) + `</div><div class="secfoot">Packs are counted from the pack size of your scanned foods. Amounts are as you weigh them — cooked rice and pasta weigh about 2.5× dry, so buy about 40% of the cooked amount dry.</div></div>`;
   const used = meals.filter(m => (wk.counts[m.id] || 0) > 0 || ((sh.adj || {})[m.id]));
   h += `<div class="sechead"><span>Meals this week</span></div><div class="sec"><div class="group">${(used.length ? used : meals).map(m => row({ t: esc(m.name), s: m.items.map(i => esc(i.name.replace(/,.*$/, ""))).join(", "), tail: `<div class="stepper"><button data-a="shopAdj" data-id="${m.id}" data-d="-1">−</button><span>${wk.counts[m.id] || 0}×</span><button data-a="shopAdj" data-id="${m.id}" data-d="1">+</button></div>` })).join("")}</div><div class="secfoot">Worked out from your gym and rest days. Use − / + for a week that's different (eating out, a guest…).</div></div>`;
