@@ -2033,16 +2033,43 @@ function parseHealth(txt) {
   if (out.steps != null) out.steps = Math.round(out.steps);
   if (out.active != null) out.active = Math.round(out.active);
   if (out.resting != null) out.resting = out.resting >= 300 ? Math.round(out.resting) : undefined;
+  const night = nightFromSamples(txt);
   // durations may come as hours, minutes or seconds
   const hrs = v => { let x = v; if (x > 1440) x /= 3600; else if (x > 24) x /= 60; return x > 0 && x <= 16 ? r1(x) : undefined; };
   ["sleep", "deep", "rem", "core", "awake"].forEach(k => { if (out[k] != null) out[k] = hrs(out[k]); });
   // no total but stages → total = deep + REM + light
   if (out.sleep == null && (out.deep || out.rem || out.core)) out.sleep = r1((out.deep || 0) + (out.rem || 0) + (out.core || 0));
+  if (night) Object.assign(out, night);
   if (out.hr != null) out.hr = out.hr >= 30 && out.hr <= 200 ? Math.round(out.hr) : undefined;
   if (out.km != null) out.km = out.km > 0 && out.km < 100 ? r1(out.km) : out.km >= 100 ? r1(out.km / 1000) : undefined;
   if (out.rhr != null) out.rhr = out.rhr >= 30 && out.rhr <= 130 ? Math.round(out.rhr) : undefined;
   Object.keys(out).forEach(k => out[k] === undefined && delete out[k]);
   return Object.keys(out).length ? out : null;
+}
+// The Shortcut sends every sleep piece from the last day: sv = stages, ss = start times, sd = durations (lists joined with "|").
+// "Last 1 day" also catches the end of the night before, so split the pieces into nights (a gap over 3 h starts a new one) and keep the biggest.
+function stampFrom(t) {
+  t = String(t || "").trim(); if (!t) return null;
+  let day = dayFromText(t), m;
+  const mon = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+  if (!day && (m = t.toLowerCase().match(/([a-z]{3})[a-z]*\.?\s+(\d{1,2}),?\s+(\d{4})/)) && mon[m[1]]) day = `${m[3]}-${pad(mon[m[1]])}-${pad(+m[2])}`;
+  if (!day && /today|aujourd/i.test(t)) day = dkey(); if (!day && /yesterday|hier/i.test(t)) day = addDays(dkey(), -1);
+  const tm = [...t.matchAll(/(\d{1,2})[:h.](\d{2})(?::\d{2})?\s*([ap]\.?\s?m\.?)?/gi)].pop(); if (!day || !tm) return null;
+  let h = +tm[1]; const ap = (tm[3] || "").toLowerCase(); if (ap.startsWith("p") && h < 12) h += 12; if (ap.startsWith("a") && h === 12) h = 0;
+  const [y, mo, d] = day.split("-").map(Number); return new Date(y, mo - 1, d, h, +tm[2]).getTime();
+}
+function nightFromSamples(txt) {
+  const grab = k => { const m = String(txt).match(new RegExp("(?:^|;)\\s*" + k + "\\s*=\\s*([^;]*)", "i")); return m ? m[1].split(/\||\n/).map(x => x.trim()).filter(Boolean) : null; };
+  const sv = grab("sv"), ss = grab("ss"), sd = grab("sd"); if (!sv || !ss || !sd || !sv.length || sv.length !== ss.length || sv.length !== sd.length) return null;
+  const durs = sd.map(x => num(x)); const total = durs.reduce((a, b) => a + (b || 0), 0); const unit = total > 1440 ? 1 : 60; // seconds, else minutes
+  const pcs = sv.map((v, i) => ({ v: v.toLowerCase(), t: stampFrom(ss[i]), s: (durs[i] || 0) * unit })).filter(p => p.t && p.s > 0).sort((a, b) => a.t - b.t);
+  if (!pcs.length) return null;
+  const nights = []; let cur = null;
+  pcs.forEach(p => { if (!cur || p.t - cur.end > 3 * 3600e3) { cur = { pcs: [], end: 0 }; nights.push(cur); } cur.pcs.push(p); cur.end = Math.max(cur.end, p.t + p.s * 1000); });
+  const sum = (n, re) => n.pcs.filter(p => re.test(p.v)).reduce((a, p) => a + p.s, 0) / 3600;
+  const asleep = n => sum(n, /core|deep|rem|asleep|light|unspec/);
+  const best = nights.sort((a, b) => asleep(b) - asleep(a))[0]; const tot = asleep(best); if (!(tot > 0)) return null;
+  return { sleep: r1(tot), deep: r1(sum(best, /deep/)), rem: r1(sum(best, /rem/)), core: r1(sum(best, /core|light/)), awake: r1(sum(best, /awake/)) };
 }
 let syncing = false, lastSeen = [];
 function dayFromText(t) {
