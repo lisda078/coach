@@ -2514,7 +2514,16 @@ const A = {
   openSettings: () => push("settings"),
   openGuide: () => { if (tab !== "sum") switchTab("sum"); push("guide"); },
   syncNow: () => syncGist(true),
-  watchInfo: () => { const w = watchState(); if (!w) { alertBox({ title: "Watch sync not set up", msg: "Follow the Shortcut guide to send steps and calories from your watch each night." }); return; } const lw = Object.entries(S.health).filter(([, v]) => v && v.src === "watch").sort().pop(); const last = lw ? `Latest data: ${fmtDay(lw[0])} — ${fmtN(lw[1].steps)} steps, ${lw[1].active != null ? fmtN(lw[1].active) + " active kcal" : "no active kcal"}.` : ""; if (w.lvl === "ok") alertBox({ title: "Watch sync OK ⌚", msg: last }); else { S.settings.watchWarnOk = ""; save(); rerender(); alertBox({ title: w.title, msg: `${w.text} ${last}` }); } },
+  // watch icon: run the Shortcut right now (the scheduled automations keep running as before), or just re-read the cloud
+  watchInfo: async () => {
+    if (!(S.settings.gistId || "").trim()) return A.watchDetails();
+    const at = S.settings.lastSync ? new Date(S.settings.lastSync).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "never";
+    const k = await actionSheet(`Watch sync · last ${at}`, [{ t: "⌚ Update from watch now" }, { t: "↻ Refresh Coach only" }, { t: "Status details" }]);
+    if (k === 0) { S.settings.awaitShortcut = Date.now(); save(); location.href = "shortcuts://run-shortcut?name=" + encodeURIComponent("Coach watch sync"); }
+    else if (k === 1) { await syncGist(true); rerender(); }
+    else if (k === 2) A.watchDetails();
+  },
+  watchDetails: () => { const w = watchState(); if (!w) { alertBox({ title: "Watch sync not set up", msg: "Follow the Shortcut guide to send steps and calories from your watch each night." }); return; } const lw = Object.entries(S.health).filter(([, v]) => v && v.src === "watch").sort().pop(); const last = lw ? `Latest data: ${fmtDay(lw[0])} — ${fmtN(lw[1].steps)} steps, ${lw[1].active != null ? fmtN(lw[1].active) + " active kcal" : "no active kcal"}.` : ""; if (w.lvl === "ok") alertBox({ title: "Watch sync OK ⌚", msg: last }); else { S.settings.watchWarnOk = ""; save(); rerender(); alertBox({ title: w.title, msg: `${w.text} ${last}` }); } },
   watchOk: () => { const w = watchState(); if (w) S.settings.watchWarnOk = w.day; save(); rerender(); },
   watchFix: async () => { const k = await actionSheet("Watch sync didn't arrive", [{ t: "Run the Shortcut now on this iPhone" }, { t: "Open the setup guide" }, { t: "Enter yesterday's numbers by hand" }]); if (k === 0) location.href = "shortcuts://"; else if (k === 1) A.openGuide(); else if (k === 2) healthSheet(addDays(dkey(), -1)); },
   async logWeight() { const last = Object.entries(S.body).sort().pop(); const v = await ask("Body weight today (kg)", last ? last[1] : S.settings.bodyWeight); if (v == null) return; const n = num(v); if (n > 20 && n < 400) { S.body[dkey()] = r1(n); S.settings.bodyWeight = r1(n); save(); rerender(); } },
@@ -3630,7 +3639,7 @@ function boot() {
   getSample();
   if (S.active) setTimeout(openActive, 200);
   else if (!S.tutorialDone) setTimeout(() => tourStart(), 700);
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) { if (dkey() !== foodDay && tab === "food" && foodDay < dkey()) { /* keep user's choice */ } syncGist(false); autoBackup(); } });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { if (dkey() !== foodDay && tab === "food" && foodDay < dkey()) { /* keep user's choice */ } if (S.settings.awaitShortcut && Date.now() - S.settings.awaitShortcut < 5 * 60000) { S.settings.awaitShortcut = 0; save(); toast("Getting your watch data…"); [1500, 8000, 20000].forEach(ms => setTimeout(async () => { await syncGist(false, true); rerender(); }, ms)); } else syncGist(false); autoBackup(); } });
 }
 boot();
 
