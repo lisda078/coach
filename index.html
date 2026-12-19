@@ -575,7 +575,7 @@ body:not(.in-sheet) .rest{bottom:calc(66px + var(--safe-b))}
 </style></head><body>
 <div id="app"><div class="view" id="v-gym"></div><div class="view hidden" id="v-food"></div><div class="view hidden" id="v-sum"></div></div>
 <nav class="tabbar"><button class="on" data-t="gym"><svg viewBox="0 0 28 26" fill="currentColor"><rect x="1" y="9" width="3" height="8" rx="1.2"/><rect x="4.5" y="5.5" width="4" height="15" rx="1.6"/><rect x="8.5" y="11.5" width="11" height="3" rx="1"/><rect x="19.5" y="5.5" width="4" height="15" rx="1.6"/><rect x="24" y="9" width="3" height="8" rx="1.2"/></svg>Gym</button><button data-t="food"><svg viewBox="0 0 28 26" fill="currentColor"><path d="M8 2c.6 0 1 .4 1 1v6c0 .6.4 1 1 1V3c0-.6.4-1 1-1s1 .4 1 1v7c.6 0 1-.4 1-1V3c0-.6.4-1 1-1s1 .4 1 1v6.5c0 2-1.4 3.6-3.3 4l.3 9.5c0 .9-.7 1.5-1.5 1.5S9.5 24 9.5 23.1l.3-9.6C8 13 6.8 11.4 6.8 9.5V3c0-.6.6-1 1.2-1z"/><path d="M20.5 2C22.6 2 24 5.4 24 9.4c0 2.4-1 4-2.3 4.7l.3 9c0 .9-.7 1.5-1.5 1.5s-1.5-.6-1.5-1.5L19.3 2.8c0-.5.6-.8 1.2-.8z"/></svg>Food</button><button data-t="sum"><svg viewBox="0 0 28 26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="14" cy="13" r="10.5"/><circle cx="14" cy="13" r="6.2"/><circle cx="14" cy="13" r="2" fill="currentColor"/></svg>Summary</button></nav>
-<script>const BUILD = "1797687155";
+<script>const BUILD = "1797687224";
 // Built-in exercise library (works offline). The full 800+ library with photos loads on top when online.
 // [name, muscle group, equipment, free-exercise-db id (for photos), cue1|cue2|cue3, default increment kg]
 const BUILTIN = [
@@ -4362,7 +4362,7 @@ function goalCalc() {
 /* ---- per-exercise weights from a photo (machine stack, cable, plate-loaded) ---- */
 const gymPlates = () => { const l = gymCfg().plateList; return l && l.length ? l : [1.25, 2.5, 5, 10, 15, 20, 25].filter(x => x >= GV("plate")); };
 // totals you can load on a plate-loaded machine (any mix of your plates), up to 160 kg of plates
-function plateTotals(plates) { const ps = [...new Set(plates.filter(x => x > 0))]; const sums = new Set([0]); ps.forEach(pl => [...sums].forEach(x => { for (let n = 1; n <= 8; n++) { const v = r1(x + pl * n); if (v <= 160) sums.add(v); } })); return [...sums].filter(x => x > 0).sort((a, b) => a - b); }
+function plateTotals(plates) { const ps = [...new Set(plates.filter(x => x > 0))]; const sums = new Set([0]); ps.forEach(pl => [...sums].forEach(x => { for (let n = 1; n <= 8; n++) { const v = (x => Math.round(x * 100) / 100)(x + pl * n); if (v <= 160) sums.add(v); } })); return [...sums].filter(x => x > 0).sort((a, b) => a - b); }
 const plateLoaded = id => /lever|plate[- ]?loaded|hammer strength|leg press|hack squat|t-?bar|sled/i.test(`${EX(id).name} ${EX(id).equipment || ""}`);
 function usePlatesFor(id, quiet) { S.prog[id] = S.prog[id] || {}; S.prog[id].wList = plateTotals(gymPlates()); S.prog[id].wSrc = "plates"; delete S.prog[id].step; save(); if (!quiet) { rerender(); toast(`${EX(id).name}: using your plates (${gymPlates().map(fmtKg).join(", ")} kg)`); } }
 function wLogChip(ae) {
@@ -4394,7 +4394,8 @@ async function readWeightPhotos(files, prompt, label) {
   } finally { closeSheet(wait); }
   return out;
 }
-const uniqSort = l => [...new Set(l.map(Number).filter(x => x > 0).map(r1))].sort((a, b) => a - b);
+const r2 = x => Math.round(x * 100) / 100;
+const uniqSort = l => [...new Set(l.map(Number).filter(x => x > 0).map(r2))].sort((a, b) => a - b);
 function machineListFrom(o) { let l = uniqSort(o.stack); if (o.addon > 0) l = uniqSort([...l, ...l.map(x => x + o.addon)]); if (o.plates.length) l = uniqSort([...l, ...plateTotals(uniqSort(o.plates)).map(x => x + (o.start || 0))]); return l; }
 function wLogStart(id) {
   pickPhotos(async files => {
