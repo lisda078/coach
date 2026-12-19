@@ -2061,7 +2061,9 @@ function stampFrom(t) {
 function nightFromSamples(txt) {
   const grab = k => { const m = String(txt).match(new RegExp("(?:^|;)\\s*" + k + "\\s*=\\s*([^;]*)", "i")); return m ? m[1].split(/\||\n/).map(x => x.trim()).filter(Boolean) : null; };
   const sv = grab("sv"), ss = grab("ss"), sd = grab("sd"); if (!sv || !ss || !sd || !sv.length || sv.length !== ss.length || sv.length !== sd.length) return null;
-  const durs = sd.map(x => num(x)); const total = durs.reduce((a, b) => a + (b || 0), 0); const unit = total > 1440 ? 1 : 60; // seconds, else minutes
+  // durations come as "h:mm:ss", "mm:ss", "ss" (Shortcuts' duration text) or plain seconds
+  const secs = x => { x = String(x).trim(); if (/^\d+(:\d+){1,2}$/.test(x)) return x.split(":").reduce((a, b) => a * 60 + +b, 0); return num(x); };
+  const durs = sd.map(secs); const unit = 1;
   const pcs = sv.map((v, i) => ({ v: v.toLowerCase(), t: stampFrom(ss[i]), s: (durs[i] || 0) * unit })).filter(p => p.t && p.s > 0).sort((a, b) => a.t - b.t);
   if (!pcs.length) return null;
   const nights = []; let cur = null;
@@ -2070,7 +2072,8 @@ function nightFromSamples(txt) {
   const sum = (n, re) => { const iv = n.pcs.filter(p => re.test(p.v)).map(p => [p.t, p.t + p.s * 1000]).sort((a, b) => a[0] - b[0]); let tot = 0, a = null, b = null; iv.forEach(([x, y]) => { if (a == null || x > b) { if (a != null) tot += b - a; a = x; b = y; } else b = Math.max(b, y); }); if (a != null) tot += b - a; return tot / 3600e3; };
   const asleep = n => sum(n, /core|deep|rem|asleep|light|unspec/);
   const best = nights.sort((a, b) => asleep(b) - asleep(a))[0]; const tot = asleep(best); if (!(tot > 0)) return null;
-  return { pieces: best.pcs.length, sleep: r1(tot), deep: r1(sum(best, /deep/)), rem: r1(sum(best, /rem/)), core: r1(sum(best, /core|light/)), awake: r1(sum(best, /awake/)) };
+  const m = x => Math.round(x * 60) / 60; // keep it to the minute, like Apple Health
+  return { pieces: best.pcs.length, sleep: m(tot), deep: m(sum(best, /deep/)), rem: m(sum(best, /rem/)), core: m(sum(best, /core|light/)), awake: m(sum(best, /awake/)) };
 }
 let syncing = false, lastSeen = [];
 function dayFromText(t) {
