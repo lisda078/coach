@@ -2884,7 +2884,7 @@ SCR.plan = () => {
 };
 function planCard() {
   if (S.active) return "";
-  const { slots, next, todayW, restToday, nDone } = planWeek(); if (!slots.length) return "";
+  const { slots, next, todayW, restToday } = planWeek(); if (!slots.length) return "";
   let h = `<div class="sec">`;
   const ups = next ? dueUps(next) : 0, meta = next ? `${next.items.length} exercises · ~${estMin(next)} min, done ~${hhmm(Date.now() + estMin(next) * 60000)}${ups ? ` · ${ups} weight increase${ups > 1 ? "s" : ""} waiting` : ""}` : "";
   const startBtn = next ? `<div class="cact"><button data-a="startRoutine" data-id="${next.id}">Start ${esc(next.name)}</button></div>` : "";
@@ -2892,8 +2892,6 @@ function planCard() {
   else if (todayW.length) h += `<div class="coach green"><span class="cicon">${IC.check}</span><div class="cbody"><b>Today: ${esc(todayW[todayW.length - 1].name)} — done ✓</b><br>Next up: ${esc(next.name)}. Rest up and eat well.</div></div>`;
   else if (restToday) h += `<div class="coach blue"><span class="cicon">${IC.play}</span><div class="cbody"><b>Rest day · next up: ${esc(next.name)}</b><br>${meta}. Feel like training? Go for it.${startBtn}</div></div>`;
   else h += `<div class="coach blue"><span class="cicon">${IC.play}</span><div class="cbody"><b>Up next: ${esc(next.name)}</b><br>${meta}${startBtn}</div></div>`;
-  h += `<div class="weekdots">${slots.map(s => `<span class="${s.done ? "done" : s.r === next ? "next" : ""}">${s.done ? IC.check : ""}${esc(s.r.name)}</span>`).join("")}</div>`;
-  h += `<div class="secfoot" style="padding-top:6px">${nDone} of ${slots.length} done this week · resets Monday</div>`;
   return h + `</div>`;
 }
 const dueUps = r => r.items.filter(id => S.prog[id] && S.prog[id].ready).length;
