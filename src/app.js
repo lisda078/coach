@@ -404,7 +404,7 @@ function pullRefresh() {
   const TH = 72; let st = null, busy = false;
   const ind = document.createElement("div"); ind.className = "ptr"; ind.innerHTML = `<img src="icon.png" alt="">`; document.body.appendChild(ind);
   const scr = v => v.querySelector(".screen");
-  const set = (v, d, anim) => { const s = scr(v); if (!s) return; const tr = anim ? "transform .3s cubic-bezier(.2,.8,.2,1)" : "none"; s.style.transition = tr; ind.style.transition = anim ? "transform .3s cubic-bezier(.2,.8,.2,1), opacity .3s" : "none"; s.style.transform = d ? `translateY(${d}px)` : ""; const p = Math.min(1, d / TH); ind.style.opacity = d > 4 ? Math.min(1, p * 1.4) : 0; ind.style.transform = `translate(-50%, ${d * .5}px) scale(${.5 + p * .5}) rotate(${p * 270}deg)`; };
+  const set = (v, d, anim) => { const s = scr(v); if (!s) return; d = Math.round(d); const tr = anim ? "transform .3s cubic-bezier(.2,.8,.2,1)" : "none"; s.style.transition = tr; ind.style.transition = anim ? "transform .3s cubic-bezier(.2,.8,.2,1), opacity .3s" : "none"; s.style.transform = d ? `translateY(${d}px)` : ""; const p = Math.min(1, d / TH); ind.style.opacity = d > 4 ? Math.min(1, p * 1.4) : 0; ind.style.transform = `translate(-50%, ${d * .5}px) scale(${.5 + p * .5}) rotate(${p * 270}deg)`; };
   document.addEventListener("touchstart", e => {
     if (busy || e.touches.length !== 1 || sheets.length || $(".alertwrap,.aswrap")) return;
     const v = e.target.closest && e.target.closest(".view"); if (!v || v.scrollTop > 0 || v.classList.contains("swiping")) return;
@@ -420,7 +420,7 @@ function pullRefresh() {
   }, { passive: false });
   const end = async () => {
     if (!st) return; const s = st; st = null; if (!s.on) return;
-    if (!s.ready) { set(s.v, 0, true); return; }
+    if (!s.ready) { set(s.v, 0, true); setTimeout(() => { const sc = scr(s.v); if (sc && !st) { sc.style.transform = ""; sc.style.transition = ""; } }, 320); return; }
     busy = true; set(s.v, 56, true); ind.style.transform = `translate(-50%, 28px) scale(1)`; ind.style.opacity = 1;
     setTimeout(() => ind.classList.add("spin"), 300);
     await doRefresh();
@@ -1312,10 +1312,13 @@ function watchState() {
   if (!(S.settings.gistId || "").trim()) return null;
   const ever = Object.values(S.health || {}).some(v => v && v.src === "watch"); if (!ever) return null;
   const y = addDays(dkey(), -1); let miss = 0;
-  for (let i = 1; i <= 7; i++) { const v = S.health[addDays(dkey(), -i)]; if (v && v.src === "watch") break; miss++; }
+  // a day you filled in by hand counts as covered — only days with nothing at all are missing
+  const has = v => v && (v.src === "watch" || (v.src === "manual" && (v.steps != null || v.active != null)));
+  for (let i = 1; i <= 7; i++) { if (has(S.health[addDays(dkey(), -i)])) break; miss++; }
   const err = S.settings.syncErr ? ` Last check failed: ${S.settings.syncErr}.` : "";
   if (miss) return { lvl: "bad", day: y, title: miss === 1 ? `No watch data for ${fmtDay(y)}` : `No watch data for the last ${miss === 8 ? "7+" : miss} days`, text: `The night sync didn't arrive, so steps and burned calories are missing.${err}` };
   const h = S.health[y];
+  if (h.src === "manual") return { lvl: "ok", day: y };
   if (h.active == null || !h.steps) return { lvl: "warn", day: y, title: `Watch sync for ${fmtDay(y)} is incomplete`, text: `${h.steps ? "" : "Steps are missing. "}${h.active == null ? "Active calories are missing, so steps don't count towards burned calories." : ""}` };
   return { lvl: "ok", day: y };
 }

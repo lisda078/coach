@@ -33,8 +33,11 @@ input,textarea,select{font:inherit;color:var(--text);letter-spacing:inherit}
 @keyframes popin{from{transform:translateX(-12%);opacity:.6}to{transform:none;opacity:1}}
 
 /* nav */
-.nav{position:sticky;top:0;z-index:20;padding-top:var(--safe-t);background:transparent;transition:background .2s}
-.nav.scrolled{background:var(--bar);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);border-bottom:.5px solid var(--sep)}
+.nav{position:sticky;top:0;z-index:20;padding-top:var(--safe-t);isolation:isolate;border-bottom:.5px solid transparent;transition:border-color .2s}
+/* the frosted bar lives on its own layer behind the buttons: iOS keeps blurring the buttons themselves if the filter sits on .nav */
+.nav::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:var(--bar);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);opacity:0;transition:opacity .2s}
+.nav.scrolled{border-bottom-color:var(--sep)}
+.nav.scrolled::before{opacity:1}
 .navrow{height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 8px}
 .navrow .ttl{font-weight:600;font-size:17px;opacity:0;transition:opacity .2s;position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;max-width:60%;overflow:hidden;text-overflow:ellipsis}
 .nav.scrolled .ttl{opacity:1}
