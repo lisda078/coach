@@ -626,10 +626,12 @@ function dayData(k) {
   const ws = S.workouts.filter(w => w.date === k);
   const trainMin = ws.reduce((a, w) => a + (w.end - w.start) / 60000, 0), trainKcal = ws.reduce((a, w) => a + (w.kcal || 0), 0);
   const watch = h && (h.active != null || h.resting != null);
-  const active = watch && h.active != null ? h.active : trainKcal;
+  // no active calories from the watch? walking still burns: ~0.035 kcal per step at 70 kg, scaled to body weight
+  const stepKcal = h && h.active == null && h.steps > 0 ? Math.round(h.steps * .035 * (S.settings.bodyWeight || 75) / 70) : 0;
+  const active = watch && h.active != null ? h.active : trainKcal + stepKcal;
   const resting = watch && h.resting != null ? h.resting : S.settings.restingEst;
   const burned = active + resting;
-  return { k, food, h, ws, trainMin, trainKcal, watch, active, resting, burned, steps: h && h.steps != null ? h.steps : null, balance: food.kcal - burned, logged: food.kcal > 0 };
+  return { k, food, h, ws, trainMin, trainKcal, watch, active, resting, burned, steps: h && h.steps != null ? h.steps : null, balance: food.kcal - burned, stepKcal, logged: food.kcal > 0 };
 }
 /* targets per day: rest days drop calories (from carbs); protein stays */
 function isRestDay(day) { try { return (S.savedMeals || []).length && menus().length > 1 ? dayMenu(day).id === "rest" : !isGymDay(day); } catch (e) { return false; } }
@@ -995,7 +997,7 @@ SCR.sumHome = () => {
   const bal = Math.round(d.balance);
   h += `<!--b:tiles-->` + applyLayout("sumTiles", `<div class="sec grid2">
    <!--t:eaten--><div class="tile"><div class="tl" style="color:var(--pink)">${IC.fork.replace('viewBox="0 0 28 26"', 'viewBox="0 0 28 26" width="16" height="16"')}Eaten</div><div><div class="tv">${fmtN(d.food.kcal)}<small>kcal</small></div><div class="ts">P ${Math.round(d.food.p)} · C ${Math.round(d.food.c)} · F ${Math.round(d.food.f)} g</div></div></div>
-   <!--t:burned--><div class="tile"><div class="tl" style="color:var(--orange)">${IC.flame}Burned</div><div><div class="tv">${fmtN(d.burned)}<small>kcal</small></div><div class="ts">${fmtN(d.resting)} resting + ${fmtN(d.active)} active${d.watch ? "" : " (est.)"}</div></div></div>
+   <!--t:burned--><div class="tile"><div class="tl" style="color:var(--orange)">${IC.flame}Burned</div><div><div class="tv">${fmtN(d.burned)}<small>kcal</small></div><div class="ts">${fmtN(d.resting)} resting + ${d.stepKcal ? `${fmtN(d.stepKcal)} steps${d.trainKcal ? ` + ${fmtN(d.trainKcal)} gym` : ""}` : `${fmtN(d.active)} active`}${d.watch ? "" : " (est.)"}</div></div></div>
    <!--t:balance--><div class="tile"><div class="tl" style="color:${v ? (v.cls === "green" ? "var(--green)" : "var(--orange)") : "var(--sub)"}">${IC.scale}Balance</div><div><div class="tv">${d.logged ? (bal > 0 ? "+" : "") + fmtN(bal) : "–"}<small>kcal</small></div><div class="ts">${d.logged ? (bal >= 0 ? "surplus" : "deficit") : "no food logged"}</div></div></div>
    <!--t:steps--><div class="tile"><div class="tl" style="color:var(--teal)">${IC.walk}Steps</div><div><div class="tv">${d.steps == null ? "–" : fmtN(d.steps)}</div><div class="ts">${d.steps == null ? "no watch data yet" : Math.round(d.steps / g.stepGoal * 100) + "% of goal"}</div></div></div>
    <!--t:training--><div class="tile"><div class="tl" style="color:var(--blue)">${IC.dumbbell.replace('viewBox="0 0 28 26"', 'viewBox="0 0 28 26" width="16" height="16"')}Training</div><div><div class="tv">${Math.round(d.trainMin)}<small>min</small></div><div class="ts">${d.ws.length ? `${d.ws.length} workout · ~${d.trainKcal} kcal` : "rest day"}</div></div></div>
@@ -1319,7 +1321,7 @@ function watchState() {
   if (miss) return { lvl: "bad", day: y, title: miss === 1 ? `No watch data for ${fmtDay(y)}` : `No watch data for the last ${miss === 8 ? "7+" : miss} days`, text: `The night sync didn't arrive, so steps and burned calories are missing.${err}` };
   const h = S.health[y];
   if (h.src === "manual") return { lvl: "ok", day: y };
-  if (h.active == null || !h.steps) return { lvl: "warn", day: y, title: `Watch sync for ${fmtDay(y)} is incomplete`, text: `${h.steps ? "" : "Steps are missing. "}${h.active == null ? "Active calories are missing, so steps don't count towards burned calories." : ""}` };
+  if (h.active == null || !h.steps) return { lvl: "warn", day: y, title: `Watch sync for ${fmtDay(y)} is incomplete`, text: `${h.steps ? "" : "Steps are missing. "}${h.active == null ? "Active calories are missing, so burned calories from steps are estimated." : ""}` };
   return { lvl: "ok", day: y };
 }
 function watchCard() {
