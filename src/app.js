@@ -2120,13 +2120,13 @@ const A = {
   setSex: d => { S.settings.sex = d.v; save(); rerender(); },
   setSound: d => { S.settings.voice = d.v === "voice"; S.settings.silent = d.v === "off"; save(); rerender(); if (d.v === "voice") { unlockAudio(); speak("Voice on."); } },
   openShop: () => push("shop"),
-  shopCount: d => { const sh = S.shop; sh.counts[d.id] = Math.max(0, Math.min(14, (+sh.counts[d.id] || 0) + (+d.d))); save(); rerender(); },
+  shopAdj: d => { const sh = S.shop; sh.adj = sh.adj || {}; sh.adj[d.id] = (sh.adj[d.id] || 0) + (+d.d); if (!sh.adj[d.id]) delete sh.adj[d.id]; save(); rerender(); },
   shopTick: (d, el, ev) => { if (ev.target.closest('[data-a="shopDelX"]')) return; S.shop.ticks[d.n] = !S.shop.ticks[d.n]; save(); rerender(); },
   shopDelX: d => { S.shop.extra.splice(+d.i, 1); save(); rerender(); },
   async shopAddX() { const v = await ask("Add to the list", "", { mode: "text", ph: "e.g. Eggs, olive oil" }); if (v && v.trim()) { S.shop.extra.push(v.trim().slice(0, 60)); save(); rerender(); } },
   shopUntick: () => { S.shop.ticks = {}; save(); rerender(); },
-  async shopReset() { if (await confirmBox("Start a new week?", "Clears the meal counts, ticks and extra items.", "Clear")) { S.shop = { counts: {}, ticks: {}, extra: [] }; save(); rerender(); } },
-  async shopCopy() { const txt = ["Shopping list", ...shopItems().map(([n, g]) => `☐ ${n} — ${fmtG(g)}`), ...(S.shop.extra || []).map(x => `☐ ${x}`)].join("\n"); try { await navigator.clipboard.writeText(txt); toast("List copied — paste it in Notes or Reminders"); } catch (e) { await ask("Copy this list", txt, { mode: "text" }); } },
+  async shopReset() { if (await confirmBox("Start a new week?", "Clears ticks, extra items and your − / + changes.", "Clear")) { S.shop = { ticks: {}, extra: [] }; save(); rerender(); } },
+  async shopCopy() { const txt = ["Shopping list", ...shopItems().map(o => `☐ ${o.name} — ${shopQty(o)}`), ...(S.shop.extra || []).map(x => `☐ ${x}`)].join("\n"); try { await navigator.clipboard.writeText(txt); toast("List copied — paste it in Notes or Reminders"); } catch (e) { await ask("Copy this list", txt, { mode: "text" }); } },
   storyPlay: d => playStory(+d.y),
   storyNav: d => { const sh = topSheet(); if (!sh || !sh.slides) return; clearInterval(storyT); const n = sh.st.i + (+d.d); if (n < 0) return; if (n >= sh.slides.length) { closeSheet(sh); return; } sh.st.i = n; sh.refresh(); },
   storyClose: () => { clearInterval(storyT); closeSheet(); },
@@ -2257,7 +2257,6 @@ const A = {
   openRoutinesList: () => push("routinesList"),
   nudgeAdd: d => { const m = (S.savedMeals || []).find(x => x.id === d.id); if (m) { const prev = foodDay; foodDay = dkey(); logRoutineMeal(m, d.k).finally(() => { foodDay = prev; rerender(); }); } },
   nudgeOff: d => { const day = dkey(), o = S.nudgeOff = S.nudgeOff || {}; Object.keys(o).forEach(k => { if (k < addDays(day, -2)) delete o[k]; }); (o[day] = o[day] || []).push(d.k); save(); rerender(); },
-  shopFromPlan: () => { const sh = S.shop = S.shop || { counts: {}, ticks: {}, extra: [] }, fp = shopFromPlan(); sh.counts = fp.counts; sh.ticks = {}; save(); rerender(); toast(`Filled for ${fp.gym} gym days and ${fp.rest} rest days`); },
   async menuSwitch() { const dm = dayMenu(foodDay), auto = !!(S.menuDay || {})[foodDay]; const opts = [...menus().map(x => ({ t: (x.id === dm.id ? "✓ " : "") + x.name })), ...(auto ? [{ t: "Automatic (from your plan)" }] : []), { t: "Edit my meals" }]; const k = await actionSheet("Which meals today?", opts); if (k < 0) return; if (k < menus().length) { (S.menuDay = S.menuDay || {})[foodDay] = menus()[k].id; save(); rerender(); } else if (auto && k === menus().length) A.menuAuto(); else A.openFoodRoutine(); },
   async pickMyMeal(d) { const k = d.meal, ms = routineMeals(), dmId = dayMenu(foodDay).id; const ord = [...ms.filter(m => m.slot === k && menuOf(m) === dmId), ...ms.filter(m => m.slot === k && menuOf(m) !== dmId), ...ms.filter(m => m.slot !== k)];
     const i = await actionSheet(`Add to ${MEALS.find(x => x[0] === k)[1].toLowerCase()}`, ord.map(m => { const t = mealTotals(m), sv = Math.max(1, +m.servings || 1); return { t: `${m.name} · ${fmtN(t.k / sv)} kcal` }; })); if (i >= 0) logRoutineMeal(ord[i], k); },
@@ -3150,30 +3149,42 @@ function nextSetText() {
 
 /* ============ shopping list ============ */
 const fmtG = (g, ml) => g >= 1000 ? `${r1(g / 1000)} ${ml ? "L" : "kg"}` : `${Math.round(g / 10) * 10} ${ml ? "ml" : "g"}`;
-// how many times each prepared meal comes up in the next 7 days, using the weekly plan for gym / rest days
-function shopFromPlan() {
-  const counts = {}, ms = S.savedMeals || []; let gym = 0;
-  for (let i = 0; i < 7; i++) { const day = addDays(dkey(), i), mid = planMenu(day); if (mid === "gym") gym++; ms.forEach(m => { if (menuOf(m) === mid) counts[m.id] = (counts[m.id] || 0) + 1; }); }
+// the week ahead: each day is a gym or rest day (weekly plan; your usual Mon Tue Thu Fri Sat if no plan is set)
+const USUAL_GYM = [1, 2, 4, 5, 6];
+function shopDayMenu(day) { const ids = menus().map(x => x.id), hasPlan = Object.values(S.plan || {}).some(id => S.routines.some(r => r.id === id)); if (hasPlan) return planMenu(day); const gym = USUAL_GYM.includes(parseKey(day).getDay()); return gym ? (ids.includes("gym") ? "gym" : ids[0]) : (ids.includes("rest") ? "rest" : ids[0]); }
+// one usual meal per meal slot and day — the first one you saved for that slot in that day's menu
+function shopWeek() {
+  const counts = {}, days = []; let gym = 0;
+  for (let i = 0; i < 7; i++) { const day = addDays(dkey(), i), mid = shopDayMenu(day); if (mid === "gym") gym++; days.push(mid);
+    const seen = new Set(); routineMeals().filter(m => menuOf(m) === mid).forEach(m => { if (seen.has(m.slot)) return; seen.add(m.slot); counts[m.id] = (counts[m.id] || 0) + 1; }); }
+  const adj = (S.shop && S.shop.adj) || {}; Object.keys(adj).forEach(id => { counts[id] = Math.max(0, (counts[id] || 0) + adj[id]); });
   return { counts, gym, rest: 7 - gym };
 }
+// every ingredient × how often → total grams; scanned foods (My foods) are matched so packs can be counted
 function shopItems() {
-  const sh = S.shop || {}, counts = sh.counts || {}, agg = {};
-  (S.savedMeals || []).forEach(m => { const n = +counts[m.id] || 0; if (!n) return; const sv = Math.max(1, +m.servings || 1); m.items.forEach(i => { const key = i.flex ? `${i.name} (any)` : i.name; agg[key] = agg[key] || { g: 0, ml: unitOf(i) === "ml" }; agg[key].g += (+i.grams || 0) * n / sv; }); });
-  return Object.entries(agg).map(([n, o]) => [n, o.g, o.ml]).sort((a, b) => b[1] - a[1]);
+  const { counts } = shopWeek(), agg = {}, low = x => String(x || "").trim().toLowerCase(), foods = S.customFoods || [];
+  (S.savedMeals || []).forEach(m => { const n = +counts[m.id] || 0; if (!n) return; const sv = Math.max(1, +m.servings || 1);
+    (m.items || []).forEach(i => { const f = (i.fid && foods.find(x => x.id === i.fid)) || foods.find(x => low(x.name) === low(i.name));
+      const name = i.flex ? "Vegetables (your pick)" : f ? f.name : i.name, key = low(name);
+      const o = agg[key] = agg[key] || { name, g: 0, ml: unitOf(f || i) === "ml", pack: f && +f.pack > 0 ? +f.pack : 0, mine: !!f, uses: new Set() };
+      o.g += (+i.grams || 0) * n / sv; o.uses.add(m.name); }); });
+  return Object.values(agg).filter(o => o.g > 0).sort((a, b) => b.mine - a.mine || b.g - a.g);
 }
+const shopQty = o => o.pack ? `${Math.ceil(o.g / o.pack - .05)} × ${fmtG(o.pack, o.ml)}` : fmtG(o.g, o.ml);
 SCR.shop = () => {
-  const sh = S.shop = S.shop || { counts: {}, ticks: {}, extra: [] }, meals = S.savedMeals || [];
-  let h = nav("Shopping list", { back: "Food" }) + `<div class="large">Shopping list</div><div class="subhead">How many times will you eat each meal in the next 7 days?</div>`;
-  if (meals.length) { const fp = shopFromPlan(); h += `<div class="sec"><button class="btn" data-a="shopFromPlan">${IC.spark}Fill from my plan · ${fp.gym} gym + ${fp.rest} rest days</button></div>`; }
-  if (!meals.length) return h + `<div class="sec"><div class="card muted" style="font-size:15px">You don't have saved meals yet. On the Food tab, log a meal with two or more foods and tap “Save this meal for next time” — it then shows up here.</div></div>`;
-  h += `<div class="sec"><div class="group">${meals.map(m => row({ t: esc(m.name), s: m.items.map(i => esc(i.name.replace(/,.*$/, ""))).join(", "), tail: `<div class="stepper"><button data-a="shopCount" data-id="${m.id}" data-d="-1">−</button><span>${+sh.counts[m.id] || 0}×</span><button data-a="shopCount" data-id="${m.id}" data-d="1">+</button></div>` })).join("")}</div></div>`;
-  const items = shopItems(), extra = sh.extra || [];
+  const sh = S.shop = S.shop || { ticks: {}, extra: [] }; sh.ticks = sh.ticks || {}; sh.extra = sh.extra || [];
+  const meals = S.savedMeals || [], wk = shopWeek();
+  let h = nav("Shopping list", { back: "Food" }) + `<div class="large">Shopping list</div><div class="subhead">Next 7 days · ${wk.gym} gym days + ${wk.rest} rest days, from your usual meals</div>`;
+  if (!meals.length) return h + `<div class="sec"><div class="card muted" style="font-size:15px">Save your usual meals first (Food → a meal → “Save this meal”). The list is then worked out for the whole week.</div></div>`;
+  const items = shopItems(), extra = sh.extra;
   h += `<div class="sechead"><span>To buy</span>${items.length || extra.length ? `<button data-a="shopCopy">Copy list</button>` : ""}</div><div class="sec"><div class="group">`;
-  h += items.map(([n, g, ml]) => `<button class="row shopi ${sh.ticks[n] ? "got" : ""}" data-a="shopTick" data-n="${esc(n)}"><span class="chk">${sh.ticks[n] ? IC.check : ""}</span>${foodThumb({ name: n }, 28)}<div class="grow"><div class="t ell">${esc(n)}</div></div><span class="v">${fmtG(g, ml)}</span></button>`).join("");
+  h += items.map(o => `<button class="row shopi ${sh.ticks[o.name] ? "got" : ""}" data-a="shopTick" data-n="${esc(o.name)}"><span class="chk">${sh.ticks[o.name] ? IC.check : ""}</span>${foodThumb({ name: o.name }, 28)}<div class="grow"><div class="t ell">${esc(o.name)}</div><div class="s ell">${o.pack ? `${fmtG(o.g, o.ml)} needed · ` : ""}${esc([...o.uses].join(", "))}</div></div><span class="v">${shopQty(o)}</span></button>`).join("");
   h += extra.map((x, i) => `<button class="row shopi ${sh.ticks["x:" + x] ? "got" : ""}" data-a="shopTick" data-n="${esc("x:" + x)}"><span class="chk">${sh.ticks["x:" + x] ? IC.check : ""}</span><div class="grow"><div class="t ell">${esc(x)}</div></div><span class="v" data-a="shopDelX" data-i="${i}" style="color:var(--red)">✕</span></button>`).join("");
-  if (!items.length && !extra.length) h += `<div class="empty">Tap + next to a meal above to build your list.</div>`;
-  h += row({ t: "Add something else", a: "shopAddX", cls: "link" }) + `</div><div class="secfoot">Amounts are as you logged them. Cooked rice and pasta weigh about 2.5× their dry weight, so buy roughly ${"40%"} of the cooked amount dry.</div></div>`;
-  h += `<div class="sec"><div class="group">${row({ t: "Untick everything", a: "shopUntick", cls: "link" })}${row({ t: "Start a new week", a: "shopReset", cls: "danger" })}</div></div>`;
+  if (!items.length && !extra.length) h += `<div class="empty">Nothing planned for the next 7 days.</div>`;
+  h += row({ t: "Add something else", a: "shopAddX", cls: "link" }) + `</div><div class="secfoot">Packs are counted from the pack size of your scanned foods. Amounts are as you weigh them — cooked rice and pasta weigh about 2.5× dry, so buy about 40% of the cooked amount dry.</div></div>`;
+  const used = meals.filter(m => (wk.counts[m.id] || 0) > 0 || ((sh.adj || {})[m.id]));
+  h += `<div class="sechead"><span>Meals this week</span></div><div class="sec"><div class="group">${(used.length ? used : meals).map(m => row({ t: esc(m.name), s: m.items.map(i => esc(i.name.replace(/,.*$/, ""))).join(", "), tail: `<div class="stepper"><button data-a="shopAdj" data-id="${m.id}" data-d="-1">−</button><span>${wk.counts[m.id] || 0}×</span><button data-a="shopAdj" data-id="${m.id}" data-d="1">+</button></div>` })).join("")}</div><div class="secfoot">Worked out from your gym and rest days. Use − / + for a week that's different (eating out, a guest…).</div></div>`;
+  h += `<div class="sec"><div class="group">${row({ t: "Untick everything", a: "shopUntick", cls: "link" })}${row({ t: "Start a new week", s: "Clears ticks, extra items and − / + changes", a: "shopReset", cls: "danger" })}</div></div>`;
   return h;
 };
 
