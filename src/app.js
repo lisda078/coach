@@ -2069,9 +2069,10 @@ function pickerList(q) {
   const recent = !n ? S.recentFoods.slice(0, 8) : [];
   const list = allFoods().filter(f => !n || norm(f.name).includes(n)).slice(0, 80);
   const r = (f, src) => { const del = src === "recent" ? "delRecentFood" : f.mine ? "delMyFood" : ""; const db = f.mine ? f : S.customFoods.find(x => x.name === f.name); return `<button class="row ind ${del ? "swipe" : ""}" data-a="pickFood" data-src="${src}" data-n="${esc(f.name)}"${del ? ` data-sdel="${del}"` : ""}>${foodThumb(db || f, 36)}<div class="grow"><div class="t ell">${foodTitle(db || f)}</div><div class="s">${Math.round(f.kcal100)} kcal · P ${r1(f.p100)} · C ${r1(f.c100)} · F ${r1(f.f100)} per 100 ${unitOf(f)}${f.grams ? ` · last ${f.grams} ${unitOf(f)}` : ""}</div></div>${f.mine ? '<span class="badge b">Mine</span>' : ""}</button>` };
-  let h = n ? "" : `<div class="sec"><div class="group">${row({ t: "✍️ Describe what you ate", s: "No photo? Write it — the AI makes the list", a: "describeFood", cls: "link" })}</div></div>`;
+  const tools = `<div class="sec"><div class="group">${row({ t: "✍️ Describe what you ate", s: "No photo? Write it — the AI makes the list", a: "describeFood", cls: "link" })}${row({ t: "▮▯▮ Scan a barcode", a: "barcodeOpen", cls: "link" })}${row({ t: "📷 New food from its nutrition label", a: "scanLabel", cls: "link" })}${row({ t: "Create food by hand", a: "newFood", cls: "link" })}</div></div>`;
+  let h = n ? "" : tools;
   if (recent.length) h += `<div class="sechead"><span>Recent</span></div><div class="sec"><div class="group">${recent.map(f => r(f, "recent")).join("")}</div></div>`;
-  h += `<div class="sechead"><span>${n ? "Results" : "All foods"}</span></div><div class="sec"><div class="group">${list.map(f => r(f, "all")).join("") || `<div class="empty">Not in the list — create it below.</div>`}${row({ t: "▮▯▮ Scan a barcode", a: "barcodeOpen", cls: "link" })}${row({ t: "📷 New food from its nutrition label", a: "scanLabel", cls: "link" })}${row({ t: "Create food by hand", a: "newFood", cls: "link" })}</div></div>`;
+  h += `<div class="sechead"><span>${n ? "Results" : "All foods"}</span></div><div class="sec"><div class="group">${list.map(f => r(f, "all")).join("") || `<div class="empty">Not in the list — create it below.</div>`}</div></div>` + (n ? tools : "");
   return h;
 }
 function pickerHTML(st) {
