@@ -635,10 +635,14 @@ function dayData(k) {
 }
 /* targets per day: rest days drop calories (from carbs); protein stays */
 function isRestDay(day) { try { return (S.savedMeals || []).length && menus().length > 1 ? dayMenu(day).id === "rest" : !isGymDay(day); } catch (e) { return false; } }
+// cheat day (Sunday by default): no calorie target, no nudges, not counted against you
+const DAYNAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+function cheatDow() { const c = S.settings.cheatDay; return c == null ? 0 : +c; }
+function isCheatDay(day) { const c = cheatDow(); return c >= 0 && parseKey(day).getDay() === c; }
 function goalsFor(day) {
   const g = S.settings, rest = isRestDay(day), drop = rest ? Math.max(0, +(g.restDrop ?? 300)) : 0;
   const kcal = Math.max(1000, g.kcalGoal - drop), fat = Math.round(g.kcalGoal * .25 / 9), protein = g.proteinGoal;
-  return { kcal, protein, fat, carbs: Math.max(0, Math.round((kcal - protein * 4 - fat * 9) / 4)), rest, drop };
+  return { kcal, protein, fat, carbs: Math.max(0, Math.round((kcal - protein * 4 - fat * 9) / 4)), rest, drop, cheat: isCheatDay(day) };
 }
 function goalBand() { return ({ build: [150, 500], maintain: [-200, 200], lose: [-650, -250] })[S.settings.goal] || [150, 500]; }
 function verdict(d) {
@@ -646,6 +650,7 @@ function verdict(d) {
   const [lo, hi] = goalBand(), b = Math.round(d.balance), protein = Math.round(d.food.p), pg = S.settings.proteinGoal;
   const sign = b > 0 ? "+" : "";
   const goalTxt = { build: "muscle growth", maintain: "maintenance", lose: "fat loss" }[S.settings.goal];
+  if (isCheatDay(d.k)) return { cls: "orange", t: "Cheat day 🍕", m: `No targets today — enjoy it. ${fmtN(d.food.kcal)} kcal eaten, ${protein} g protein. Back on plan tomorrow.`, cheat: true };
   if (b >= lo && b <= hi) return { cls: "green", t: `On target for ${goalTxt}`, m: `${sign}${b} kcal balance${protein >= pg * .9 ? ` with ${protein} g protein. 💪` : `, but protein is ${protein}/${pg} g — add a bit more.`}` };
   if (b < lo && d.k === dkey()) return { cls: "blue", t: "Day in progress", m: `${fmtN(lo - b)} kcal more to reach your target for ${goalTxt}. Protein so far: ${protein}/${pg} g.` };
   if (b < lo) return { cls: "orange", t: S.settings.goal === "lose" ? "Bigger deficit than planned" : "Under-fuelled day", m: `${sign}${b} kcal. For ${goalTxt} aim for ${lo > 0 ? "+" : ""}${lo} to ${hi > 0 ? "+" : ""}${hi} kcal.` };
@@ -945,9 +950,9 @@ SCR.foodHome = () => {
   let h = nav("Food", { right: tabShown("gym") ? "" : gearBtn() }) + `<div class="large">Food</div>`;
   h += "<!--b:nudge-->"; if (foodDay === dkey()) h += mealNudge();
   h += `<!--b:day--><div class="daynav"><button data-a="foodDay" data-d="-1">${IC.prev}</button><div class="dl">${fmtDay(foodDay)}</div><button data-a="foodDay" data-d="1" ${foodDay >= dkey() ? 'style="opacity:.3;pointer-events:none"' : ""}>${IC.next}</button></div>`;
-  const kcalPct = t.kcal / G.kcal;
+  const kcalPct = G.cheat ? 1 : t.kcal / G.kcal;
   h += `<!--b:calories--><div class="sec" data-tour="foodring"><div class="card"><div style="display:flex;align-items:center;gap:16px"><svg width="104" height="104" viewBox="0 0 104 104">${ring(52, 44, 12, kcalPct, "#ff2d55")}<text x="52" y="50" text-anchor="middle" font-size="22" font-weight="700" fill="var(--text)">${fmtN(t.kcal)}</text><text x="52" y="67" text-anchor="middle" font-size="11" fill="var(--sub)">kcal eaten</text></svg>
-   <div style="flex:1"><div class="muted" style="font-size:13px;font-weight:600">${left >= 0 ? "LEFT TODAY" : "OVER GOAL"}</div><div style="font-size:30px;font-weight:700;color:${left >= 0 ? "var(--text)" : "var(--orange)"}">${fmtN(Math.abs(left))}<small style="font-size:15px;color:var(--sub)"> kcal</small></div><div class="muted" style="font-size:13px">Goal ${fmtN(G.kcal)} kcal${G.rest && G.drop ? ` · rest day −${G.drop}` : ""}</div></div></div>
+   ${G.cheat ? `<div style="flex:1"><div class="muted" style="font-size:13px;font-weight:600">CHEAT DAY</div><div style="font-size:30px;font-weight:700">🍕 Enjoy</div><div class="muted" style="font-size:13px">No calorie goal today · back on plan tomorrow</div></div>` : `<div style="flex:1"><div class="muted" style="font-size:13px;font-weight:600">${left >= 0 ? "LEFT TODAY" : "OVER GOAL"}</div><div style="font-size:30px;font-weight:700;color:${left >= 0 ? "var(--text)" : "var(--orange)"}">${fmtN(Math.abs(left))}<small style="font-size:15px;color:var(--sub)"> kcal</small></div><div class="muted" style="font-size:13px">Goal ${fmtN(G.kcal)} kcal${G.rest && G.drop ? ` · rest day −${G.drop}` : ""}</div></div>`}</div>
    <div class="macro">${[["Protein", t.p, G.protein, "#ff2d55"], ["Carbs", t.c, G.carbs, "#ff9500"], ["Fat", t.f, G.fat, "#5856d6"]].map(([n, v, goal, c]) => `<div><div class="ml"><span>${n}</span><span>${Math.round(v)}/${goal} g</span></div><div class="mb"><i style="width:${Math.min(100, v / goal * 100)}%;background:${c}"></i></div></div>`).join("")}</div></div></div>`;
   h += "<!--b:water-->" + waterCard(foodDay);
   h += `<!--b:myfoods--><div class="sec"><div class="group">${row({ ico: "plus", bg: "var(--red)", t: "Add food", s: "Search, scan or pick a recent food", chev: 1, a: "addFood", d: { meal: "" } })}${row({ ico: "book", bg: "var(--indigo)", t: "My foods & meals", s: `${S.customFoods.length} food${S.customFoods.length === 1 ? "" : "s"} · ${(S.savedMeals || []).length} meal${(S.savedMeals || []).length === 1 ? "" : "s"}`, a: "openMyFoods", chev: 1 })}</div></div>`;
@@ -965,7 +970,7 @@ SCR.foodHome = () => {
     h += list.map(i => i.mealId || i.parts ? row({ t: esc(i.name), lead: foodThumb((() => { const sm = (S.savedMeals || []).find(m => m.id === i.mealId); return sm ? { photo: sm.photo || i.photo, emoji: mealEmoji(sm), name: i.name } : { photo: i.photo, emoji: (i.parts || []).map(foodEmoji).find(Boolean), name: i.name }; })(), 36), s: `${esc((i.parts || []).map(p => p.name.split(",")[0]).join(", ")).slice(0, 80)} · P ${Math.round(i.p100 * i.grams / 100)} · C ${Math.round(i.c100 * i.grams / 100)} · F ${Math.round(i.f100 * i.grams / 100)}`, v: fmtN(i.kcal100 * i.grams / 100), a: "editFood", d: { id: i.id }, sdel: "delFood" }) : row({ t: esc(i.name), lead: foodThumb((() => { const db = S.customFoods.find(x => x.name === i.name); return db ? db : i; })(), 36), s: `${fmtN(i.grams)} ${unitOf(i)} · P ${Math.round(i.p100 * i.grams / 100)} · C ${Math.round(i.c100 * i.grams / 100)} · F ${Math.round(i.f100 * i.grams / 100)}`, v: fmtN(i.kcal100 * i.grams / 100), a: "editFood", d: { id: i.id }, sdel: "delFood" })).join("");
     // suggestions vanish once anything is logged for that meal
     const hid = (S.sugHide || {})[foodDay] || [];
-    const sug = list.length ? [] : routineMeals().filter(m => menuOf(m) === dayMenu(foodDay).id && m.slot === k && !mealLoggedOn(m, foodDay) && !hid.includes(m.id));
+    const sug = list.length || isCheatDay(foodDay) ? [] : routineMeals().filter(m => menuOf(m) === dayMenu(foodDay).id && m.slot === k && !mealLoggedOn(m, foodDay) && !hid.includes(m.id));
     h += sug.map(m => { const t = mealTotals(m), sv = Math.max(1, +m.servings || 1); return `<div class="row ind sugrow" data-a="routineTap" data-id="${m.id}" style="cursor:pointer">${foodThumb(m, 36)}<div class="grow"><div class="t ell">${esc(m.name)}</div><div class="s ell">Suggested · ${fmtN(t.k / sv)} kcal · P ${Math.round(t.p / sv)}${m.items.some(i => i.flex) ? " · 🥦 pick veg" : ""}</div></div><button class="addchip" data-a="routineAdd" data-id="${m.id}">Add</button><button class="sugx" data-a="sugHide" data-id="${m.id}" aria-label="Hide for today">✕</button></div>`; }).join("");
     const yd = addDays(foodDay, -1), yl = (S.meals[yd] || []).filter(i => i.meal === k);
     if (!list.length && !sug.length && yl.length) h += row({ t: `Same as yesterday`, s: `${esc(yl.map(i => i.name).slice(0, 3).join(", "))}${yl.length > 3 ? "…" : ""} · ${fmtN(yl.reduce((a, i) => a + i.kcal100 * i.grams / 100, 0))} kcal`, a: "copyMeal", d: { meal: k, from: yd }, cls: "link" });
@@ -1070,6 +1075,7 @@ SCR.settings = () => {
    ${row({ t: "Recalculate my calorie goal", s: "From your body weight, burn and your planned meals", a: "recalcGoal", cls: "link" })}
    ${row({ t: "Protein", tail: inp("proteinGoal", g.proteinGoal, "numeric", "g") })}
    ${row({ t: "Rest days: eat less", s: `${fmtN(g.kcalGoal - (+(g.restDrop ?? 300)))} kcal on No gym days (fewer carbs, same protein)`, tail: inp("restDrop", g.restDrop ?? 300, "numeric", "kcal") })}
+   ${row({ t: "Cheat day", s: "No calorie goal, no meal reminders, not planned in the shopping list", v: cheatDow() < 0 ? "None" : DAYNAMES[cheatDow()], a: "pickCheat" })}
    ${row({ t: "Steps", tail: inp("stepGoal", g.stepGoal, "numeric") })}
    ${row({ t: "Active burn", tail: inp("activeGoal", g.activeGoal, "numeric", "kcal") })}
    ${row({ t: "Water", tail: inp("waterGoal", g.waterGoal || 2500, "numeric", "ml") })}
@@ -1695,7 +1701,7 @@ function mealNudge() {
   const day = dkey(), k = mealNow(), off = (S.nudgeOff || {})[day] || [];
   // hide once this meal (or a later one) has anything logged, or the day's calories are already reached
   const ord = MEALS.map(x => x[0]), ki = ord.indexOf(k), items = S.meals[day] || [];
-  if (off.includes(k) || items.some(i => ord.indexOf(i.meal) >= ki) || dayFood(day).kcal >= (S.settings.kcalGoal || 1e9)) return "";
+  if (isCheatDay(day) || off.includes(k) || items.some(i => ord.indexOf(i.meal) >= ki) || dayFood(day).kcal >= (S.settings.kcalGoal || 1e9)) return "";
   const m = (S.savedMeals || []).filter(x => x.slot === k && menuOf(x) === dayMenu(day).id && !mealLoggedOn(x, day))[0]; if (!m) return "";
   const t = mealTotals(m), sv = Math.max(1, +m.servings || 1), label = MEALS.find(x => x[0] === k)[1];
   return `<div class="sec"><div class="nudge">${foodThumb(m, 40)}<div class="grow"><div class="t">${esc(label)} time — log ${esc(m.name)}?</div><div class="s">${fmtN(t.k / sv)} kcal · P ${Math.round(t.p / sv)}${m.items.some(i => i.flex) ? " · 🥦 pick veg" : ""}</div></div><button class="addchip" data-a="nudgeAdd" data-id="${m.id}" data-k="${k}">Add</button><button class="nudgex" data-a="nudgeOff" data-k="${k}" aria-label="Not now">${IC.xmark}</button></div></div>`;
@@ -2301,6 +2307,7 @@ const A = {
     const a = await alertBox({ title: "Your calorie goal", msg, html: true, buttons: [{ t: "Keep current" }, { t: "Use new goal", b: true }] });
     if (a.i === 1) { g.kcalGoal = r.gym; g.restDrop = Math.max(0, r.gym - r.off); g.proteinGoal = Math.round(r.bw * 2); save(); rerender(); toast(`Goal set: ${fmtN(r.gym)} kcal gym days · ${fmtN(r.off)} rest days`); }
   },
+  pickCheat: async () => { const k = await actionSheet("Cheat day", [...DAYNAMES.map(t => ({ t })), { t: "No cheat day" }]); if (k == null || k < 0) return; S.settings.cheatDay = k === 7 ? -1 : k; save(); rerender(); },
   sugHide: d => { const day = foodDay; S.sugHide = S.sugHide || {}; Object.keys(S.sugHide).forEach(k => { if (k < addDays(dkey(), -7)) delete S.sugHide[k]; }); (S.sugHide[day] = S.sugHide[day] || []).push(d.id); save(); rerender(); toastUndo("Hidden for today", () => { S.sugHide[day] = (S.sugHide[day] || []).filter(x => x !== d.id); save(); rerender(); }); },
   wLog: d => wLogStart(d.id),
   wedCancel: () => closeSheet(topSheet()),
@@ -2724,7 +2731,7 @@ function statsAll() {
   const foodDays = Object.keys(S.meals).filter(k => (S.meals[k] || []).length && k >= sinceDay).sort();
   const fBest = runDays(foodDays);
   const protDays = foodDays.filter(k => dayFood(k).p >= S.settings.proteinGoal).length;
-  const onTarget = foodDays.filter(k => { if (k >= dkey()) return false; const g = goalsFor(k).kcal, x = dayFood(k).kcal; return Math.abs(x - g) <= g * .1; });
+  const onTarget = foodDays.filter(k => { if (k >= dkey() || isCheatDay(k)) return false; const g = goalsFor(k).kcal, x = dayFood(k).kcal; return Math.abs(x - g) <= g * .1; });
   const allItems = foodDays.flatMap(k => (S.meals[k] || []).map(i => ({ ...i, day: k })));
   const vegDays = new Set(allItems.filter(i => /🥦|🥕|🥗|🥬|🍅|🥒|🫑|🌽|🍄|🧅|🫘|🌱/.test(foodEmoji(i) + (i.parts || []).map(foodEmoji).join(""))).map(i => i.day)).size;
   const fruitDays = new Set(allItems.filter(i => /🍌|🍎|🍊|🍓|🫐|🍇|🍐|🍑|🥝|🥭|🍍|🍉|🍒/.test(foodEmoji(i) + (i.parts || []).map(foodEmoji).join(""))).map(i => i.day)).size;
@@ -2947,7 +2954,6 @@ async function restoreGist() {
 function registerSW() { try { if ("serviceWorker" in navigator && location.protocol === "https:" && /github\.io$/.test(location.hostname)) navigator.serviceWorker.register("sw.js").catch(() => { }); } catch (e) { } }
 
 /* ============ weekly plan ============ */
-const DAYNAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 /* Smart week: the plan sets the ORDER of this week's sessions. Whatever you've done since Monday is ticked off
    in order, and "next" is the first one still open — whatever day it is. Unfinished sessions stay until Sunday;
    on Monday the week starts again from the first planned routine. */
@@ -3064,7 +3070,7 @@ function weekStats(mon) {
   const sets = {}; ws.forEach(w => w.exercises.forEach(e => { const m = EX(e.exId).muscle; sets[m] = (sets[m] || 0) + e.sets.filter(s => !s.wu).length; }));
   const best = []; ws.forEach(w => w.exercises.forEach(e => e.sets.filter(isW).forEach(s => best.push({ id: e.exId, w: s.w, r: s.r, e1: s.w * (1 + s.r / 30) }))));
   best.sort((a, b) => b.e1 - a.e1);
-  return { mon, end, n: ws.length, vol, mins, prs: ws.reduce((a, w) => a + (w.prs || 0), 0), kcal: logged.length ? logged.reduce((a, x) => a + x.food.kcal, 0) / logged.length : null, prot: logged.length ? logged.reduce((a, x) => a + x.food.p, 0) / logged.length : null, steps: steps.length ? steps.reduce((a, x) => a + x.steps, 0) / steps.length : null, onT: logged.filter(x => { const v = verdict(x); return v && v.cls === "green"; }).length, logged: logged.length, bwFrom: bw[0] && bw[0][1], bwTo: bw.length && bw[bw.length - 1][1], sets, top: best[0], has: ws.length || logged.length || steps.length };
+  return { mon, end, n: ws.length, vol, mins, prs: ws.reduce((a, w) => a + (w.prs || 0), 0), kcal: logged.length ? logged.reduce((a, x) => a + x.food.kcal, 0) / logged.length : null, prot: logged.length ? logged.reduce((a, x) => a + x.food.p, 0) / logged.length : null, steps: steps.length ? steps.reduce((a, x) => a + x.steps, 0) / steps.length : null, onT: logged.filter(x => !isCheatDay(x.k)).filter(x => { const v = verdict(x); return v && v.cls === "green"; }).length, logged: logged.length, bwFrom: bw[0] && bw[0][1], bwTo: bw.length && bw[bw.length - 1][1], sets, top: best[0], has: ws.length || logged.length || steps.length };
 }
 function reportTip(c, p) {
   const g = S.settings;
@@ -3246,10 +3252,10 @@ const shopSunday = () => addDays(dkey(), (7 - parseKey(dkey()).getDay()) % 7);
 // one usual meal per meal slot and day — the first one you saved for that slot in that day's menu
 function shopWeek() {
   const counts = {}, days = []; let gym = 0;
-  for (let i = 0; i < 7; i++) { const day = addDays(shopSunday(), i), mid = shopDayMenu(day); if (mid === "gym") gym++; days.push(mid);
+  for (let i = 0; i < 7; i++) { const day = addDays(shopSunday(), i), mid = shopDayMenu(day); if (isCheatDay(day)) continue; if (mid === "gym") gym++; days.push(mid);
     const seen = new Set(); routineMeals().filter(m => menuOf(m) === mid).forEach(m => { if (seen.has(m.slot)) return; seen.add(m.slot); counts[m.id] = (counts[m.id] || 0) + 1; }); }
   const adj = (S.shop && S.shop.adj) || {}; Object.keys(adj).forEach(id => { counts[id] = Math.max(0, (counts[id] || 0) + adj[id]); });
-  return { counts, gym, rest: 7 - gym };
+  return { counts, gym, rest: days.length - gym };
 }
 // every ingredient × how often → total grams; scanned foods (My foods) are matched so packs can be counted
 function shopItems() {
