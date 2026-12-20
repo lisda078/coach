@@ -1989,6 +1989,31 @@ async function analyzeFood(img, prompt = SCAN_PROMPT) {
   }
   throw new Error("NOKEY");
 }
+// same AI, no photo: "2 eggs, toast with butter, a coffee with milk" → list of foods with grams and nutrition
+async function analyzeText(prompt) {
+  const sec = secrets(), key = (sec.aiKey || "").trim();
+  if (key) {
+    const prov = sec.aiProvider || (key.startsWith("sk-ant") ? "anthropic" : "openai");
+    if (prov === "openai") {
+      const r = await fetch("https://api.openai.com/v1/chat/completions", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + key }, body: JSON.stringify({ model: sec.aiModel || "gpt-5-mini", response_format: { type: "json_object" }, messages: [{ role: "user", content: prompt }] }) });
+      const j = await r.json(); if (!r.ok) throw new Error(j.error && j.error.message || "OpenAI error " + r.status);
+      return parseJSONLoose(j.choices[0].message.content);
+    }
+    const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "Content-Type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" }, body: JSON.stringify({ model: sec.aiModel || "claude-haiku-5-5", max_tokens: 2500, messages: [{ role: "user", content: prompt }] }) });
+    const j = await r.json(); if (!r.ok) throw new Error(j.error && j.error.message || "Claude error " + r.status);
+    return parseJSONLoose(j.content.map(c => c.text || "").join(""));
+  }
+  const sample = await getSample(); if (sample) { const res = await sample(prompt); return parseJSONLoose(res.text); }
+  throw new Error("NOKEY");
+}
+const DESCRIBE_PROMPT = `You are a nutrition assistant. The person describes what they ate, without a photo. List every food they mention. Use the amounts they give (grams, pieces, slices, cups, spoons, a can…) and turn them into grams; if they give no amount, use a normal single portion. Give typical nutrition per 100 g as eaten. Reply with JSON only, no other text, in this exact shape:
+{"items":[{"name":"Scrambled eggs","grams":120,"kcal100":150,"protein100":10,"carbs100":1.5,"fat100":11}]}
+Use short, plain English names (keep brand names they give).`;
+function openDescribe(meal) {
+  const st = { status: "done", items: [], meal: meal || mealNow(), preview: null, err: "", img: null, describe: true, note: "" };
+  const sh = openSheet(() => scanHTML(st)); sh.st = st;
+  setTimeout(() => { const t = document.querySelector('textarea[data-i="scanNote"]'); t && t.focus(); }, 350);
+}
 function startScan() {
   const inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*";
   inp.onchange = async () => {
@@ -2010,20 +2035,20 @@ const scanItems = out => (out.items || []).map(i => ({ id: uid(), name: String(i
 async function scanFix(sh) {
   const st = sh.st, note = (st.note || "").trim(); if (!note || st.fixing) return;
   const prev = JSON.stringify({ items: st.items.map(i => ({ name: i.name, grams: i.grams, kcal100: i.kcal100, protein100: i.p100, carbs100: i.c100, fat100: i.f100 })) });
-  const prompt = `${SCAN_PROMPT}\n\nYou already answered: ${prev}\nThe person eating it corrects you: "${note.replace(/"/g, "'")}"\nTrust the correction. Change every food it affects (name, grams and the nutrition per 100 g, e.g. a pastry filled with fruit jam instead of chocolate has other kcal, carbs and fat), add or remove foods if they say so, and keep the rest as it was. Reply with the full corrected list in the same JSON shape.`;
+  const prompt = !st.img && !st.items.length ? `${DESCRIBE_PROMPT}\n\nWhat they ate: "${note.replace(/"/g, "'")}"` : `${st.img ? SCAN_PROMPT : DESCRIBE_PROMPT}\n\nYou already answered: ${prev}\nThe person eating it corrects you: "${note.replace(/"/g, "'")}"\nTrust the correction. Change every food it affects (name, grams and the nutrition per 100 g, e.g. a pastry filled with fruit jam instead of chocolate has other kcal, carbs and fat), add or remove foods if they say so, and keep the rest as it was. Reply with the full corrected list in the same JSON shape.`;
   st.fixing = true; sh.refresh();
   try {
-    if (!st.img) throw new Error("no photo");
-    const out = await analyzeFood(st.img, prompt);
+    const out = st.img ? await analyzeFood(st.img, prompt) : await analyzeText(prompt);
     const items = scanItems(out); if (items.length) { st.items = items; st.err = ""; st.note = ""; st.fixed = true; } else st.err = "The AI couldn't use that — try saying it differently.";
   } catch (e) { st.err = e.message === "NOKEY" ? "Add your AI key in Settings to use corrections." : "Correction failed: " + e.message; }
   st.fixing = false; sh.refresh();
 }
 function scanHTML(st) {
-  let h = `<div class="grab"></div><div class="sheethead"><button class="navbtn" data-a="closeSheet">Cancel</button><div class="ttl">Meal scan</div><button class="navbtn bold" data-a="scanSave" ${st.items.length ? "" : 'style="opacity:.4"'}>Add</button></div>`;
+  let h = `<div class="grab"></div><div class="sheethead"><button class="navbtn" data-a="closeSheet">Cancel</button><div class="ttl">${st.describe ? "Describe your meal" : "Meal scan"}</div><button class="navbtn bold" data-a="scanSave" ${st.items.length ? "" : 'style="opacity:.4"'}>Add</button></div>`;
   if (st.preview) h += `<div class="photo"><img src="${st.preview}" alt="Your meal"></div>`;
   if (st.status === "loading") return h + `<div class="empty"><div class="spinner"></div><br>Looking at your plate…</div>`;
   if (st.err) h += `<div class="sec"><div class="card muted" style="font-size:15px">${esc(st.err)}</div></div>`;
+  if (st.describe && !st.items.length) return h + `<div class="seg">${MEALS.map(([k, l]) => `<button class="${st.meal === k ? "on" : ""}" data-a="scanMeal" data-k="${k}">${l}</button>`).join("")}</div><div class="sechead"><span>What did you eat?</span></div><div class="sec"><div class="card scanfix"><textarea data-i="scanNote" rows="4" placeholder="e.g. 2 scrambled eggs, 2 slices of wholegrain toast with butter, a coffee with milk" ${st.fixing ? "disabled" : ""}>${esc(st.note || "")}</textarea><button class="btn" data-a="scanFix" ${st.fixing ? "disabled" : ""}>${st.fixing ? "Working it out…" : "Make the list"}</button></div><div class="secfoot">Give amounts if you know them (grams, pieces, slices). You can check and change everything before adding.</div></div>`;
   h += `<div class="seg">${MEALS.map(([k, l]) => `<button class="${st.meal === k ? "on" : ""}" data-a="scanMeal" data-k="${k}">${l}</button>`).join("")}</div>`;
   const tot = st.items.reduce((a, i) => a + i.kcal100 * (+i.grams || 0) / 100, 0);
   h += `<div class="sechead"><span>Detected — check the grams</span><span>${fmtN(tot)} kcal</span></div><div class="sec"><div class="group">`;
@@ -2044,7 +2069,7 @@ function pickerList(q) {
   const recent = !n ? S.recentFoods.slice(0, 8) : [];
   const list = allFoods().filter(f => !n || norm(f.name).includes(n)).slice(0, 80);
   const r = (f, src) => { const del = src === "recent" ? "delRecentFood" : f.mine ? "delMyFood" : ""; const db = f.mine ? f : S.customFoods.find(x => x.name === f.name); return `<button class="row ind ${del ? "swipe" : ""}" data-a="pickFood" data-src="${src}" data-n="${esc(f.name)}"${del ? ` data-sdel="${del}"` : ""}>${foodThumb(db || f, 36)}<div class="grow"><div class="t ell">${foodTitle(db || f)}</div><div class="s">${Math.round(f.kcal100)} kcal · P ${r1(f.p100)} · C ${r1(f.c100)} · F ${r1(f.f100)} per 100 ${unitOf(f)}${f.grams ? ` · last ${f.grams} ${unitOf(f)}` : ""}</div></div>${f.mine ? '<span class="badge b">Mine</span>' : ""}</button>` };
-  let h = "";
+  let h = n ? "" : `<div class="sec"><div class="group">${row({ t: "✍️ Describe what you ate", s: "No photo? Write it — the AI makes the list", a: "describeFood", cls: "link" })}</div></div>`;
   if (recent.length) h += `<div class="sechead"><span>Recent</span></div><div class="sec"><div class="group">${recent.map(f => r(f, "recent")).join("")}</div></div>`;
   h += `<div class="sechead"><span>${n ? "Results" : "All foods"}</span></div><div class="sec"><div class="group">${list.map(f => r(f, "all")).join("") || `<div class="empty">Not in the list — create it below.</div>`}${row({ t: "▮▯▮ Scan a barcode", a: "barcodeOpen", cls: "link" })}${row({ t: "📷 New food from its nutrition label", a: "scanLabel", cls: "link" })}${row({ t: "Create food by hand", a: "newFood", cls: "link" })}</div></div>`;
   return h;
@@ -2506,7 +2531,8 @@ const A = {
   scanFix: () => scanFix(topSheet()),
   scanAdd: () => { const sh = topSheet(); foodPicker(f => { sh.st.items.push({ id: uid(), ...f }); sh.refresh(); }); },
   scanSave: () => { bump("scan"); const sh = topSheet(), st = sh.st; if (!st.items.length) return; const list = S.meals[foodDay] = S.meals[foodDay] || []; st.items.forEach(i => { if (+i.grams > 0) { list.push({ ...i, id: uid(), meal: st.meal, grams: +i.grams }); rememberFood(i); } }); save(); closeSheet(sh); rerender(); toast("Meal added 🍽️"); celebrate(checkBadges()); },
-  addFood: d => { const meal = d.meal || mealNow(); foodPicker(f => { (S.meals[foodDay] = S.meals[foodDay] || []).push({ id: uid(), meal, ...f }); rememberFood(f); save(); rerender(); toast(`Added to ${MEALS.find(m => m[0] === meal)[1].toLowerCase()}`); celebrate(checkBadges()); }); },
+  describeFood: () => { const p = topSheet(), meal = p && p.meal; if (p) closeSheet(p); setTimeout(() => openDescribe(meal), 300); },
+  addFood: d => { const meal = d.meal || mealNow(); const ps = foodPicker(f => { (S.meals[foodDay] = S.meals[foodDay] || []).push({ id: uid(), meal, ...f }); rememberFood(f); save(); rerender(); toast(`Added to ${MEALS.find(m => m[0] === meal)[1].toLowerCase()}`); celebrate(checkBadges()); }); ps.meal = meal; },
   async pickFood(d) {
     const sh = topSheet(); const pool = d.src === "recent" ? S.recentFoods : allFoods(); const f = pool.find(x => x.name === d.n); if (!f) return;
     const dbf = S.customFoods.find(x => x.name === f.name);
