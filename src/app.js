@@ -949,7 +949,7 @@ SCR.foodHome = () => {
   const G = goalsFor(foodDay), left = Math.round(G.kcal - t.kcal);
   let h = nav("Food", { right: tabShown("gym") ? "" : gearBtn() }) + `<div class="large">Food</div>`;
   h += "<!--b:nudge-->"; if (foodDay === dkey()) h += mealNudge();
-  h += `<!--b:day--><div class="daynav"><button data-a="foodDay" data-d="-1">${IC.prev}</button><div class="dl">${fmtDay(foodDay)}</div><button data-a="foodDay" data-d="1" ${foodDay >= dkey() ? 'style="opacity:.3;pointer-events:none"' : ""}>${IC.next}</button></div>`;
+  h += `<!--b:day--><div class="daynav"><button data-a="foodDay" data-d="-1">${IC.prev}</button><div class="dl">${fmtDay(foodDay)}</div><button data-a="foodDay" data-d="1" ${foodDay >= addDays(dkey(), 1) ? 'style="opacity:.3;pointer-events:none"' : ""}>${IC.next}</button></div>`;
   const kcalPct = G.cheat ? 1 : t.kcal / G.kcal;
   h += `<!--b:calories--><div class="sec" data-tour="foodring"><div class="card"><div style="display:flex;align-items:center;gap:16px"><svg width="104" height="104" viewBox="0 0 104 104">${ring(52, 44, 12, kcalPct, "#ff2d55")}<text x="52" y="50" text-anchor="middle" font-size="22" font-weight="700" fill="var(--text)">${fmtN(t.kcal)}</text><text x="52" y="67" text-anchor="middle" font-size="11" fill="var(--sub)">kcal eaten</text></svg>
    ${G.cheat ? `<div style="flex:1"><div class="muted" style="font-size:13px;font-weight:600">CHEAT DAY</div><div style="font-size:30px;font-weight:700">🍕 Enjoy</div><div class="muted" style="font-size:13px">No calorie goal today · back on plan tomorrow</div></div>` : `<div style="flex:1"><div class="muted" style="font-size:13px;font-weight:600">${left >= 0 ? "LEFT TODAY" : "OVER GOAL"}</div><div style="font-size:30px;font-weight:700;color:${left >= 0 ? "var(--text)" : "var(--orange)"}">${fmtN(Math.abs(left))}<small style="font-size:15px;color:var(--sub)"> kcal</small></div><div class="muted" style="font-size:13px">Goal ${fmtN(G.kcal)} kcal${G.rest && G.drop ? ` · rest day −${G.drop}` : ""}</div></div>`}</div>
@@ -2525,7 +2525,7 @@ const A = {
   restSkip: stopRest,
   async deleteWorkout(d) { if (await confirmBox("Delete this workout?", "")) { S.workouts = S.workouts.filter(w => w.id !== d.id); save(); pop(); } },
   // food
-  foodDay: d => { foodDay = addDays(foodDay, +d.d); if (foodDay > dkey()) foodDay = dkey(); rerender(); },
+  foodDay: d => { foodDay = addDays(foodDay, +d.d); if (foodDay > addDays(dkey(), 1)) foodDay = addDays(dkey(), 1); rerender(); },
   scan: startScan,
   scanMeal: d => { const sh = topSheet(); sh.st.meal = d.k; sh.refresh(); },
   scanDel: d => { const sh = topSheet(); sh.st.items.splice(+d.k, 1); sh.refresh(); },
@@ -2753,7 +2753,7 @@ function statsAll() {
   const weeks = [...new Set(WS.map(w => weekOf(w.date)))].sort();
   let streak = 0, run = 0, prev = null; weeks.forEach(k => { run = prev && addDays(prev, 7) === k ? run + 1 : 1; streak = Math.max(streak, run); prev = k; });
   const runDays = keys => { let r = 0, b = 0, pv = null; [...new Set(keys)].sort().forEach(k => { r = pv && addDays(pv, 1) === k ? r + 1 : 1; b = Math.max(b, r); pv = k; }); return b; };
-  const foodDays = Object.keys(S.meals).filter(k => (S.meals[k] || []).length && k >= sinceDay).sort();
+  const foodDays = Object.keys(S.meals).filter(k => (S.meals[k] || []).length && k >= sinceDay && k <= dkey()).sort();
   const fBest = runDays(foodDays);
   const protDays = foodDays.filter(k => dayFood(k).p >= S.settings.proteinGoal).length;
   const onTarget = foodDays.filter(k => { if (k >= dkey() || isCheatDay(k)) return false; const g = goalsFor(k).kcal, x = dayFood(k).kcal; return Math.abs(x - g) <= g * .1; });
@@ -3089,7 +3089,7 @@ const mondayOf = k => addDays(k, -((parseKey(k).getDay() + 6) % 7));
 function weekStats(mon) {
   const days = Array.from({ length: 7 }, (_, i) => addDays(mon, i)), end = days[6];
   const ws = S.workouts.filter(w => w.date >= mon && w.date <= end);
-  const dd = days.map(dayData), logged = dd.filter(x => x.logged), steps = dd.filter(x => x.steps != null);
+  const dd = days.map(dayData), logged = dd.filter(x => x.logged && x.k <= dkey()), steps = dd.filter(x => x.steps != null);
   const bw = Object.entries(S.body).filter(([k]) => k >= mon && k <= end).sort();
   const vol = ws.reduce((a, w) => a + wVol(w), 0), mins = ws.reduce((a, w) => a + (w.end - w.start) / 60000, 0);
   const sets = {}; ws.forEach(w => w.exercises.forEach(e => { const m = EX(e.exId).muscle; sets[m] = (sets[m] || 0) + e.sets.filter(s => !s.wu).length; }));

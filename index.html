@@ -589,7 +589,7 @@ body:not(.in-sheet) .rest{bottom:calc(66px + var(--safe-b))}
 </style></head><body>
 <div id="app"><div class="view" id="v-gym"></div><div class="view hidden" id="v-food"></div><div class="view hidden" id="v-sum"></div></div>
 <nav class="tabbar"><button class="on" data-t="gym"><svg viewBox="0 0 28 26" fill="currentColor"><rect x="1" y="9" width="3" height="8" rx="1.2"/><rect x="4.5" y="5.5" width="4" height="15" rx="1.6"/><rect x="8.5" y="11.5" width="11" height="3" rx="1"/><rect x="19.5" y="5.5" width="4" height="15" rx="1.6"/><rect x="24" y="9" width="3" height="8" rx="1.2"/></svg>Gym</button><button data-t="food"><svg viewBox="0 0 28 26" fill="currentColor"><path d="M8 2c.6 0 1 .4 1 1v6c0 .6.4 1 1 1V3c0-.6.4-1 1-1s1 .4 1 1v7c.6 0 1-.4 1-1V3c0-.6.4-1 1-1s1 .4 1 1v6.5c0 2-1.4 3.6-3.3 4l.3 9.5c0 .9-.7 1.5-1.5 1.5S9.5 24 9.5 23.1l.3-9.6C8 13 6.8 11.4 6.8 9.5V3c0-.6.6-1 1.2-1z"/><path d="M20.5 2C22.6 2 24 5.4 24 9.4c0 2.4-1 4-2.3 4.7l.3 9c0 .9-.7 1.5-1.5 1.5s-1.5-.6-1.5-1.5L19.3 2.8c0-.5.6-.8 1.2-.8z"/></svg>Food</button><button data-t="sum"><svg viewBox="0 0 28 26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="14" cy="13" r="10.5"/><circle cx="14" cy="13" r="6.2"/><circle cx="14" cy="13" r="2" fill="currentColor"/></svg>Summary</button></nav>
-<script>const BUILD = "1797770288";
+<script>const BUILD = "1797779699";
 // Built-in exercise library (works offline). The full 800+ library with photos loads on top when online.
 // [name, muscle group, equipment, free-exercise-db id (for photos), cue1|cue2|cue3, default increment kg]
 const BUILTIN = [
@@ -1647,7 +1647,7 @@ SCR.foodHome = () => {
   const G = goalsFor(foodDay), left = Math.round(G.kcal - t.kcal);
   let h = nav("Food", { right: tabShown("gym") ? "" : gearBtn() }) + `<div class="large">Food</div>`;
   h += "<!--b:nudge-->"; if (foodDay === dkey()) h += mealNudge();
-  h += `<!--b:day--><div class="daynav"><button data-a="foodDay" data-d="-1">${IC.prev}</button><div class="dl">${fmtDay(foodDay)}</div><button data-a="foodDay" data-d="1" ${foodDay >= dkey() ? 'style="opacity:.3;pointer-events:none"' : ""}>${IC.next}</button></div>`;
+  h += `<!--b:day--><div class="daynav"><button data-a="foodDay" data-d="-1">${IC.prev}</button><div class="dl">${fmtDay(foodDay)}</div><button data-a="foodDay" data-d="1" ${foodDay >= addDays(dkey(), 1) ? 'style="opacity:.3;pointer-events:none"' : ""}>${IC.next}</button></div>`;
   const kcalPct = G.cheat ? 1 : t.kcal / G.kcal;
   h += `<!--b:calories--><div class="sec" data-tour="foodring"><div class="card"><div style="display:flex;align-items:center;gap:16px"><svg width="104" height="104" viewBox="0 0 104 104">${ring(52, 44, 12, kcalPct, "#ff2d55")}<text x="52" y="50" text-anchor="middle" font-size="22" font-weight="700" fill="var(--text)">${fmtN(t.kcal)}</text><text x="52" y="67" text-anchor="middle" font-size="11" fill="var(--sub)">kcal eaten</text></svg>
    ${G.cheat ? `<div style="flex:1"><div class="muted" style="font-size:13px;font-weight:600">CHEAT DAY</div><div style="font-size:30px;font-weight:700">🍕 Enjoy</div><div class="muted" style="font-size:13px">No calorie goal today · back on plan tomorrow</div></div>` : `<div style="flex:1"><div class="muted" style="font-size:13px;font-weight:600">${left >= 0 ? "LEFT TODAY" : "OVER GOAL"}</div><div style="font-size:30px;font-weight:700;color:${left >= 0 ? "var(--text)" : "var(--orange)"}">${fmtN(Math.abs(left))}<small style="font-size:15px;color:var(--sub)"> kcal</small></div><div class="muted" style="font-size:13px">Goal ${fmtN(G.kcal)} kcal${G.rest && G.drop ? ` · rest day −${G.drop}` : ""}</div></div>`}</div>
@@ -3223,7 +3223,7 @@ const A = {
   restSkip: stopRest,
   async deleteWorkout(d) { if (await confirmBox("Delete this workout?", "")) { S.workouts = S.workouts.filter(w => w.id !== d.id); save(); pop(); } },
   // food
-  foodDay: d => { foodDay = addDays(foodDay, +d.d); if (foodDay > dkey()) foodDay = dkey(); rerender(); },
+  foodDay: d => { foodDay = addDays(foodDay, +d.d); if (foodDay > addDays(dkey(), 1)) foodDay = addDays(dkey(), 1); rerender(); },
   scan: startScan,
   scanMeal: d => { const sh = topSheet(); sh.st.meal = d.k; sh.refresh(); },
   scanDel: d => { const sh = topSheet(); sh.st.items.splice(+d.k, 1); sh.refresh(); },
@@ -3451,7 +3451,7 @@ function statsAll() {
   const weeks = [...new Set(WS.map(w => weekOf(w.date)))].sort();
   let streak = 0, run = 0, prev = null; weeks.forEach(k => { run = prev && addDays(prev, 7) === k ? run + 1 : 1; streak = Math.max(streak, run); prev = k; });
   const runDays = keys => { let r = 0, b = 0, pv = null; [...new Set(keys)].sort().forEach(k => { r = pv && addDays(pv, 1) === k ? r + 1 : 1; b = Math.max(b, r); pv = k; }); return b; };
-  const foodDays = Object.keys(S.meals).filter(k => (S.meals[k] || []).length && k >= sinceDay).sort();
+  const foodDays = Object.keys(S.meals).filter(k => (S.meals[k] || []).length && k >= sinceDay && k <= dkey()).sort();
   const fBest = runDays(foodDays);
   const protDays = foodDays.filter(k => dayFood(k).p >= S.settings.proteinGoal).length;
   const onTarget = foodDays.filter(k => { if (k >= dkey() || isCheatDay(k)) return false; const g = goalsFor(k).kcal, x = dayFood(k).kcal; return Math.abs(x - g) <= g * .1; });
@@ -3787,7 +3787,7 @@ const mondayOf = k => addDays(k, -((parseKey(k).getDay() + 6) % 7));
 function weekStats(mon) {
   const days = Array.from({ length: 7 }, (_, i) => addDays(mon, i)), end = days[6];
   const ws = S.workouts.filter(w => w.date >= mon && w.date <= end);
-  const dd = days.map(dayData), logged = dd.filter(x => x.logged), steps = dd.filter(x => x.steps != null);
+  const dd = days.map(dayData), logged = dd.filter(x => x.logged && x.k <= dkey()), steps = dd.filter(x => x.steps != null);
   const bw = Object.entries(S.body).filter(([k]) => k >= mon && k <= end).sort();
   const vol = ws.reduce((a, w) => a + wVol(w), 0), mins = ws.reduce((a, w) => a + (w.end - w.start) / 60000, 0);
   const sets = {}; ws.forEach(w => w.exercises.forEach(e => { const m = EX(e.exId).muscle; sets[m] = (sets[m] || 0) + e.sets.filter(s => !s.wu).length; }));
