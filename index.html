@@ -589,7 +589,7 @@ body:not(.in-sheet) .rest{bottom:calc(66px + var(--safe-b))}
 </style></head><body>
 <div id="app"><div class="view" id="v-gym"></div><div class="view hidden" id="v-food"></div><div class="view hidden" id="v-sum"></div></div>
 <nav class="tabbar"><button class="on" data-t="gym"><svg viewBox="0 0 28 26" fill="currentColor"><rect x="1" y="9" width="3" height="8" rx="1.2"/><rect x="4.5" y="5.5" width="4" height="15" rx="1.6"/><rect x="8.5" y="11.5" width="11" height="3" rx="1"/><rect x="19.5" y="5.5" width="4" height="15" rx="1.6"/><rect x="24" y="9" width="3" height="8" rx="1.2"/></svg>Gym</button><button data-t="food"><svg viewBox="0 0 28 26" fill="currentColor"><path d="M8 2c.6 0 1 .4 1 1v6c0 .6.4 1 1 1V3c0-.6.4-1 1-1s1 .4 1 1v7c.6 0 1-.4 1-1V3c0-.6.4-1 1-1s1 .4 1 1v6.5c0 2-1.4 3.6-3.3 4l.3 9.5c0 .9-.7 1.5-1.5 1.5S9.5 24 9.5 23.1l.3-9.6C8 13 6.8 11.4 6.8 9.5V3c0-.6.6-1 1.2-1z"/><path d="M20.5 2C22.6 2 24 5.4 24 9.4c0 2.4-1 4-2.3 4.7l.3 9c0 .9-.7 1.5-1.5 1.5s-1.5-.6-1.5-1.5L19.3 2.8c0-.5.6-.8 1.2-.8z"/></svg>Food</button><button data-t="sum"><svg viewBox="0 0 28 26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="14" cy="13" r="10.5"/><circle cx="14" cy="13" r="6.2"/><circle cx="14" cy="13" r="2" fill="currentColor"/></svg>Summary</button></nav>
-<script>const BUILD = "1797759099";
+<script>const BUILD = "1797769010";
 // Built-in exercise library (works offline). The full 800+ library with photos loads on top when online.
 // [name, muscle group, equipment, free-exercise-db id (for photos), cue1|cue2|cue3, default increment kg]
 const BUILTIN = [
@@ -2650,7 +2650,17 @@ async function fileToJpeg(file, max = 1280) {
 const SCAN_PROMPT = `You are a nutrition assistant. Identify every distinct food on the plate or in this meal photo. For each food estimate the portion in grams as served, and give typical nutrition per 100 g for that food as served (cooked if it is cooked). Reply with JSON only, no other text, in this exact shape:
 {"items":[{"name":"Grilled chicken breast","grams":150,"kcal100":165,"protein100":31,"carbs100":0,"fat100":3.6}]}
 Use short, plain English names. Include sauces or oil only if clearly visible. If there is no food in the photo, reply {"items":[]}.`;
-function parseJSONLoose(t) { if (typeof t === "object") return t; const s = String(t); const a = s.indexOf("{"), b = s.lastIndexOf("}"); return JSON.parse(s.slice(a, b + 1)); }
+// AI replies are not always clean JSON (code fences, trailing commas, a reply cut off mid-list) — repair what we can
+function parseJSONLoose(t) {
+  if (typeof t === "object") return t;
+  let s = String(t).replace(/```(?:json)?/gi, "").trim(); const a = s.indexOf("{"); if (a < 0) throw new Error("no JSON in the reply"); s = s.slice(a);
+  const tryP = x => { try { return JSON.parse(x.replace(/,\s*([\]}])/g, "$1")); } catch (e) { return null; } };
+  let o = tryP(s.slice(0, s.lastIndexOf("}") + 1)); if (o) return o;
+  // cut off: keep every complete {...} item and close the list
+  const items = s.match(/\{[^{}]*"name"[^{}]*\}/g) || []; const ok = items.map(tryP).filter(Boolean);
+  if (ok.length) return { items: ok };
+  throw new Error("the AI reply wasn't readable — try again");
+}
 let samplePromise = null;
 function getSample() { if (!samplePromise) samplePromise = (window.claude && window.claude.use) ? Promise.race([window.claude.use("sample"), new Promise(r => setTimeout(() => r(null), 8000))]).catch(() => null) : Promise.resolve(null); return samplePromise; }
 async function analyzeFood(img, prompt = SCAN_PROMPT) {
@@ -2662,7 +2672,7 @@ async function analyzeFood(img, prompt = SCAN_PROMPT) {
       const j = await r.json(); if (!r.ok) throw new Error(j.error && j.error.message || "OpenAI error " + r.status);
       return parseJSONLoose(j.choices[0].message.content);
     }
-    const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "Content-Type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" }, body: JSON.stringify({ model: sec.aiModel || "claude-haiku-5-5", max_tokens: 1200, messages: [{ role: "user", content: [{ type: "image", source: { type: "base64", media_type: "image/jpeg", data: img.b64 } }, { type: "text", text: prompt }] }] }) });
+    const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "Content-Type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" }, body: JSON.stringify({ model: sec.aiModel || "claude-haiku-5-5", max_tokens: 2500, messages: [{ role: "user", content: [{ type: "image", source: { type: "base64", media_type: "image/jpeg", data: img.b64 } }, { type: "text", text: prompt }] }] }) });
     const j = await r.json(); if (!r.ok) throw new Error(j.error && j.error.message || "Claude error " + r.status);
     return parseJSONLoose(j.content.map(c => c.text || "").join(""));
   }
@@ -2681,7 +2691,7 @@ function startScan() {
     const sh = openSheet(() => scanHTML(st)); sh.st = st;
     try {
       const img = await fileToJpeg(f); st.preview = img.preview; st.img = img; sh.refresh();
-      const out = await analyzeFood(img);
+      let out; try { out = await analyzeFood(img); } catch (e) { if (e.message === "NOKEY") throw e; out = await analyzeFood(img); }
       st.items = scanItems(out);
       st.status = "done"; if (!st.items.length) st.err = "No food found in that photo. Add items by hand below.";
     } catch (e) { st.status = "done"; st.err = e.message === "NOKEY" ? "To scan photos, add your AI key in Summary → Settings (or open the app inside Claude). You can still add the foods by hand below." : "Scan failed: " + e.message; }

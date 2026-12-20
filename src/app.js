@@ -1952,7 +1952,17 @@ async function fileToJpeg(file, max = 1280) {
 const SCAN_PROMPT = `You are a nutrition assistant. Identify every distinct food on the plate or in this meal photo. For each food estimate the portion in grams as served, and give typical nutrition per 100 g for that food as served (cooked if it is cooked). Reply with JSON only, no other text, in this exact shape:
 {"items":[{"name":"Grilled chicken breast","grams":150,"kcal100":165,"protein100":31,"carbs100":0,"fat100":3.6}]}
 Use short, plain English names. Include sauces or oil only if clearly visible. If there is no food in the photo, reply {"items":[]}.`;
-function parseJSONLoose(t) { if (typeof t === "object") return t; const s = String(t); const a = s.indexOf("{"), b = s.lastIndexOf("}"); return JSON.parse(s.slice(a, b + 1)); }
+// AI replies are not always clean JSON (code fences, trailing commas, a reply cut off mid-list) — repair what we can
+function parseJSONLoose(t) {
+  if (typeof t === "object") return t;
+  let s = String(t).replace(/```(?:json)?/gi, "").trim(); const a = s.indexOf("{"); if (a < 0) throw new Error("no JSON in the reply"); s = s.slice(a);
+  const tryP = x => { try { return JSON.parse(x.replace(/,\s*([\]}])/g, "$1")); } catch (e) { return null; } };
+  let o = tryP(s.slice(0, s.lastIndexOf("}") + 1)); if (o) return o;
+  // cut off: keep every complete {...} item and close the list
+  const items = s.match(/\{[^{}]*"name"[^{}]*\}/g) || []; const ok = items.map(tryP).filter(Boolean);
+  if (ok.length) return { items: ok };
+  throw new Error("the AI reply wasn't readable — try again");
+}
 let samplePromise = null;
 function getSample() { if (!samplePromise) samplePromise = (window.claude && window.claude.use) ? Promise.race([window.claude.use("sample"), new Promise(r => setTimeout(() => r(null), 8000))]).catch(() => null) : Promise.resolve(null); return samplePromise; }
 async function analyzeFood(img, prompt = SCAN_PROMPT) {
@@ -1964,7 +1974,7 @@ async function analyzeFood(img, prompt = SCAN_PROMPT) {
       const j = await r.json(); if (!r.ok) throw new Error(j.error && j.error.message || "OpenAI error " + r.status);
       return parseJSONLoose(j.choices[0].message.content);
     }
-    const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "Content-Type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" }, body: JSON.stringify({ model: sec.aiModel || "claude-haiku-5-5", max_tokens: 1200, messages: [{ role: "user", content: [{ type: "image", source: { type: "base64", media_type: "image/jpeg", data: img.b64 } }, { type: "text", text: prompt }] }] }) });
+    const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "Content-Type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" }, body: JSON.stringify({ model: sec.aiModel || "claude-haiku-5-5", max_tokens: 2500, messages: [{ role: "user", content: [{ type: "image", source: { type: "base64", media_type: "image/jpeg", data: img.b64 } }, { type: "text", text: prompt }] }] }) });
     const j = await r.json(); if (!r.ok) throw new Error(j.error && j.error.message || "Claude error " + r.status);
     return parseJSONLoose(j.content.map(c => c.text || "").join(""));
   }
@@ -1983,7 +1993,7 @@ function startScan() {
     const sh = openSheet(() => scanHTML(st)); sh.st = st;
     try {
       const img = await fileToJpeg(f); st.preview = img.preview; st.img = img; sh.refresh();
-      const out = await analyzeFood(img);
+      let out; try { out = await analyzeFood(img); } catch (e) { if (e.message === "NOKEY") throw e; out = await analyzeFood(img); }
       st.items = scanItems(out);
       st.status = "done"; if (!st.items.length) st.err = "No food found in that photo. Add items by hand below.";
     } catch (e) { st.status = "done"; st.err = e.message === "NOKEY" ? "To scan photos, add your AI key in Summary → Settings (or open the app inside Claude). You can still add the foods by hand below." : "Scan failed: " + e.message; }
