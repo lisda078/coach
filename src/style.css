@@ -575,3 +575,7 @@ body:not(.in-sheet) .rest{bottom:calc(66px + var(--safe-b))}
 .rchip{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:99px;background:var(--fill);font-size:13px}
 .rchip i{width:8px;height:8px;border-radius:50%;display:inline-block}
 .rchip em{font-style:normal;color:var(--sub);font-size:12px}
+
+.scanfix{display:flex;flex-direction:column;gap:10px}
+.scanfix textarea{width:100%;border:0;border-radius:10px;background:var(--fill);color:inherit;font:inherit;font-size:16px;padding:10px 12px;resize:none}
+.scanfix .btn{height:42px;font-size:16px}

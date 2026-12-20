@@ -1982,14 +1982,28 @@ function startScan() {
     const st = { status: "loading", items: [], meal: mealNow(), preview: null, err: "" };
     const sh = openSheet(() => scanHTML(st)); sh.st = st;
     try {
-      const img = await fileToJpeg(f); st.preview = img.preview; sh.refresh();
+      const img = await fileToJpeg(f); st.preview = img.preview; st.img = img; sh.refresh();
       const out = await analyzeFood(img);
-      st.items = (out.items || []).map(i => ({ id: uid(), name: String(i.name || "Food").slice(0, 60), grams: Math.round(num(i.grams) || 100), kcal100: num(i.kcal100) || 0, p100: num(i.protein100) || 0, c100: num(i.carbs100) || 0, f100: num(i.fat100) || 0 }));
+      st.items = scanItems(out);
       st.status = "done"; if (!st.items.length) st.err = "No food found in that photo. Add items by hand below.";
     } catch (e) { st.status = "done"; st.err = e.message === "NOKEY" ? "To scan photos, add your AI key in Summary → Settings (or open the app inside Claude). You can still add the foods by hand below." : "Scan failed: " + e.message; }
     sh.refresh();
   };
   inp.click();
+}
+const scanItems = out => (out.items || []).map(i => ({ id: uid(), name: String(i.name || "Food").slice(0, 60), grams: Math.round(num(i.grams) || 100), kcal100: num(i.kcal100) || 0, p100: num(i.protein100) || 0, c100: num(i.carbs100) || 0, f100: num(i.fat100) || 0 }));
+// "It's not chocolate, it's red fruit jam" → the AI looks at the photo again with your words and redoes names, grams and nutrition
+async function scanFix(sh) {
+  const st = sh.st, note = (st.note || "").trim(); if (!note || st.fixing) return;
+  const prev = JSON.stringify({ items: st.items.map(i => ({ name: i.name, grams: i.grams, kcal100: i.kcal100, protein100: i.p100, carbs100: i.c100, fat100: i.f100 })) });
+  const prompt = `${SCAN_PROMPT}\n\nYou already answered: ${prev}\nThe person eating it corrects you: "${note.replace(/"/g, "'")}"\nTrust the correction. Change every food it affects (name, grams and the nutrition per 100 g, e.g. a pastry filled with fruit jam instead of chocolate has other kcal, carbs and fat), add or remove foods if they say so, and keep the rest as it was. Reply with the full corrected list in the same JSON shape.`;
+  st.fixing = true; sh.refresh();
+  try {
+    if (!st.img) throw new Error("no photo");
+    const out = await analyzeFood(st.img, prompt);
+    const items = scanItems(out); if (items.length) { st.items = items; st.err = ""; st.note = ""; st.fixed = true; } else st.err = "The AI couldn't use that — try saying it differently.";
+  } catch (e) { st.err = e.message === "NOKEY" ? "Add your AI key in Settings to use corrections." : "Correction failed: " + e.message; }
+  st.fixing = false; sh.refresh();
 }
 function scanHTML(st) {
   let h = `<div class="grab"></div><div class="sheethead"><button class="navbtn" data-a="closeSheet">Cancel</button><div class="ttl">Meal scan</div><button class="navbtn bold" data-a="scanSave" ${st.items.length ? "" : 'style="opacity:.4"'}>Add</button></div>`;
@@ -2001,6 +2015,7 @@ function scanHTML(st) {
   h += `<div class="sechead"><span>Detected — check the grams</span><span>${fmtN(tot)} kcal</span></div><div class="sec"><div class="group">`;
   h += st.items.map((i, k) => `<div class="fooditem"><div style="flex:1;min-width:0"><input class="nm" data-i="scanName" data-k="${k}" value="${esc(i.name)}"><div class="muted" style="font-size:12px;margin-top:2px">per 100 g: ${Math.round(i.kcal100)} kcal · P ${r1(i.p100)} · C ${r1(i.c100)} · F ${r1(i.f100)}</div></div><div class="gr"><input inputmode="numeric" data-i="scanGrams" data-k="${k}" value="${esc(i.grams)}">g</div><div class="kc" data-kc="${k}">${fmtN(i.kcal100 * i.grams / 100)} kcal</div><button class="del" data-a="scanDel" data-k="${k}">${IC.minus}</button></div>`).join("");
   h += row({ t: "Add a food", a: "scanAdd", cls: "link" }) + `</div><div class="secfoot">Tip: weigh the main items once — AI portion guesses are rough. Tap a name to rename it.</div></div>`;
+  h += `<div class="sechead"><span>${st.fixed ? "Corrected ✓ — still wrong?" : "Something wrong? Tell the AI"}</span></div><div class="sec"><div class="card scanfix"><textarea data-i="scanNote" rows="2" placeholder="e.g. no chocolate, it's filled with red fruit jam" ${st.fixing ? "disabled" : ""}>${esc(st.note || "")}</textarea><button class="btn" data-a="scanFix" ${st.fixing ? "disabled" : ""}>${st.fixing ? "Fixing…" : "Fix it"}</button></div></div>`;
   return h;
 }
 function foodPicker(onPick) {
@@ -2473,6 +2488,7 @@ const A = {
   scan: startScan,
   scanMeal: d => { const sh = topSheet(); sh.st.meal = d.k; sh.refresh(); },
   scanDel: d => { const sh = topSheet(); sh.st.items.splice(+d.k, 1); sh.refresh(); },
+  scanFix: () => scanFix(topSheet()),
   scanAdd: () => { const sh = topSheet(); foodPicker(f => { sh.st.items.push({ id: uid(), ...f }); sh.refresh(); }); },
   scanSave: () => { bump("scan"); const sh = topSheet(), st = sh.st; if (!st.items.length) return; const list = S.meals[foodDay] = S.meals[foodDay] || []; st.items.forEach(i => { if (+i.grams > 0) { list.push({ ...i, id: uid(), meal: st.meal, grams: +i.grams }); rememberFood(i); } }); save(); closeSheet(sh); rerender(); toast("Meal added 🍽️"); celebrate(checkBadges()); },
   addFood: d => { const meal = d.meal || mealNow(); foodPicker(f => { (S.meals[foodDay] = S.meals[foodDay] || []).push({ id: uid(), meal, ...f }); rememberFood(f); save(); rerender(); toast(`Added to ${MEALS.find(m => m[0] === meal)[1].toLowerCase()}`); celebrate(checkBadges()); }); },
@@ -3568,6 +3584,7 @@ const I = {
   wkName: el => { S.active.name = el.value; save(); },
   wkNote: el => { S.active.note = el.value; save(); },
   scanName: el => { topSheet().st.items[+el.dataset.k].name = el.value; },
+  scanNote: el => { topSheet().st.note = el.value; },
   scanGrams: el => { const sh = topSheet(), it = sh.st.items[+el.dataset.k]; it.grams = Math.round(num(el.value)) || 0; const kc = $(`[data-kc="${el.dataset.k}"]`, sh.el); if (kc) kc.textContent = fmtN(it.kcal100 * it.grams / 100) + " kcal"; },
   foodSearch: el => { const sh = topSheet(); sh.st.q = el.value; $("#pickl", sh.el).innerHTML = pickerList(el.value); },
 };
