@@ -1852,11 +1852,19 @@ function etaText() {
 
 /* ---- Focus mode: one big set at a time ---- */
 let focusOn = false, focusTickAll = false;
-function focusCur() {
-  const a = S.active; if (!a) return null;
-  for (let ei = 0; ei < a.exercises.length; ei++) { const ae = a.exercises[ei], si = ae.sets.findIndex(s => !s.done); if (si >= 0) return { ei, si, ae, s: ae.sets[si] }; }
+// What comes next: stay on the exercise you're doing (you may have skipped one because a machine was busy),
+// rotate inside a superset, and only then go back to the first exercise that still has sets left
+function nextUp() {
+  const a = S.active; if (!a) return null; const L = a.exercises, open = ei => L[ei] && L[ei].sets.findIndex(s => !s.done);
+  const li = L.findIndex(x => x.exId === a.lastEx);
+  if (li >= 0) {
+    const g = L[li].ss; if (g) { const mem = L.map((x, i) => x.ss === g ? i : -1).filter(i => i >= 0); for (let k = 1; k <= mem.length; k++) { const ei = mem[(mem.indexOf(li) + k) % mem.length]; if (open(ei) >= 0) return { ei, si: open(ei) }; } }
+    if (open(li) >= 0) return { ei: li, si: open(li) };
+  }
+  for (let ei = 0; ei < L.length; ei++) if (open(ei) >= 0) return { ei, si: open(ei) };
   return null;
 }
+function focusCur() { const n = nextUp(); if (!n) return null; const ae = S.active.exercises[n.ei]; return { ei: n.ei, si: n.si, ae, s: ae.sets[n.si] }; }
 function focusStep(ae) { const e = EX(ae.exId); return e.equipment === "Dumbbell" ? 2 : e.equipment === "Barbell" || e.equipment === "Machine" || e.equipment === "Cable" ? 2.5 : 1; }
 function focusFill(c) { // prefill weight/reps so the big numbers are real values
   const { ae, s, si } = c, p = P(ae.exId);
@@ -2580,6 +2588,7 @@ const A = {
   focusFinish: () => { focusClose(); A.finishWk(); },
   toggleSet: d => {
     const ae = S.active.exercises[+d.e], s = ae.sets[+d.s], kd = kindOf(ae.exId);
+    if (!s.done) S.active.lastEx = ae.exId;
     unlockAudio();
     if (kd === "cardio" || kd === "time") { if (!s.done) { if (kd === "cardio") { if (s.min === "") s.min = s.phMin; if (isTread(ae.exId)) { if (!s.kmh && s.phKmh) s.kmh = s.phKmh; if (!s.inc && s.phInc) s.inc = s.phInc; if (!s.km && nz(s.kmh)) s.km = String(Math.round(nz(s.kmh) * nz(s.min) / 60 * 100) / 100); } else if (s.km === "" && s.phKm) s.km = s.phKm; } else if (s.sec === "") s.sec = s.ph; s.done = true; if (kd === "time" && ae.sets.some(x => !x.done)) startRest(P(ae.exId).rest > 90 ? 60 : P(ae.exId).rest); } else s.done = false; save(); wkSheet && wkSheet.refresh(); return; }
     if (!s.done) { if (s.r === "" || s.r == null) s.r = s.ph || P(ae.exId).min; if (s.w === "" || s.w == null) { const prev = ae.sets.slice(0, +d.s).reverse().find(x => x.w !== ""); s.w = prev ? prev.w : 0; } s.done = true; capLater(ae, +d.s); const si = ssInfo(S.active.exercises, +d.e); if (si && !s.wu && !si.last) { const nx = S.active.exercises[si.members[si.members.indexOf(+d.e) + 1]]; stopRest(); toast(`Superset → ${EX(nx.exId).name}`); } else { const nxt = ae.sets[+d.s + 1]; if (nxt && nxt.t === "drop" && !nxt.done) { stopRest(); toast("Drop set — straight in, no rest! ⬇️"); } else { startRest(restSecs(ae, s)); rest.set = s; restAdjFor(ae, s); } } }
@@ -3445,12 +3454,12 @@ function tone(f = 880, d = .18) { if (S.settings.silent) return; try { duck(d * 
 const sayKg = w => { const n = +w || 0; return Number.isInteger(n) ? `${n}` : `${Math.floor(n)} point ${String(n).split(".")[1]}`; };
 function nextSetText() {
   const a = S.active; if (!a) return "";
-  for (const ae of a.exercises) { const i = ae.sets.findIndex(s => !s.done); if (i < 0) continue; const s = ae.sets[i], e = EX(ae.exId), k = exKind(e);
+  { const n = nextUp(); if (n) { const ae = a.exercises[n.ei], i = n.si; const s = ae.sets[i], e = EX(ae.exId), k = exKind(e);
     if (k === "cardio") return `Next: ${e.name}.`;
     if (k === "time") return `Next: ${e.name}, ${s.ph || 30} seconds.`;
     const w = s.w === "" ? null : +s.w, r = s.r || s.ph;
     const load = k === "bw" ? (!w ? "bodyweight" : w > 0 ? `plus ${sayKg(w)} kilos` : `assisted, minus ${sayKg(-w)} kilos`) : w != null ? `${sayKg(w)} kilos` : "";
-    return `Next set: ${e.name}${s.wu ? ", warm up" : ""}${load ? ", " + load : ""}${r ? `, ${r} reps` : ""}.`; }
+    return `Next set: ${e.name}${s.wu ? ", warm up" : ""}${load ? ", " + load : ""}${r ? `, ${r} reps` : ""}.`; } }
   return "All sets done. Tap finish when you're ready.";
 }
 
