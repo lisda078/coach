@@ -392,8 +392,9 @@ const sheets = [];
 function openSheet(renderFn, { cls = "", onClose } = {}) {
   const wrap = document.createElement("div"); wrap.className = "sheetwrap";
   wrap.innerHTML = `<div class="sheet ${cls}"></div>`;
-  const sh = { wrap, el: wrap.firstChild, renderFn, onClose, refresh() { const st = sh.el.scrollTop; sh.el.innerHTML = sh.renderFn(sh); sh.el.scrollTop = st; } };
+  const sh = { wrap, el: wrap.firstChild, renderFn, onClose, refresh() { const st = sh.el.scrollTop; sh.el.innerHTML = sh.renderFn(sh); sh.el.scrollTop = st; if (sh.after) sh.after(); } };
   sh.el.innerHTML = renderFn(sh);
+  if (sh.after) sh.after();
   wrap.addEventListener("click", e => { if (e.target === wrap) closeSheet(sh); });
   swipeToClose(sh);
   document.body.appendChild(wrap); sheets.push(sh); return sh;
@@ -1058,6 +1059,7 @@ SCR.sumHome = () => {
    <div><div class="rl1" style="color:#86d100">Active burn</div><div class="rl2">${fmtN(d.active)}<small>/${fmtN(g.activeGoal)} kcal</small></div></div>
    <div><div class="rl1" style="color:#00b8e6">Steps</div><div class="rl2">${d.steps == null ? "–" : fmtN(d.steps)}<small>/${fmtN(g.stepGoal)}</small></div></div></div></div></div></div>`;
   h += "<!--b:report-->" + reportCard();
+  h += `<div class="sec"><div class="group">${row({ t: "🎫 Gym QR test", s: "Pick a screenshot of your gym QR to try it", a: "gymQrTest", cls: "link" })}</div></div>`;
   const v = verdict(d);
   h += "<!--b:verdict-->"; if (v) h += `<div class="sec"><div class="coach ${v.cls}"><span class="cicon">${IC.spark}</span><div class="cbody"><b>${esc(v.t)}</b><br>${esc(v.m)}</div></div></div>`;
   const bal = Math.round(d.balance);
@@ -2353,6 +2355,8 @@ const A = {
   waterDel: d => { const L = (S.waterLog || {})[d.k]; if (!L || !L[+d.i]) return; const [x] = L.splice(+d.i, 1); S.water[d.k] = Math.max(0, (S.water[d.k] || 0) - x.ml); save(); rerender(); sheets.forEach(s => s.refresh && s.refresh()); },
   scanLabel: () => scanLabel(),
   barcodeOpen: () => barcodeOpen(),
+  gymQrTest: () => gymQrTest(),
+  gymQrPick: () => { const sh = topSheet(); pickPhoto(f => gymQrDecode(sh, f)); },
   openMyFoods: () => { myTab = "foods"; push("myFoods"); },
   myTab: d => { myTab = d.k; rerender(); },
   async myAdd() { const k = await actionSheet("Add to My foods", [{ t: "Scan a barcode" }, { t: "From a nutrition label" }, { t: "Create a food by hand" }, { t: "Build a meal" }]); if (k === 0) barcodeOpen(); if (k === 1) scanLabel(); if (k === 2) productEditor({}, { isNew: true }); if (k === 3) mealBuilder(); },
@@ -3337,6 +3341,40 @@ const gymPrompt = what => `This photo shows ${what} in a gym. Read every weight 
 
 function scanLabel() { const sh = productEditor({}, { isNew: true }); setTimeout(() => { if (sh.wrap.isConnected) toast("Tap “Photograph the nutrition table”"); }, 300); }
 
+/* ===== TEMP: gym QR test — decode a screenshot of the MyClubPlanner QR, show it, and flag if it rotates ===== */
+let lastGymQr = null;
+function gymQrTest() {
+  const st = { msg: "", text: "", changed: null, busy: false };
+  const sh = openSheet(() => {
+    let h = `<div class="grab"></div><div class="sheethead"><button class="navbtn" data-a="closeSheet">Close</button><div class="ttl">Gym QR test</div><span style="width:60px"></span></div>
+      <div class="px muted mb16" style="font-size:15px">Open MyClubPlanner, screenshot its QR, then pick it here. Do it twice a few seconds apart — if the text changes, the code rotates and can't be copied.</div>
+      <div class="sec"><div class="group">${row({ t: st.busy ? "Reading…" : "📷 Pick gym QR screenshot", a: st.busy ? "" : "gymQrPick", cls: "link" })}</div></div>`;
+    if (st.msg) h += `<div class="sec"><div class="card muted" style="font-size:15px">${esc(st.msg)}</div></div>`;
+    if (st.text) {
+      h += `<div class="sec"><div class="card"><div class="muted" style="font-size:13px;font-weight:600;margin-bottom:6px">DECODED</div><div style="font-family:ui-monospace,monospace;font-size:14px;word-break:break-all">${esc(st.text)}</div>`;
+      if (st.changed === true) h += `<div style="margin-top:10px;color:var(--orange);font-weight:600">⚠︎ Changed since last scan — this QR rotates.</div>`;
+      if (st.changed === false) h += `<div style="margin-top:10px;color:var(--green);font-weight:600">✓ Same as last scan — looks static.</div>`;
+      h += `<div id="gqr" style="display:flex;justify-content:center;margin-top:14px;background:#fff;border-radius:12px;padding:14px"></div><div class="muted center" style="font-size:13px;margin-top:8px">Coach showing that code — try it at the turnstile.</div></div></div>`;
+    }
+    return h;
+  });
+  sh.st = st;
+  sh.after = () => { if (!st.text) return; const box = $("#gqr", sh.el); if (!box || box.firstChild) return; try { const svg = new window.ZXing.BrowserQRCodeSvgWriter().write(st.text, 220, 220); box.appendChild(svg); } catch (e) { box.textContent = "(couldn't draw)"; } };
+}
+async function gymQrDecode(sh, file) {
+  const st = sh.st; st.busy = true; st.msg = ""; sh.refresh();
+  try {
+    const Z = await loadZXing();
+    const url = URL.createObjectURL(file); const img = new Image(); img.src = url;
+    await new Promise((res, rej) => { img.onload = res; img.onerror = rej; });
+    const hints = new Map(); hints.set(Z.DecodeHintType.POSSIBLE_FORMATS, [Z.BarcodeFormat.QR_CODE]); hints.set(Z.DecodeHintType.TRY_HARDER, true);
+    const reader = new Z.BrowserMultiFormatReader(hints);
+    const res = await reader.decodeFromImageElement(img); URL.revokeObjectURL(url);
+    const text = res.getText();
+    st.changed = lastGymQr == null ? null : (lastGymQr !== text);
+    lastGymQr = text; st.text = text; st.busy = false; sh.refresh();
+  } catch (e) { st.busy = false; st.text = ""; st.msg = "Couldn't read a QR in that image. Make sure the QR fills the screenshot and try again."; sh.refresh(); }
+}
 /* ============ water ============ */
 // drinks logged as food in ml (shakes, Monster, juice, milk, coffee…) count towards your water — almost all of it is water
 const drinkItems = k => (S.meals[k] || []).filter(i => i.unit === "ml" && +i.grams > 0);
