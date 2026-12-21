@@ -607,7 +607,7 @@ body:not(.in-sheet) .rest{bottom:calc(66px + var(--safe-b))}
 </style></head><body>
 <div id="app"><div class="view" id="v-gym"></div><div class="view hidden" id="v-food"></div><div class="view hidden" id="v-sum"></div></div>
 <nav class="tabbar"><button class="on" data-t="gym"><svg viewBox="0 0 28 26" fill="currentColor"><rect x="1" y="9" width="3" height="8" rx="1.2"/><rect x="4.5" y="5.5" width="4" height="15" rx="1.6"/><rect x="8.5" y="11.5" width="11" height="3" rx="1"/><rect x="19.5" y="5.5" width="4" height="15" rx="1.6"/><rect x="24" y="9" width="3" height="8" rx="1.2"/></svg>Gym</button><button data-t="food"><svg viewBox="0 0 28 26" fill="currentColor"><path d="M8 2c.6 0 1 .4 1 1v6c0 .6.4 1 1 1V3c0-.6.4-1 1-1s1 .4 1 1v7c.6 0 1-.4 1-1V3c0-.6.4-1 1-1s1 .4 1 1v6.5c0 2-1.4 3.6-3.3 4l.3 9.5c0 .9-.7 1.5-1.5 1.5S9.5 24 9.5 23.1l.3-9.6C8 13 6.8 11.4 6.8 9.5V3c0-.6.6-1 1.2-1z"/><path d="M20.5 2C22.6 2 24 5.4 24 9.4c0 2.4-1 4-2.3 4.7l.3 9c0 .9-.7 1.5-1.5 1.5s-1.5-.6-1.5-1.5L19.3 2.8c0-.5.6-.8 1.2-.8z"/></svg>Food</button><button data-t="sum"><svg viewBox="0 0 28 26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="14" cy="13" r="10.5"/><circle cx="14" cy="13" r="6.2"/><circle cx="14" cy="13" r="2" fill="currentColor"/></svg>Summary</button></nav>
-<script>const BUILD = "1797872132";
+<script>const BUILD = "1797873790";
 // Built-in exercise library (works offline). The full 800+ library with photos loads on top when online.
 // [name, muscle group, equipment, free-exercise-db id (for photos), cue1|cue2|cue3, default increment kg]
 const BUILTIN = [
@@ -764,6 +764,7 @@ const IC = {
   camera: '<svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 8.5c0-1.1.9-2 2-2h3l1.8-2.5h6.4L18 6.5h3c1.1 0 2 .9 2 2V20c0 1.1-.9 2-2 2H5c-1.1 0-2-.9-2-2z"/><circle cx="13" cy="13.5" r="4.3"/></svg>',
   check: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5l4 4 8-9"/></svg>',
   more: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>',
+  qr: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3M21 21v.01M17 21h.01M21 14v3M14 21v.01" stroke-linecap="round"/></svg>',
   minus: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="M7 12h10" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg>',
   spark: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l1.9 5.6L19.5 9.5l-5.6 1.9L12 17l-1.9-5.6L4.5 9.5l5.6-1.9zM19 14l.9 2.6 2.6.9-2.6.9L19 21l-.9-2.6-2.6-.9 2.6-.9z"/></svg>',
   flame: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c1 3.5 5.5 6 5.5 11.2A5.5 5.5 0 0 1 12 22a5.5 5.5 0 0 1-5.5-5.5c0-2.6 1.3-4 2.5-5.2.2 1.6.9 2.7 2 3.2C10.5 10.5 11 6 12 2z"/></svg>',
@@ -1488,7 +1489,7 @@ SCR.gymHome = () => {
   const wk0 = addDays(dkey(), -((now.getDay() + 6) % 7));
   const weekW = S.workouts.filter(w => w.date >= wk0);
   const vol = weekW.reduce((a, w) => a + wVol(w), 0);
-  let h = nav("Workouts", { right: gearBtn() });
+  let h = nav("Workouts", { right: `<button class="navbtn" data-a="gymOpen" aria-label="Enter gym">${IC.qr}</button>` + gearBtn() });
   h += `<div class="large">Workouts</div><div class="subhead">${["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"][now.getDay()]} ${now.getDate()} ${MONTHS[now.getMonth()]}${S.settings.name ? " · Let's go, " + esc(S.settings.name) : ""}</div>`;
   h += "<!--b:active-->"; if (S.active) h += `<div class="sec"><button class="coach blue" data-a="openActive" style="width:100%;text-align:left"><span class="cicon">${IC.play}</span><span class="cbody"><b>Workout in progress</b><br><span data-elapsed>${fmtDur(Date.now() - S.active.start)}</span> · ${esc(S.active.name)} — tap to resume</span></button></div>`;
   h += "<!--b:readiness-->" + readinessCard() + "<!--b:plancard-->" + planCard() + "<!--b:weekchips-->" + weekChips() + "<!--b:notices-->" + reportCard() + deloadCard() + "<!--b:heavier-->";
@@ -1775,7 +1776,6 @@ SCR.sumHome = () => {
    <div><div class="rl1" style="color:#86d100">Active burn</div><div class="rl2">${fmtN(d.active)}<small>/${fmtN(g.activeGoal)} kcal</small></div></div>
    <div><div class="rl1" style="color:#00b8e6">Steps</div><div class="rl2">${d.steps == null ? "–" : fmtN(d.steps)}<small>/${fmtN(g.stepGoal)}</small></div></div></div></div></div></div>`;
   h += "<!--b:report-->" + reportCard();
-  h += `<div class="sec"><div class="group">${row({ t: "🎫 Enter gym", s: "Opens MyClubPlanner with your entry QR", a: "gymOpen", cls: "link" })}</div></div>`;
   const v = verdict(d);
   h += "<!--b:verdict-->"; if (v) h += `<div class="sec"><div class="coach ${v.cls}"><span class="cicon">${IC.spark}</span><div class="cbody"><b>${esc(v.t)}</b><br>${esc(v.m)}</div></div></div>`;
   const bal = Math.round(d.balance);
