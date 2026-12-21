@@ -538,46 +538,51 @@ function edgeSwipeBack() {
   };
   document.addEventListener("touchend", end); document.addEventListener("touchcancel", end);
 }
-/* Workout: hold an exercise's header, then drag it up or down to reorder */
+/* Hold & drag to reorder — anything with data-drag="group" data-di="index" (siblings with the same group form the list).
+   Workout cards only start from their header; buttons, inputs and switches keep working normally. */
 let exDrag = null;
+const DRAGS = {
+  wk: (from, to) => { const L = S.active.exercises, [x] = L.splice(from, 1); L.splice(to, 0, x); if (x.ss) { const g = x.ss; x.ss = null; const left = L.filter(y => y.ss === g); if (left.length < 2) left.forEach(y => y.ss = null); } save(); wkSheet && wkSheet.refresh(); },
+  rt: (from, to) => { const r = S.routines.find(x => x.id === cur().id); if (!r) return; const [x] = r.items.splice(from, 1); r.items.splice(to, 0, x); save(); rerender(); },
+  tab: (from, to) => { const o = tabOrder(), [x] = o.splice(from, 1); o.splice(to, 0, x); tabCfg().order = o; save(); applyTabs(); rerender(); },
+  lay: (from, to, el) => { const g = el.dataset.g, o = layOrder(g), [x] = o.splice(from, 1); o.splice(to, 0, x); layCfg(g).order = o; save(); rerender(); sheets.forEach(s => s.refresh && s.refresh()); },
+};
 (() => {
   let timer = null, start = null, justDragged = 0;
+  const NO = "input,textarea,select,button:not([data-drag]),.switch,a";
   document.addEventListener("touchstart", e => {
-    const head = e.target.closest && e.target.closest(".excard .exhead"); if (!head || e.target.closest(".more") || e.touches.length > 1) return;
-    const card = head.closest(".excard"), sc = card.closest(".sheet") || card.closest(".view"); if (!sc || !S.active) return;
+    const t = e.target; if (!t.closest || e.touches.length > 1) return;
+    const item = t.closest("[data-drag]"); if (!item) return;
+    if (item.classList.contains("excard") ? !t.closest(".exhead") || t.closest(".more") : t.closest(NO) && !t.closest("[data-grip]")) return;
+    const key = item.dataset.drag + "|" + (item.dataset.g || ""), sc = item.closest(".sheet") || item.closest(".view"); if (!sc) return;
     start = { x: e.touches[0].clientX, y: e.touches[0].clientY };
     clearTimeout(timer); timer = setTimeout(() => {
-      const cards = [...sc.querySelectorAll(".excard[data-e]")]; if (cards.length < 2) return;
-      const st0 = sc.scrollTop, rects = cards.map(c => { const r = c.getBoundingClientRect(); return { c, top: r.top + st0, h: r.height }; });
-      exDrag = { sc, cards, rects, me: cards.indexOf(card), y0: start.y, st0, to: cards.indexOf(card), y: start.y };
-      card.classList.add("lifted"); cards.forEach(c => { if (c !== card) c.style.transition = "transform .18s"; });
+      const items = [...item.parentElement.children].filter(c => c.dataset && c.dataset.drag && c.dataset.drag + "|" + (c.dataset.g || "") === key); if (items.length < 2) return;
+      const st0 = sc.scrollTop, rects = items.map(c => { const r = c.getBoundingClientRect(); return { top: r.top + st0, h: r.height }; });
+      exDrag = { sc, items, rects, me: items.indexOf(item), to: items.indexOf(item), y0: start.y, st0, el: item };
+      item.classList.add("lifted"); items.forEach(c => { if (c !== item) c.style.transition = "transform .18s"; });
       if (navigator.vibrate) navigator.vibrate(15);
     }, 380);
   }, { passive: true });
-  const move = y => {
-    const d = exDrag; d.y = y; const dy = y - d.y0 + (d.sc.scrollTop - d.st0), me = d.rects[d.me], ctr = me.top + me.h / 2 + dy;
-    d.cards[d.me].style.transform = `translateY(${dy}px) scale(1.02)`;
-    let to = d.me; d.rects.forEach((r, i) => { if (i < d.me && ctr < r.top + r.h / 2) to = Math.min(to, i); if (i > d.me && ctr > r.top + r.h / 2) to = Math.max(to, i); });
-    d.to = to; const gap = me.h + 12;
-    d.cards.forEach((c, i) => { if (i === d.me) return; c.style.transform = i >= to && i < d.me ? `translateY(${gap}px)` : i <= to && i > d.me ? `translateY(${-gap}px)` : ""; });
-    const vh = innerHeight; if (y < 90) d.sc.scrollTop -= 10; else if (y > vh - 90) d.sc.scrollTop += 10;
-  };
   document.addEventListener("touchmove", e => {
     if (timer && !exDrag && start && Math.hypot(e.touches[0].clientX - start.x, e.touches[0].clientY - start.y) > 8) { clearTimeout(timer); timer = null; }
-    if (!exDrag) return; e.preventDefault(); move(e.touches[0].clientY);
+    if (!exDrag) return; e.preventDefault();
+    const d = exDrag, y = e.touches[0].clientY, dy = y - d.y0 + (d.sc.scrollTop - d.st0), me = d.rects[d.me], ctr = me.top + me.h / 2 + dy;
+    d.items[d.me].style.transform = `translateY(${dy}px) scale(1.02)`;
+    let to = d.me; d.rects.forEach((r, i) => { if (i < d.me && ctr < r.top + r.h / 2) to = Math.min(to, i); if (i > d.me && ctr > r.top + r.h / 2) to = Math.max(to, i); });
+    d.to = to;
+    d.items.forEach((c, i) => { if (i === d.me) return; const gap = (i < d.me ? d.rects[i + 1].top - d.rects[i].top : d.rects[i].top - d.rects[i - 1].top); c.style.transform = i >= to && i < d.me ? `translateY(${me.h + (gap - d.rects[i].h)}px)` : i <= to && i > d.me ? `translateY(${-(me.h + (gap - d.rects[i].h))}px)` : ""; });
+    if (y < 90) d.sc.scrollTop -= 10; else if (y > innerHeight - 90) d.sc.scrollTop += 10;
   }, { passive: false });
   const end = () => {
     clearTimeout(timer); timer = null; if (!exDrag) return;
     const d = exDrag; exDrag = null; justDragged = Date.now();
-    d.cards.forEach(c => { c.style.transform = ""; c.style.transition = ""; c.classList.remove("lifted"); });
-    if (d.to !== d.me && S.active) {
-      const L = S.active.exercises, [x] = L.splice(d.me, 1); L.splice(d.to, 0, x);
-      if (x.ss) { const g = x.ss; x.ss = null; const left = L.filter(y => y.ss === g); if (left.length < 2) left.forEach(y => y.ss = null); }
-      save(); wkSheet && wkSheet.refresh();
-    }
+    d.items.forEach(c => { c.style.transform = ""; c.style.transition = ""; c.classList.remove("lifted"); });
+    if (d.to !== d.me) { const f = DRAGS[d.el.dataset.drag]; f && f(+d.items[d.me].dataset.di, +d.items[d.to].dataset.di, d.el); }
   };
   document.addEventListener("touchend", end); document.addEventListener("touchcancel", end);
   document.addEventListener("click", e => { if (Date.now() - justDragged < 400) { e.stopPropagation(); e.preventDefault(); } }, true);
+  document.addEventListener("contextmenu", e => { if (e.target.closest && e.target.closest("[data-drag]")) e.preventDefault(); });
 })();
 /* iOS-style pull-down to dismiss: drag from the grabber/header anywhere, or from the content when it's scrolled to the top */
 function swipeToClose(sh) {
@@ -741,14 +746,14 @@ const sw = (on, a, d, dis) => `<button class="switch ${on ? "on" : ""}" data-a="
 function pageEditor(tab) {
   openSheet(() => {
     const L = LAYOUTS[tab], ord = layOrder(tab), subs = SUB_GROUPS[tab] || {};
-    const mv = (g, k, i, n) => `<button class="navbtn tight" data-a="layMove" data-g="${g}" data-k="${k}" data-dir="-1" ${i ? "" : 'style="opacity:.25"'}>${IC.up}</button><button class="navbtn tight" data-a="layMove" data-g="${g}" data-k="${k}" data-dir="1" ${i < n - 1 ? "" : 'style="opacity:.25"'}>${IC.down}</button>`;
+    const mv = () => "";
     let h = `<div class="grab"></div><div class="sheethead"><button class="navbtn" data-a="resetPage" data-t="${tab}">Reset</button><div class="ttl">Edit ${L.title}</div><button class="navbtn bold" data-a="closeSheet">Done</button></div>
-    <div class="secfoot" style="padding-top:0">Top to bottom, in the same order as on the page.</div><div class="sec"><div class="group">`;
+    <div class="secfoot" style="padding-top:0">Same order as on the page. Hold a row and drag it to move it.</div><div class="sec"><div class="group">`;
     ord.forEach((k, i) => {
       const it = L.items.find(x => x[0] === k), off = layHidden(tab, k);
-      h += `<div class="row edrow ${off ? "dimrow" : ""}"><span class="ednum">${i + 1}</span><div class="grow"><div class="t">${esc(it[1])}</div><div class="s">${esc(it[2] || "")}</div></div>${mv(tab, k, i, ord.length)}${sw(!off, "layToggle", { g: tab, k })}</div>`;
+      h += `<div class="row edrow ${off ? "dimrow" : ""}" data-drag="lay" data-g="${tab}" data-di="${i}"><span class="ednum">${i + 1}</span><div class="grow"><div class="t">${esc(it[1])}</div><div class="s">${esc(it[2] || "")}</div></div>${mv(tab, k, i, ord.length)}${sw(!off, "layToggle", { g: tab, k })}</div>`;
       const sg = subs[k]; if (sg) { const SL = LAYOUTS[sg], so = layOrder(sg); so.forEach((sk, si) => { const st = SL.items.find(x => x[0] === sk), soff = layHidden(sg, sk);
-        h += `<div class="row edrow subrow ${off || soff ? "dimrow" : ""}">${SL.icons ? icoBox(st[2], st[3]) : `<span class="ednum">·</span>`}<div class="grow"><div class="t">${esc(st[1])}</div></div>${mv(sg, sk, si, so.length)}${sw(!soff, "layToggle", { g: sg, k: sk })}</div>`; }); }
+        h += `<div class="row edrow subrow ${off || soff ? "dimrow" : ""}" data-drag="lay" data-g="${sg}" data-di="${si}">${SL.icons ? icoBox(st[2], st[3]) : `<span class="ednum">·</span>`}<div class="grow"><div class="t">${esc(st[1])}</div></div>${mv(sg, sk, si, so.length)}${sw(!soff, "layToggle", { g: sg, k: sk })}</div>`; }); }
     });
     return h + `</div></div><div class="secfoot">Switch off what you don't need; the arrows move things up or down. Changes show straight away.</div>`;
   });
@@ -847,8 +852,8 @@ SCR.routine = ({ id, edit }) => {
   h += `<div class="sechead"><span>Exercises</span></div><div class="sec"><div class="group">`;
   h += r.items.map((exId, i) => {
     const e = EX(exId), p = P(exId), st = coachStatus(exId);
-    const tail = edit ? `<button class="navbtn tight" data-a="moveItem" data-i="${i}" data-dir="-1">${IC.up}</button><button class="navbtn tight" data-a="moveItem" data-i="${i}" data-dir="1">${IC.down}</button><button class="navbtn tight" style="color:var(--red)" data-a="removeItem" data-i="${i}">${IC.minus}</button>` : "";
-    return `<div class="row ind ${edit ? "" : "tap"}" ${edit ? `data-a="tplEx" data-id="${exId}"` : `data-a="openEx" data-id="${exId}"`} style="cursor:pointer">${thumb(e)}<div class="grow"><div class="t ell">${esc(e.name)}</div><div class="s">${p.sets} × ${p.min}–${p.max}${p.weight != null ? ` · ${fmtKg(p.weight)} kg` : ""}${edit && wuLabel(exId) ? ` · ${wuLabel(exId)}` : ""} ${st.kind === "up" ? `<span class="badge p">↑ ${fmtKg(nextWeight(p))} kg</span>` : ""}</div></div>${tail}${edit ? "" : IC.chev}</div>`;
+    const tail = edit ? `<button class="navbtn tight" style="color:var(--red)" data-a="removeItem" data-i="${i}">${IC.minus}</button>` : "";
+    return `<div class="row ind ${edit ? "" : "tap"}" ${edit ? `data-drag="rt" data-di="${i}" data-a="tplEx" data-id="${exId}"` : `data-a="openEx" data-id="${exId}"`} style="cursor:pointer">${thumb(e)}<div class="grow"><div class="t ell">${esc(e.name)}</div><div class="s">${p.sets} × ${p.min}–${p.max}${p.weight != null ? ` · ${fmtKg(p.weight)} kg` : ""}${edit && wuLabel(exId) ? ` · ${wuLabel(exId)}` : ""} ${st.kind === "up" ? `<span class="badge p">↑ ${fmtKg(nextWeight(p))} kg</span>` : ""}</div></div>${tail}${edit ? "" : IC.chev}</div>`;
   }).join("");
   h += row({ t: "Add exercises", a: "addToRoutine", cls: "link", lead: `<span class="ico" style="background:var(--green)">${IC.plus}</span>` });
   h += `</div><div class="secfoot">${edit ? "Tap an exercise to change its sets, reps, weight and warm-ups." : "Tap an exercise to set its sets, rep range and starting weight."} The coach uses the rep range to decide when you go heavier.</div></div>`;
@@ -1115,7 +1120,7 @@ SCR.settings = () => {
   h += `<div class="sechead"><span>Appearance</span></div><div class="seg">${[["auto", "Automatic"], ["light", "Light"], ["dark", "Dark"]].map(([k, l]) => `<button class="${th === k ? "on" : ""}" data-a="setTheme" data-k="${k}">${l}</button>`).join("")}</div>
    ${colourSection(g)}`;
   { const ord = tabOrder(), vis = ord.filter(tabShown).length;
-    h += `<div class="sechead"><span>Tab bar</span></div><div class="sec"><div class="group">${ord.map((k, i) => `<div class="row ${tabShown(k) ? "" : "dimrow"}"><div class="grow"><input class="inl" style="text-align:left;width:100%;color:var(--text)" data-c="tabName" data-k="${k}" value="${esc(tabName(k))}" placeholder="${esc(TABS.find(x => x[0] === k)[1])}" maxlength="14"></div><button class="navbtn tight" data-a="tabMove" data-k="${k}" data-dir="-1" ${i ? "" : 'style="opacity:.25"'}>${IC.up}</button><button class="navbtn tight" data-a="tabMove" data-k="${k}" data-dir="1" ${i < ord.length - 1 ? "" : 'style="opacity:.25"'}>${IC.down}</button>${sw(tabShown(k), "tabToggle", { k }, tabShown(k) && vis <= 1)}</div>`).join("")}</div><div class="secfoot">Tap a name to rename it. At least one tab stays on. If you hide Summary, Settings moves to a ⚙︎ button at the top of your first tab.</div></div>`; }
+    h += `<div class="sechead"><span>Tab bar</span></div><div class="sec"><div class="group">${ord.map((k, i) => `<div class="row ${tabShown(k) ? "" : "dimrow"}" data-drag="tab" data-di="${i}"><span class="grip" data-grip>≡</span><div class="grow"><input class="inl" style="text-align:left;width:100%;color:var(--text)" data-c="tabName" data-k="${k}" value="${esc(tabName(k))}" placeholder="${esc(TABS.find(x => x[0] === k)[1])}" maxlength="14"></div>${sw(tabShown(k), "tabToggle", { k }, tabShown(k) && vis <= 1)}</div>`).join("")}</div><div class="secfoot">Tap a name to rename it, hold ≡ and drag to reorder. At least one tab stays on. If you hide Summary, Settings moves to a ⚙︎ button at the top of your first tab.</div></div>`; }
   h += `<div class="sechead"><span>Rest timer</span></div><div class="sec"><div class="group">${row({ t: "Adapt rest to effort", s: "+30 s after a failure set or 0 reps left, −15 s with 3+ left", tail: `<button class="switch ${g.smartRest !== false ? "on" : ""}" data-a="toggleSmartRest"><i></i></button>` })}${row({ t: "Apply recommended rest times", s: "3:00 heavy · 2:00 compound · 1:15 isolation · 1:00 core", a: "reapplyRest", cls: "link" })}</div><div class="secfoot">Drop sets start straight away with no rest. You can still change any exercise's rest in its template.</div></div>`;
   h += `<div class="sechead"><span>Notifications</span></div><div class="sec"><div class="group">${row({ t: "Rest timer alerts", s: np === "granted" ? "Allowed" : np === "denied" ? "Blocked — allow in iPhone Settings → Notifications → Coach" : np === "unsupported" ? "Add Coach to your Home Screen to use these" : "You'll be asked the first time a rest starts", tail: `<button class="switch ${g.restNotif !== false ? "on" : ""}" data-a="toggleRestNotif"><i></i></button>` })}</div><div class="secfoot">Pops up when a rest ends while you're in another app. iPhone pauses web apps soon after the screen locks, so with a locked phone the alert can come late — the beep and voice play as soon as you open Coach. For training-day alerts, use Weekly plan → Add reminders to Calendar.</div></div>`;
   h += `<div class="sechead"><span>Profile & goals</span></div><div class="sec"><div class="group">
@@ -1271,7 +1276,7 @@ function wkHTML() {
   a.exercises.forEach((ae, ei) => {
     const e = EX(ae.exId), p = P(ae.exId);
     const ssi = ssInfo(a.exercises, ei);
-    h += `<div class="excard" data-e="${ei}" ${ssi ? `style="box-shadow:inset 4px 0 0 ${ssi.color}"` : ""}>${ssi ? `<div class="sslabel" style="color:${ssi.color}">${ssi.label}${ssi.last ? " · rest after this one" : " · go straight to the next"}</div>` : ""}<div class="exhead">${thumb(e)}<button class="n" style="text-align:left" data-a="exInfo" data-id="${esc(e.id)}"><div class="ell">${esc(e.name)}</div><div class="tgt">${kindOf(e.id) === "cardio" ? "minutes & distance" : kindOf(e.id) === "time" ? `${p.sets} holds · rest ${fmtDur(Math.min(p.rest, 60) * 1000)}` : `${p.sets} × ${p.min}–${p.max} reps · rest ${fmtDur(p.rest * 1000)}`}${S.exNotes[e.id] ? " · 📝" : ""}</div></button><button class="more" data-a="exMenu" data-e="${ei}">${IC.more}</button></div>`;
+    h += `<div class="excard" data-drag="wk" data-di="${ei}" data-e="${ei}" ${ssi ? `style="box-shadow:inset 4px 0 0 ${ssi.color}"` : ""}>${ssi ? `<div class="sslabel" style="color:${ssi.color}">${ssi.label}${ssi.last ? " · rest after this one" : " · go straight to the next"}</div>` : ""}<div class="exhead">${thumb(e)}<button class="n" style="text-align:left" data-a="exInfo" data-id="${esc(e.id)}"><div class="ell">${esc(e.name)}</div><div class="tgt">${kindOf(e.id) === "cardio" ? "minutes & distance" : kindOf(e.id) === "time" ? `${p.sets} holds · rest ${fmtDur(Math.min(p.rest, 60) * 1000)}` : `${p.sets} × ${p.min}–${p.max} reps · rest ${fmtDur(p.rest * 1000)}`}${S.exNotes[e.id] ? " · 📝" : ""}</div></button><button class="more" data-a="exMenu" data-e="${ei}">${IC.more}</button></div>`;
     h += wLogChip(ae) + coachBanner(ae, ei) + setsTable(ae, ei) + plateLine(ae, ei) + feelLine(ae, ei);
     h += `<button class="addset" data-a="addSet" data-e="${ei}">+ Add set</button><input class="exnote" data-i="aeNote" data-e="${ei}" value="${esc(ae.note)}" placeholder="${S.exNotes[e.id] ? "📝 " + esc(S.exNotes[e.id]).slice(0, 60) : "Add a note…"}"></div>`;
   });
