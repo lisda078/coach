@@ -1867,8 +1867,8 @@ function etaText(big) {
   const end = Date.now() + (leftSecs * pace + restLeft) * 1000 + cardioLeft * 60000;
   // a small side chip: how today compares with the plan (only once there's enough to judge)
   const diff = doneN >= 3 ? Math.round((el - planned) / 60) : null;
-  if (!big) return `finish ~${hhmm(end)}${diff > 3 ? ` · ${diff} min slower` : ""}`;
-  return `Expected finish ${hhmm(end)}${diff == null ? "" : Math.abs(diff) <= 3 ? " · on time" : diff > 0 ? ` · ${diff} min slower` : ` · ${-diff} min faster`}`;
+  if (!big) return `finish ~${hhmm(end)}${diff > 3 ? " · slower than usual" : ""}`;
+  return `Expected finish ${hhmm(end)}${diff == null ? "" : Math.abs(diff) <= 3 ? " · on time" : diff > 0 ? " · slower than usual" : " · faster than usual"}`;
 }
 
 /* ---- Focus mode: one big set at a time ---- */
