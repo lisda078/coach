@@ -2583,7 +2583,9 @@ const A = {
   async exMenu(d) {
     const i = +d.e, ae = S.active.exercises[i];
     const hasW = ae.sets.some(s => s.wu), wk = (ae.sets.find(s => isW(s) && !s.done) || ae.sets.filter(isW).pop() || {}).w;
-    const k0 = await actionSheet(EX(ae.exId).name, [{ t: "Demo & how-to" }, { t: "Remove last set" }, { t: hasW ? "Remove warm-up sets" : "Add warm-up sets" }, { t: "Plate calculator" }, { t: "Replace with another exercise / machine" }, { t: ae.ss ? "Remove from superset" : i < S.active.exercises.length - 1 ? "Superset with next exercise" : "Superset (needs an exercise below)" }, { t: "Machine weights" }, { t: "Remove exercise", d: true }]); const k = k0 >= 2 ? k0 + 2 : k0; // "Move up/down" left the menu — exercises are reordered by holding and dragging
+    // old numbers kept for the handlers below: 0 demo, 4 warm-ups, 5 plates, 6 replace, 7 superset (only to leave one), 8 weights, 9 remove
+    const opts = [[0, "Demo & how-to"], [4, hasW ? "Remove warm-up sets" : "Add warm-up sets"], [5, "Plate calculator"], [6, "Replace with another exercise / machine"], ...(ae.ss ? [[7, "Remove from superset"]] : []), [8, "Machine weights"], [9, "Remove exercise", true]];
+    const k0 = await actionSheet(EX(ae.exId).name, opts.map(([, t, d]) => ({ t, ...(d ? { d } : {}) }))); const k = k0 == null || k0 < 0 || !opts[k0] ? -1 : opts[k0][0];
     const L = S.active.exercises;
     if (k === 8 && S.prog[ae.exId] && (S.prog[ae.exId].wMode || S.prog[ae.exId].wList)) { wLogReview(ae.exId, [], ""); return; }
     if (k === 8) { const c = await actionSheet(`${EX(ae.exId).name} · weights`, [{ t: "Plate-loaded — use my plates" }, { t: "Uses dumbbells" }, { t: "Weight stack — photo" }, { t: "Type them in" }]); if (c === 0) wLogReview(ae.exId, [], "", false, "plates"); if (c === 1) wLogReview(ae.exId, [], "", false, "db"); if (c === 2) wLogStart(ae.exId); if (c === 3) wLogReview(ae.exId, [], "", false, "list"); return; }
