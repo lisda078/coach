@@ -2335,6 +2335,8 @@ const A = {
   async planDay(d) { const opts = [...S.routines.map(r => ({ t: r.name })), { t: "Rest day" }]; const k = await actionSheet(DAYNAMES[+d.day], opts); if (k < 0) return; S.plan = S.plan || {}; if (k === S.routines.length) delete S.plan[d.day]; else S.plan[d.day] = S.routines[k].id; save(); rerender(); },
   swapPick: d => doSwap(topSheet(), d.id),
   swapAiName: () => swapAi(topSheet()),
+  swapIdeas: () => swapIdeas(topSheet()),
+  swapIdea: d => { const sh = topSheet(), x = sh.st.ideas[+d.k], ex = [...LIB.values()].find(e => norm(e.name) === norm(x.name)); if (ex) return doSwap(sh, ex.id); swapAi(sh, null, x); },
   swapAiPhoto: () => { const sh = topSheet(); pickPhoto(async f => { try { swapAi(sh, await fileToJpeg(f)); } catch (e) { toast("Couldn't read that photo"); } }); },
   setFeel: d => { const ae = S.active.exercises[+d.e]; ae.feel = ae.feel === d.k ? null : d.k; save(); wkSheet.refresh(); },
   deloadStart: () => { S.deload = { ...(S.deload || {}), until: addDays(dkey(), 6), last: dkey(), snooze: null }; save(); rerender(); toast("Lighter week started"); },
@@ -3189,17 +3191,48 @@ function ssInfo(L, i) {
 // Replace an exercise during a workout: search everything, or let the AI find it from a name or a photo of the machine.
 // The new exercise is added to your library, gets a starting weight estimated from the old one, and can replace it in your plan.
 const EQUIPS = ["Barbell", "Dumbbell", "Machine", "Cable", "Bodyweight", "EZ Bar", "Kettlebell", "Bands", "Other"];
+// movement patterns: what can stand in for what when a machine is busy
+const PATTERNS = [
+  ["fly", /fly|flye|crossover|pec deck|butterfly/], ["incline", /incline/], ["dip", /dip/], ["pushup", /push[- ]?up/],
+  ["hpress", /bench press|chest press|floor press|press machine|smith.*press(?!.*(shoulder|overhead))/], ["vpress", /overhead|shoulder press|military|arnold|push press/],
+  ["lateral", /lateral raise|side raise|upright row/], ["rear", /rear delt|reverse fly|face pull/], ["front", /front raise/],
+  ["pulldown", /pull[- ]?down|pull[- ]?up|chin[- ]?up|lat /], ["row", /row/], ["pullover", /pullover|straight[- ]arm/], ["shrug", /shrug/],
+  ["curl", /curl(?!.*leg)(?!.*hamstring)/], ["tri", /pushdown|push[- ]down|tricep|skull|french press|kickback(?!.*glute)|close[- ]grip (bench|press)/],
+  ["squat", /squat|leg press|hack/], ["lunge", /lunge|split squat|step[- ]up/], ["hinge", /deadlift|rdl|good morning|back extension|hyperextension/],
+  ["hipthrust", /hip thrust|glute bridge/], ["abduct", /abduct|glute kickback|kickback.*glute/], ["adduct", /adduct/],
+  ["legcurl", /leg curl|hamstring curl|nordic/], ["legext", /leg extension/], ["calf", /calf/],
+  ["crunch", /crunch|sit[- ]?up|ab |abs|leg raise|knee raise|plank|rollout|wood ?chop|russian/],
+];
+const patOf = e => { const n = (e.name || "").toLowerCase(); const hits = PATTERNS.filter(([, re]) => re.test(n)).map(([k]) => k); return hits.length ? hits : ["other"]; };
+function swapScore(cur, e) {
+  const a = patOf(cur), b = patOf(e); let sc = 0;
+  if (a.some(x => x !== "other" && b.includes(x)) && e.muscle === cur.muscle && a.includes("rear") === b.includes("rear")) sc += 3;
+  if (a.includes("incline") !== b.includes("incline") && (a.includes("hpress") || a.includes("fly"))) sc -= 1;
+  if (e.muscle === cur.muscle) sc += 1;
+  if (e.equipment !== cur.equipment) sc += .5; // the busy machine probably isn't free either
+  if (S.prog[e.id] && S.prog[e.id].weight != null) sc += 1; // you already know it
+  if (e.custom) sc += .5;
+  return sc;
+}
+function swapWhy(cur, e) { const eq = e.equipment === cur.equipment ? "same equipment" : `${cur.equipment.toLowerCase()} → ${e.equipment.toLowerCase()}`; return S.prog[e.id] && S.prog[e.id].weight != null ? `you've done it · ${eq}` : eq; }
 function swapSheet(i) {
   const cur = EX(S.active.exercises[i].exId);
   const st = { q: "", busy: "", err: "" };
   const list = () => {
     const q = norm(st.q);
-    const all = [...LIB.values()].filter(e => e.id !== cur.id && (q ? norm(e.name + " " + e.equipment + " " + e.muscle).includes(q) : e.muscle === cur.muscle));
-    all.sort((a, b) => (b.custom ? 1 : 0) - (a.custom ? 1 : 0) || (a.id.startsWith("b:") ? 0 : 1) - (b.id.startsWith("b:") ? 0 : 1) || a.name.localeCompare(b.name));
-    const rows = all.slice(0, 60).map(e => `<button class="row ind" data-a="swapPick" data-id="${esc(e.id)}">${thumb(e)}<div class="grow"><div class="t ell">${esc(e.name)}</div><div class="s">${esc(e.muscle)} · ${esc(e.equipment)}${S.prog[e.id] && S.prog[e.id].weight != null ? ` · last ${fmtKg(S.prog[e.id].weight)} kg` : ""}</div></div>${IC.chev}</button>`).join("");
+    const rowOf = (e, why) => `<button class="row ind" data-a="swapPick" data-id="${esc(e.id)}">${thumb(e)}<div class="grow"><div class="t ell">${esc(e.name)}</div><div class="s">${why ? esc(why) : esc(e.equipment)}${S.prog[e.id] && S.prog[e.id].weight != null ? ` · last ${fmtKg(S.prog[e.id].weight)} kg` : ""}</div></div>${IC.chev}</button>`;
     const ai = st.q.trim() ? row({ t: `✨ Find “${esc(st.q.trim())}” with AI`, s: "Not in the list? The AI looks it up and adds it to your machines", a: "swapAiName", cls: "link" }) : "";
-    return `${q ? "" : `<div class="sechead"><span>Same muscle · ${esc(cur.muscle)}</span></div>`}<div class="sec"><div class="group">${rows || `<div class="empty">Nothing found in your ${LIB.size} exercises.</div>`}${ai}</div></div>`;
+    if (q) {
+      const all = [...LIB.values()].filter(e => e.id !== cur.id && norm(e.name + " " + e.equipment + " " + e.muscle).includes(q)).sort((a, b) => swapScore(cur, b) - swapScore(cur, a));
+      return `<div class="sec"><div class="group">${all.slice(0, 60).map(e => rowOf(e, e.muscle)).join("") || `<div class="empty">Nothing found in your exercises.</div>`}${ai}</div></div>`;
+    }
+    const ranked = [...LIB.values()].filter(e => e.id !== cur.id).map(e => ({ e, sc: swapScore(cur, e) })).filter(x => x.sc >= 3).sort((a, b) => b.sc - a.sc);
+    const sug = ranked.slice(0, 6), rest = [...LIB.values()].filter(e => e.id !== cur.id && e.muscle === cur.muscle && !sug.some(x => x.e === e)).sort((a, b) => swapScore(cur, b) - swapScore(cur, a));
+    const ideas = (st.ideas || []).filter(x => !sug.some(y => norm(y.e.name) === norm(x.name))).map((x, k) => `<button class="row ind" data-a="swapIdea" data-k="${k}"><div class="grow"><div class="t ell">✨ ${esc(x.name)}</div><div class="s">${esc(x.why || x.equipment || "")}</div></div>${IC.chev}</button>`).join("");
+    return `<div class="sechead"><span>Suggested — same movement</span></div><div class="sec"><div class="group">${sug.map(x => rowOf(x.e, swapWhy(cur, x.e))).join("")}${ideas}${st.ideas ? "" : row({ t: st.thinking ? "Asking the coach…" : "✨ More ideas from the AI coach", s: st.thinking ? "" : "Other machines and exercises that do the same job", a: st.thinking ? "" : "swapIdeas", cls: "link" })}</div><div class="secfoot">Works the same muscles the same way, so you keep your progress.</div></div>`
+      + `<div class="sechead"><span>Other ${esc(cur.muscle.toLowerCase())} exercises</span></div><div class="sec"><div class="group">${rest.slice(0, 40).map(e => rowOf(e)).join("") || `<div class="empty">None in your list.</div>`}</div></div>`;
   };
+
   const sh = openSheet(() => `<div class="grab"></div><div class="sheethead"><button class="navbtn" data-a="closeSheet">Cancel</button><div class="ttl">Replace exercise</div><span style="width:60px"></span></div>
    <div class="px muted mb16" style="font-size:15px">Instead of <b>${esc(cur.name)}</b>. You get a starting weight worked out from it.</div>
    <div class="search">${IC.search}<input data-i="swapSearch" placeholder="Search or type the machine's name" value="${esc(st.q)}" autocomplete="off" ${st.busy ? "disabled" : ""}></div>
@@ -3212,12 +3245,22 @@ const MACHINE_PROMPT = (cur, w, hint) => `You are a strength coach and gym equip
 The person is replacing "${cur.name}" (${cur.equipment}, ${cur.muscle})${w ? `, which they do with ${w} kg${cur.equipment === "Dumbbell" ? " per dumbbell" : ""}` : ""}.
 Identify the exercise/machine as precisely as you can (brand and model if visible, e.g. "Hammer Strength plate-loaded seated calf raise"). Reply with JSON only, no other text:
 {"name":"short clear exercise name","muscle":"one of ${MUSCLES.slice(1).join(", ")}","equipment":"one of ${EQUIPS.join(", ")}","kind":"w (weight x reps) | bw (bodyweight reps) | time | cardio","plateLoaded":true/false,"perHand":true/false (weight entered per dumbbell or per handle),"start":number (suggested starting weight in kg on the NEW exercise for the same reps, considering lever/machine differences and that a plate-loaded machine total = plates only),"why":"one short sentence on how you estimated it","cues":["3 to 5 short how-to steps"],"confidence":"high|medium|low"}`;
-async function swapAi(sh, img) {
+async function swapIdeas(sh) {
+  const st = sh.st, cur = EX(S.active.exercises[sh.swapI].exId); st.thinking = true; sh.refresh();
+  try {
+    const out = await analyzeText(`You are a strength coach. In a normal commercial gym, "${cur.name}" (${cur.equipment}, ${cur.muscle}) is busy. Suggest the 5 best replacements that train the same muscles with the same movement, using different equipment where possible (machines, cables, dumbbells, barbell, bodyweight). Reply with JSON only: {"items":[{"name":"short exercise name","muscle":"one of ${MUSCLES.slice(1).join(", ")}","equipment":"one of ${EQUIPS.join(", ")}","why":"max 8 words"}]}`);
+    st.ideas = (out.items || []).filter(x => x && x.name).slice(0, 5);
+  } catch (e) { st.err = e.message === "NOKEY" ? "Add your AI key in Settings to get AI ideas." : "Couldn't get ideas: " + e.message; }
+  st.thinking = false; sh.refresh();
+}
+async function swapAi(sh, img, ready) {
   const st = sh.st, cur = EX(S.active.exercises[sh.swapI].exId), w = curWeight(sh.swapI);
+  if (ready) st.q = ready.name;
   st.busy = img ? "Looking at the machine…" : `Looking up “${st.q.trim()}”…`; st.err = ""; sh.refresh();
   try {
     const hint = img ? "Look at the photo of a gym machine or exercise set-up (labels, brand and the instruction pictogram help)." : `They call the new exercise/machine: "${st.q.trim().replace(/"/g, "'")}".`;
     const out = img ? await analyzeFood(img, MACHINE_PROMPT(cur, w, hint)) : await analyzeText(MACHINE_PROMPT(cur, w, hint));
+    if (ready) st.q = "";
     if (!out || !out.name) throw new Error("the AI couldn't tell");
     const muscle = MUSCLES.includes(out.muscle) ? out.muscle : cur.muscle, equipment = EQUIPS.includes(out.equipment) ? out.equipment : "Machine";
     let c = S.custom.find(x => norm(x.name) === norm(out.name));
