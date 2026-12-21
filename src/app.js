@@ -3806,6 +3806,12 @@ const I = {
     const ae = S.active.exercises[+el.dataset.e], si = +el.dataset.s, s = ae.sets[si], old = String(s.w ?? ""), nv = el.value.replace(",", ".");
     s.w = nv;
     if (!s.wu && !s.done) ae.sets.forEach((x, i) => { if (i > si && !x.done && !x.wu && x.t !== "drop" && String(x.w ?? "") === old) { x.w = nv; const inp = document.querySelector(`input[data-i="setW"][data-e="${el.dataset.e}"][data-s="${i}"]`); if (inp) inp.value = nv; } });
+    // the warm-ups (if none done yet) follow the first working set's weight
+    if (!s.wu && si === ae.sets.findIndex(isW) && +nv > 0 && !ae.sets.some(x => x.wu && x.done)) {
+      // keep each warm-up at the same share of the working weight (e.g. 50 % and 75 %)
+      const base = +ae.wuBase || +old; if (base > 0) { ae.wuBase = +nv;
+        ae.sets.forEach((x, k) => { if (!x.wu || !(+x.w > 0)) return; if (x.wuPct == null) x.wuPct = +x.w / base; x.w = String(roundStep(x.wuPct * +nv, ae.exId)); const inp = document.querySelector(`input[data-i="setW"][data-e="${el.dataset.e}"][data-s="${k}"]`); if (inp) inp.value = x.w; }); }
+    }
     save();
   },
   setMin: el => { S.active.exercises[+el.dataset.e].sets[+el.dataset.s].min = el.value.replace(",", "."); save(); treadKcalRefresh(+el.dataset.e); },
