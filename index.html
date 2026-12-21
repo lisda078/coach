@@ -594,7 +594,7 @@ body:not(.in-sheet) .rest{bottom:calc(66px + var(--safe-b))}
 </style></head><body>
 <div id="app"><div class="view" id="v-gym"></div><div class="view hidden" id="v-food"></div><div class="view hidden" id="v-sum"></div></div>
 <nav class="tabbar"><button class="on" data-t="gym"><svg viewBox="0 0 28 26" fill="currentColor"><rect x="1" y="9" width="3" height="8" rx="1.2"/><rect x="4.5" y="5.5" width="4" height="15" rx="1.6"/><rect x="8.5" y="11.5" width="11" height="3" rx="1"/><rect x="19.5" y="5.5" width="4" height="15" rx="1.6"/><rect x="24" y="9" width="3" height="8" rx="1.2"/></svg>Gym</button><button data-t="food"><svg viewBox="0 0 28 26" fill="currentColor"><path d="M8 2c.6 0 1 .4 1 1v6c0 .6.4 1 1 1V3c0-.6.4-1 1-1s1 .4 1 1v7c.6 0 1-.4 1-1V3c0-.6.4-1 1-1s1 .4 1 1v6.5c0 2-1.4 3.6-3.3 4l.3 9.5c0 .9-.7 1.5-1.5 1.5S9.5 24 9.5 23.1l.3-9.6C8 13 6.8 11.4 6.8 9.5V3c0-.6.6-1 1.2-1z"/><path d="M20.5 2C22.6 2 24 5.4 24 9.4c0 2.4-1 4-2.3 4.7l.3 9c0 .9-.7 1.5-1.5 1.5s-1.5-.6-1.5-1.5L19.3 2.8c0-.5.6-.8 1.2-.8z"/></svg>Food</button><button data-t="sum"><svg viewBox="0 0 28 26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="14" cy="13" r="10.5"/><circle cx="14" cy="13" r="6.2"/><circle cx="14" cy="13" r="2" fill="currentColor"/></svg>Summary</button></nav>
-<script>const BUILD = "1797852903";
+<script>const BUILD = "1797856903";
 // Built-in exercise library (works offline). The full 800+ library with photos loads on top when online.
 // [name, muscle group, equipment, free-exercise-db id (for photos), cue1|cue2|cue3, default increment kg]
 const BUILTIN = [
@@ -1917,6 +1917,7 @@ function coachBanner(ae, ei) {
   if (c.kind === "cardio") return "";
   if (c.kind === "time") return c.best ? `<div class="coach blue"><span class="cicon">${IC.clock}</span><div class="cbody">Last time your best hold was <b>${c.best} s</b>. Go for ${c.best + 5} s.</div></div>` : "";
   if (c.kind === "new" && kindOf(ae.exId) === "bw") return `<div class="coach blue"><span class="cicon">${IC.spark}</span><div class="cbody">Start with your bodyweight. Type extra kg if you use a belt, or a minus number for an assisted machine or band (e.g. <b>-10</b>).</div></div>`;
+  if (c.kind === "swap") return `<div class="coach blue"><span class="cicon">${IC.bolt}</span><div class="cbody"><b>New exercise — start at ${LD(ae.exId, c.w)}.</b> ${esc(c.why || "")} Do the first set, then adjust: too easy → go up, can't reach the reps → go down.</div></div>`;
   if (c.kind === "deloadweek") return `<div class="coach orange"><span class="cicon">${IC.bolt}</span><div class="cbody"><b>Lighter ${c.day ? "day" : "week"}:</b> ${LD(ae.exId, c.w)} instead of ${LD(ae.exId, p.weight)}. Smooth, controlled reps — no grinding.</div></div>`;
   if (c.kind === "declined") return `<div class="coach blue"><span class="cicon">${IC.spark}</span><div class="cbody">Staying at ${LD(ae.exId, p.weight)} today. The jump to ${LD(ae.exId, nextWeight(p))} waits for you next time.</div></div>`;
   if (c.kind === "stall") return `<div class="coach orange"><span class="cicon">${IC.spark}</span><div class="cbody"><b>Plateau spotted.</b> A lighter session at ${LD(ae.exId, r1(c.w * .9))} can help you bounce back.<div class="cact"><button data-a="coachDeload" data-e="${ei}">Go lighter today</button><button class="ghost" data-a="coachDismiss" data-e="${ei}">Push on</button></div></div></div>`;
@@ -2953,7 +2954,9 @@ const A = {
   storyShare: () => { clearInterval(storyT); const sh = topSheet(); const y = yearData(sh.year); const c = yearCard(y), url = c.toDataURL("image/png"); const canShare = !!(navigator.canShare && navigator.share); const s2 = openSheet(() => `<div class="grab"></div><div class="sheethead"><span style="width:60px"></span><div class="ttl">Your ${y.year}</div><button class="navbtn bold" data-a="closeSheet">Done</button></div><div class="sec"><img src="${url}" alt="Year summary picture" style="width:100%;border-radius:16px;display:block"></div>${canShare ? `<div class="sec"><button class="btn" data-a="shareCard">Share or save</button></div>` : ""}<div class="secfoot center">${canShare ? "Or p" : "P"}ress and hold the picture to save it to Photos.</div>`); s2.canvas = c; s2.w = { name: `My ${y.year} in the gym` }; },
   openPlan: () => push("plan"),
   async planDay(d) { const opts = [...S.routines.map(r => ({ t: r.name })), { t: "Rest day" }]; const k = await actionSheet(DAYNAMES[+d.day], opts); if (k < 0) return; S.plan = S.plan || {}; if (k === S.routines.length) delete S.plan[d.day]; else S.plan[d.day] = S.routines[k].id; save(); rerender(); },
-  swapPick: d => { const sh = topSheet(), i = sh.swapI, L = S.active.exercises, old = L[i]; const nw = makeActiveExercise(d.id, { sets: old.sets }); if (old.ss) nw.ss = old.ss; L[i] = nw; save(); closeSheet(sh); wkSheet && wkSheet.refresh(); toast(`Swapped to ${EX(d.id).name}`); },
+  swapPick: d => doSwap(topSheet(), d.id),
+  swapAiName: () => swapAi(topSheet()),
+  swapAiPhoto: () => { const sh = topSheet(); pickPhoto(async f => { try { swapAi(sh, await fileToJpeg(f)); } catch (e) { toast("Couldn't read that photo"); } }); },
   setFeel: d => { const ae = S.active.exercises[+d.e]; ae.feel = ae.feel === d.k ? null : d.k; save(); wkSheet.refresh(); },
   deloadStart: () => { S.deload = { ...(S.deload || {}), until: addDays(dkey(), 6), last: dkey(), snooze: null }; save(); rerender(); toast("Lighter week started"); },
   deloadEnd: () => { S.deload = { ...(S.deload || {}), until: addDays(dkey(), -1) }; save(); rerender(); },
@@ -3236,7 +3239,7 @@ const A = {
   async exMenu(d) {
     const i = +d.e, ae = S.active.exercises[i];
     const hasW = ae.sets.some(s => s.wu), wk = (ae.sets.find(s => isW(s) && !s.done) || ae.sets.filter(isW).pop() || {}).w;
-    const k = await actionSheet(EX(ae.exId).name, [{ t: "Demo & how-to" }, { t: "Remove last set" }, { t: "Move up" }, { t: "Move down" }, { t: hasW ? "Remove warm-up sets" : "Add warm-up sets" }, { t: "Plate calculator" }, { t: "Swap exercise (machine busy?)" }, { t: ae.ss ? "Remove from superset" : i < S.active.exercises.length - 1 ? "Superset with next exercise" : "Superset (needs an exercise below)" }, { t: "Machine weights" }, { t: "Remove exercise", d: true }]);
+    const k = await actionSheet(EX(ae.exId).name, [{ t: "Demo & how-to" }, { t: "Remove last set" }, { t: "Move up" }, { t: "Move down" }, { t: hasW ? "Remove warm-up sets" : "Add warm-up sets" }, { t: "Plate calculator" }, { t: "Replace with another exercise / machine" }, { t: ae.ss ? "Remove from superset" : i < S.active.exercises.length - 1 ? "Superset with next exercise" : "Superset (needs an exercise below)" }, { t: "Machine weights" }, { t: "Remove exercise", d: true }]);
     const L = S.active.exercises;
     if (k === 8 && S.prog[ae.exId] && (S.prog[ae.exId].wMode || S.prog[ae.exId].wList)) { wLogReview(ae.exId, [], ""); return; }
     if (k === 8) { const c = await actionSheet(`${EX(ae.exId).name} · weights`, [{ t: "Plate-loaded — use my plates" }, { t: "Uses dumbbells" }, { t: "Weight stack — photo" }, { t: "Type them in" }]); if (c === 0) wLogReview(ae.exId, [], "", false, "plates"); if (c === 1) wLogReview(ae.exId, [], "", false, "db"); if (c === 2) wLogStart(ae.exId); if (c === 3) wLogReview(ae.exId, [], "", false, "list"); return; }
@@ -3801,14 +3804,74 @@ function ssInfo(L, i) {
 }
 
 /* ============ swap exercise ============ */
+// Replace an exercise during a workout: search everything, or let the AI find it from a name or a photo of the machine.
+// The new exercise is added to your library, gets a starting weight estimated from the old one, and can replace it in your plan.
+const EQUIPS = ["Barbell", "Dumbbell", "Machine", "Cable", "Bodyweight", "EZ Bar", "Kettlebell", "Bands", "Other"];
 function swapSheet(i) {
   const cur = EX(S.active.exercises[i].exId);
-  const alts = [...LIB.values()].filter(e => e.muscle === cur.muscle && e.id !== cur.id)
-    .sort((a, b) => (b.custom ? 1 : 0) - (a.custom ? 1 : 0) || (a.id.startsWith("b:") ? 0 : 1) - (b.id.startsWith("b:") ? 0 : 1) || (a.equipment === cur.equipment ? 1 : 0) - (b.equipment === cur.equipment ? 1 : 0) || a.name.localeCompare(b.name)).slice(0, 40);
-  const sh = openSheet(() => `<div class="grab"></div><div class="sheethead"><button class="navbtn" data-a="closeSheet">Cancel</button><div class="ttl">Swap exercise</div><span style="width:60px"></span></div><div class="px muted mb16" style="font-size:15px">Instead of ${esc(cur.name)} — same muscle (${esc(cur.muscle)}). Each exercise keeps its own progress.</div><div class="sec"><div class="group">${alts.map(e => `<button class="row ind" data-a="swapPick" data-id="${esc(e.id)}">${thumb(e)}<div class="grow"><div class="t ell">${esc(e.name)}</div><div class="s">${esc(e.equipment)}${S.prog[e.id] && S.prog[e.id].weight != null ? ` · last ${fmtKg(S.prog[e.id].weight)} kg` : ""}</div></div>${IC.chev}</button>`).join("") || `<div class="empty">No alternatives found.</div>`}</div></div>`);
-  sh.swapI = i;
+  const st = { q: "", busy: "", err: "" };
+  const list = () => {
+    const q = norm(st.q);
+    const all = [...LIB.values()].filter(e => e.id !== cur.id && (q ? norm(e.name + " " + e.equipment + " " + e.muscle).includes(q) : e.muscle === cur.muscle));
+    all.sort((a, b) => (b.custom ? 1 : 0) - (a.custom ? 1 : 0) || (a.id.startsWith("b:") ? 0 : 1) - (b.id.startsWith("b:") ? 0 : 1) || a.name.localeCompare(b.name));
+    const rows = all.slice(0, 60).map(e => `<button class="row ind" data-a="swapPick" data-id="${esc(e.id)}">${thumb(e)}<div class="grow"><div class="t ell">${esc(e.name)}</div><div class="s">${esc(e.muscle)} · ${esc(e.equipment)}${S.prog[e.id] && S.prog[e.id].weight != null ? ` · last ${fmtKg(S.prog[e.id].weight)} kg` : ""}</div></div>${IC.chev}</button>`).join("");
+    const ai = st.q.trim() ? row({ t: `✨ Find “${esc(st.q.trim())}” with AI`, s: "Not in the list? The AI looks it up and adds it to your machines", a: "swapAiName", cls: "link" }) : "";
+    return `${q ? "" : `<div class="sechead"><span>Same muscle · ${esc(cur.muscle)}</span></div>`}<div class="sec"><div class="group">${rows || `<div class="empty">Nothing found in your ${LIB.size} exercises.</div>`}${ai}</div></div>`;
+  };
+  const sh = openSheet(() => `<div class="grab"></div><div class="sheethead"><button class="navbtn" data-a="closeSheet">Cancel</button><div class="ttl">Replace exercise</div><span style="width:60px"></span></div>
+   <div class="px muted mb16" style="font-size:15px">Instead of <b>${esc(cur.name)}</b>. You get a starting weight worked out from it.</div>
+   <div class="search">${IC.search}<input data-i="swapSearch" placeholder="Search or type the machine's name" value="${esc(st.q)}" autocomplete="off" ${st.busy ? "disabled" : ""}></div>
+   <div class="sec"><div class="group">${row({ t: "📷 Take a photo of the machine", s: "The AI recognises it and adds it", a: "swapAiPhoto", cls: "link" })}</div></div>
+   ${st.busy ? `<div class="sec"><div class="card center muted" style="font-size:15px">${esc(st.busy)}</div></div>` : ""}${st.err ? `<div class="sec"><div class="card muted" style="font-size:15px">${esc(st.err)}</div></div>` : ""}
+   <div id="swapl">${list()}</div>`);
+  sh.swapI = i; sh.st = st; sh.list = list;
 }
-
+const MACHINE_PROMPT = (cur, w, hint) => `You are a strength coach and gym equipment expert. ${hint}
+The person is replacing "${cur.name}" (${cur.equipment}, ${cur.muscle})${w ? `, which they do with ${w} kg${cur.equipment === "Dumbbell" ? " per dumbbell" : ""}` : ""}.
+Identify the exercise/machine as precisely as you can (brand and model if visible, e.g. "Hammer Strength plate-loaded seated calf raise"). Reply with JSON only, no other text:
+{"name":"short clear exercise name","muscle":"one of ${MUSCLES.slice(1).join(", ")}","equipment":"one of ${EQUIPS.join(", ")}","kind":"w (weight x reps) | bw (bodyweight reps) | time | cardio","plateLoaded":true/false,"perHand":true/false (weight entered per dumbbell or per handle),"start":number (suggested starting weight in kg on the NEW exercise for the same reps, considering lever/machine differences and that a plate-loaded machine total = plates only),"why":"one short sentence on how you estimated it","cues":["3 to 5 short how-to steps"],"confidence":"high|medium|low"}`;
+async function swapAi(sh, img) {
+  const st = sh.st, cur = EX(S.active.exercises[sh.swapI].exId), w = curWeight(sh.swapI);
+  st.busy = img ? "Looking at the machine…" : `Looking up “${st.q.trim()}”…`; st.err = ""; sh.refresh();
+  try {
+    const hint = img ? "Look at the photo of a gym machine or exercise set-up (labels, brand and the instruction pictogram help)." : `They call the new exercise/machine: "${st.q.trim().replace(/"/g, "'")}".`;
+    const out = img ? await analyzeFood(img, MACHINE_PROMPT(cur, w, hint)) : await analyzeText(MACHINE_PROMPT(cur, w, hint));
+    if (!out || !out.name) throw new Error("the AI couldn't tell");
+    const muscle = MUSCLES.includes(out.muscle) ? out.muscle : cur.muscle, equipment = EQUIPS.includes(out.equipment) ? out.equipment : "Machine";
+    let c = S.custom.find(x => norm(x.name) === norm(out.name));
+    if (!c) { c = { id: "c:" + uid(), name: String(out.name).slice(0, 60), muscle, equipment, cues: (out.cues || []).slice(0, 6).map(String), kind: ["w", "bw", "time", "cardio"].includes(out.kind) ? out.kind : "w", inc: equipment === "Machine" ? 5 : 2.5 }; S.custom.push(c); LIB.set(c.id, { ...c, custom: true, images: [], instructions: [] }); }
+    if (out.plateLoaded) { const p = P(c.id); if (!p.wMode) p.wMode = "plates"; }
+    st.busy = ""; save();
+    const r = await alertBox({ title: `Found: ${c.name}`, msg: `${esc(c.muscle)} · ${esc(c.equipment)}${out.plateLoaded ? " · plate-loaded" : ""}<br>Added to your exercises.${out.confidence === "low" ? "<br><i>The AI isn't sure — check it's the right one.</i>" : ""}`, buttons: [{ t: "Cancel" }, { t: "Use it", b: true }] });
+    if (r.i !== 1) { sh.refresh(); return; }
+    await doSwap(sh, c.id, +out.start > 0 ? { w: +out.start, why: out.why } : null);
+  } catch (e) { st.busy = ""; st.err = e.message === "NOKEY" ? "Add your AI key in Settings to use this." : "Couldn't identify it: " + e.message + ". Try another photo (whole machine + its label) or type the name."; sh.refresh(); }
+}
+function curWeight(i) { const ae = S.active.exercises[i]; const s = ae.sets.filter(isW).find(x => +x.w > 0) || ae.sets.filter(isW).find(x => +x.phW > 0); return s ? +(s.w || s.phW) : (P(ae.exId).weight || 0); }
+// rough load ratios when there's no AI estimate (new ÷ old)
+function guessStart(oldId, newId, w) {
+  const o = EX(oldId), n = EX(newId); if (!(w > 0)) return null;
+  const tot = e => e.equipment === "Dumbbell" || e.equipment === "Kettlebell" ? 2 : 1; // dumbbells are entered per hand
+  let total = w * tot(o);
+  if (o.equipment !== n.equipment) total *= { Barbell: 1, Machine: 1.1, Cable: .8, Dumbbell: .8, "EZ Bar": .9, Kettlebell: .8 }[n.equipment] || 1;
+  return roundStep(total / tot(n), newId);
+}
+async function doSwap(sh, newId, est) {
+  const i = sh.swapI, L = S.active.exercises, old = L[i], oldW = curWeight(i);
+  const p = P(newId), fresh = p.weight == null && !lastSession(newId);
+  let start = null, why = "";
+  if (fresh && oldW > 0) { start = est && est.w ? roundStep(est.w, newId) : guessStart(old.exId, newId, oldW); why = est && est.why || `Estimated from your ${fmtKg(oldW)} kg on ${EX(old.exId).name}.`; if (start > 0) p.weight = start; }
+  const nw = makeActiveExercise(newId, { sets: old.sets.filter(s => !s.done) }); if (old.ss) nw.ss = old.ss;
+  if (start > 0) nw.coach = { kind: "swap", w: start, why };
+  L[i] = nw;
+  const inPlan = (S.routines || []).some(r => (r.items || []).some(x => (typeof x === "string" ? x : x && (x.exId || x.id)) === old.exId));
+  closeSheet(sh); save(); wkSheet && wkSheet.refresh();
+  if (inPlan) {
+    const k = await actionSheet(`Replace ${EX(old.exId).name} in your plan too?`, [{ t: `Yes — always do ${EX(newId).name}` }, { t: "Only today" }]);
+    if (k === 0) { (S.routines || []).forEach(r => { r.items = (r.items || []).map(x => typeof x === "string" ? (x === old.exId ? newId : x) : x && (x.exId || x.id) === old.exId ? { ...x, exId: newId, ...(x.id ? { id: newId } : {}) } : x); }); save(); }
+  }
+  toast(start > 0 ? `Start at ${fmtKg(start)} kg on ${EX(newId).name}` : `Swapped to ${EX(newId).name}`);
+}
 /* ============ set feel ============ */
 function feelLine(ae, ei) {
   const ws = ae.sets.filter(isW); if (!ws.length || !ws.every(s => s.done) || ae.deload) return "";
@@ -4379,6 +4442,7 @@ function tourShow() {
 /* ============ INPUTS ============ */
 const I = {
   mySearch: el => { myQ = el.value; const l = $("#mylist"); if (l) l.innerHTML = myFoodsList(); },
+  swapSearch: el => { const sh = topSheet(); if (!sh || !sh.list) return; sh.st.q = el.value; $("#swapl", sh.el).innerHTML = sh.list(); },
   libSearch: el => { libQ = el.value; const sh = topSheet(); if (sh && sh.pick) { $("#pickl", sh.el).innerHTML = libList(sh.pick); return; } const l = $("#liblist"); if (l) l.innerHTML = libList(); },
   exNote: el => { const v = el.value; if (v.trim()) S.exNotes[el.dataset.id] = v; else delete S.exNotes[el.dataset.id]; save(); },
   setW: el => { S.active.exercises[+el.dataset.e].sets[+el.dataset.s].w = el.value.replace(",", "."); save(); },
