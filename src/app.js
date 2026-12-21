@@ -2224,6 +2224,12 @@ async function syncGist(manual, force) {
       // steps and calories only grow during a day: if two files land on the same day (an old one, an undated one), keep the bigger count
       const prev = S.health[day] || {}; if (prev.src === "watch") ["steps", "active"].forEach(k => { if (prev[k] > (d[k] ?? -1)) d[k] = prev[k]; });
       S.health[day] = { ...prev, ...d, src: "watch", at: Date.now() }; n++;
+      // steps2 / active2 = "last 1 day" in Shortcuts, i.e. yesterday + today. Zepp often sends yesterday's steps to Health late,
+      // so every run also tops up yesterday with what was missing (yesterday = total − today)
+      const two = k => { const m = String(txt).match(new RegExp("(?:^|[;\\s\"])" + k + "\\s*[=:]\\s*\"?([\\d.,]+)", "i")); return m ? num(m[1]) : null; };
+      const s2 = two("steps2"), a2 = two("active2"), yd = addDays(day, -1), yh = S.health[yd] || {};
+      if (s2 != null && d.steps != null && s2 - d.steps > (yh.steps || 0)) { S.health[yd] = { ...yh, steps: Math.round(s2 - d.steps), src: "watch", at: Date.now() }; }
+      if (a2 != null && d.active != null && a2 - d.active > ((S.health[yd] || {}).active || 0)) { S.health[yd] = { ...S.health[yd], active: Math.round(a2 - d.active), src: "watch", at: Date.now() }; }
       if (day < addDays(dkey(), -21)) old.push(fn);
       // tidy up: files from older Shortcut versions (no date, or another date format) are read once, then removed
       else if (/^health/i.test(fn) && !/^health-\d{4}-\d{2}-\d{2}\.txt$/.test(fn)) old.push(fn);
