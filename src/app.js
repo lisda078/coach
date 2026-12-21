@@ -226,6 +226,11 @@ function nextW(id, base, mult = 1) {
 }
 const nextWeight = p => { if (p.weight == null) return null; const id = Object.keys(S.prog).find(k => S.prog[k] === p); return id ? nextW(id, p.weight, p.bigJump ? 2 : 1) : Math.round((p.weight + (p.inc || 2.5) * (p.bigJump ? 2 : 1)) * 100) / 100; };
 const isW = s => !s.wu;
+// You did a working set lighter than planned (couldn't reach it): the sets still to come shouldn't ask for more than that
+function capLater(ae, si) {
+  const s = ae.sets[si], w = +s.w; if (s.wu || s.t === "drop" || !(w > 0)) return;
+  ae.sets.forEach((x, i) => { if (i > si && !x.done && !x.wu && x.t !== "drop" && +x.w > w) x.w = String(w); });
+}
 function warmupSets(id, w, force) {
   w = +w; const e = EX(id), pp = P(id), mode = pp.wuMode;
   if (mode === "off" && !force) return [];
@@ -2577,7 +2582,7 @@ const A = {
     const ae = S.active.exercises[+d.e], s = ae.sets[+d.s], kd = kindOf(ae.exId);
     unlockAudio();
     if (kd === "cardio" || kd === "time") { if (!s.done) { if (kd === "cardio") { if (s.min === "") s.min = s.phMin; if (isTread(ae.exId)) { if (!s.kmh && s.phKmh) s.kmh = s.phKmh; if (!s.inc && s.phInc) s.inc = s.phInc; if (!s.km && nz(s.kmh)) s.km = String(Math.round(nz(s.kmh) * nz(s.min) / 60 * 100) / 100); } else if (s.km === "" && s.phKm) s.km = s.phKm; } else if (s.sec === "") s.sec = s.ph; s.done = true; if (kd === "time" && ae.sets.some(x => !x.done)) startRest(P(ae.exId).rest > 90 ? 60 : P(ae.exId).rest); } else s.done = false; save(); wkSheet && wkSheet.refresh(); return; }
-    if (!s.done) { if (s.r === "" || s.r == null) s.r = s.ph || P(ae.exId).min; if (s.w === "" || s.w == null) { const prev = ae.sets.slice(0, +d.s).reverse().find(x => x.w !== ""); s.w = prev ? prev.w : 0; } s.done = true; const si = ssInfo(S.active.exercises, +d.e); if (si && !s.wu && !si.last) { const nx = S.active.exercises[si.members[si.members.indexOf(+d.e) + 1]]; stopRest(); toast(`Superset → ${EX(nx.exId).name}`); } else { const nxt = ae.sets[+d.s + 1]; if (nxt && nxt.t === "drop" && !nxt.done) { stopRest(); toast("Drop set — straight in, no rest! ⬇️"); } else { startRest(restSecs(ae, s)); rest.set = s; restAdjFor(ae, s); } } }
+    if (!s.done) { if (s.r === "" || s.r == null) s.r = s.ph || P(ae.exId).min; if (s.w === "" || s.w == null) { const prev = ae.sets.slice(0, +d.s).reverse().find(x => x.w !== ""); s.w = prev ? prev.w : 0; } s.done = true; capLater(ae, +d.s); const si = ssInfo(S.active.exercises, +d.e); if (si && !s.wu && !si.last) { const nx = S.active.exercises[si.members[si.members.indexOf(+d.e) + 1]]; stopRest(); toast(`Superset → ${EX(nx.exId).name}`); } else { const nxt = ae.sets[+d.s + 1]; if (nxt && nxt.t === "drop" && !nxt.done) { stopRest(); toast("Drop set — straight in, no rest! ⬇️"); } else { startRest(restSecs(ae, s)); rest.set = s; restAdjFor(ae, s); } } }
     else s.done = false;
     save(); wkSheet && wkSheet.refresh();
   },
@@ -3797,7 +3802,12 @@ const I = {
   swapSearch: el => { const sh = topSheet(); if (!sh || !sh.list) return; sh.st.q = el.value; $("#swapl", sh.el).innerHTML = sh.list(); },
   libSearch: el => { libQ = el.value; const sh = topSheet(); if (sh && sh.pick) { $("#pickl", sh.el).innerHTML = libList(sh.pick); return; } const l = $("#liblist"); if (l) l.innerHTML = libList(); },
   exNote: el => { const v = el.value; if (v.trim()) S.exNotes[el.dataset.id] = v; else delete S.exNotes[el.dataset.id]; save(); },
-  setW: el => { S.active.exercises[+el.dataset.e].sets[+el.dataset.s].w = el.value.replace(",", "."); save(); },
+  setW: el => {
+    const ae = S.active.exercises[+el.dataset.e], si = +el.dataset.s, s = ae.sets[si], old = String(s.w ?? ""), nv = el.value.replace(",", ".");
+    s.w = nv;
+    if (!s.wu && !s.done) ae.sets.forEach((x, i) => { if (i > si && !x.done && !x.wu && x.t !== "drop" && String(x.w ?? "") === old) { x.w = nv; const inp = document.querySelector(`input[data-i="setW"][data-e="${el.dataset.e}"][data-s="${i}"]`); if (inp) inp.value = nv; } });
+    save();
+  },
   setMin: el => { S.active.exercises[+el.dataset.e].sets[+el.dataset.s].min = el.value.replace(",", "."); save(); treadKcalRefresh(+el.dataset.e); },
   setKmh: el => { S.active.exercises[+el.dataset.e].sets[+el.dataset.s].kmh = el.value.replace(",", "."); save(); treadKcalRefresh(+el.dataset.e); },
   setInc: el => { S.active.exercises[+el.dataset.e].sets[+el.dataset.s].inc = el.value.replace(",", "."); save(); treadKcalRefresh(+el.dataset.e); },
