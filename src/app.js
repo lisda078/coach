@@ -1865,7 +1865,10 @@ function etaText() {
     return `Expected finish ${hhmm(Date.now() + cl * 60000)}`;
   }
   const end = Date.now() + (leftSecs * pace + restLeft) * 1000 + cardioLeft * 60000;
-  return `Expected finish ${hhmm(end)}`;
+  // a small side chip: how today compares with the plan (only once there's enough to judge)
+  const diff = doneN >= 3 ? Math.round((el - planned) / 60) : null;
+  const chip = diff == null ? "" : Math.abs(diff) <= 3 ? `<span class="etachip ok">on track</span>` : diff > 0 ? `<span class="etachip slow">${diff} min behind</span>` : `<span class="etachip fast">${-diff} min ahead</span>`;
+  return `Expected finish ${hhmm(end)}${chip}`;
 }
 
 /* ---- Focus mode: one big set at a time ---- */
@@ -1979,7 +1982,7 @@ function tick() {
   if (typeof syncBarPos === "function") syncBarPos();
   keepAwake();
   $$("[data-elapsed]").forEach(el => { if (S.active) el.textContent = el.closest(".coach") ? `${fmtDur(Date.now() - S.active.start)}` : fmtDur(Date.now() - S.active.start); });
-  if (S.active) { const et = etaText(); $$("[data-eta]").forEach(x => { if (x.textContent !== et) x.textContent = et; }); }
+  if (S.active) { const et = etaText(); $$("[data-eta]").forEach(x => { if (x.innerHTML !== et) x.innerHTML = et; }); }
   if (focusOn) { if (!S.active) focusClose(); else if (rest || $("#fRestT") || focusTickAll) { const t = $("#fRestT"); if (rest && t) { const left = rest.end - Date.now(); t.textContent = fmtDur(Math.max(0, left) + 999); const b = $("#fRestBar"); if (b) b.style.width = Math.max(0, left / 1000 / rest.total * 100) + "%"; } else focusRender(); } }
   if (rest) {
     const left = rest.end - Date.now();
