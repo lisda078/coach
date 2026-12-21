@@ -1847,12 +1847,12 @@ function planSecs(a, onlyDone) {
   });
   return t;
 }
-function etaText() {
+function etaText(big) {
   if (S.active && !S.active.cardio35) { S.active.exercises.filter(isCardio).forEach(e => e.sets.forEach(s => { if (!s.done && !s.min && (+s.phMin || 30) === 30) s.phMin = 35; })); S.active.cardio35 = 1; }
   const a = S.active; if (!a) return "";
   const cardioLeft = cardioMins(a, false), leftSecs = planSecs(a, false), doneN = liftSets(a, true);
   if (!a.exercises.length) return "";
-  if (!leftSecs && !cardioLeft) return "All done — tap Finish";
+  if (!leftSecs && !cardioLeft) return "all sets done";
   // today's pace: actual time spent on the lifting done so far vs what the plan says it should have taken
   const el = Math.max(0, Date.now() - a.start - cardioMins(a, true) * 60000) / 1000, planned = planSecs(a, true);
   const pace = doneN >= 3 && planned > 0 ? Math.min(1.6, Math.max(.75, el / planned)) : 1;
@@ -1862,13 +1862,13 @@ function etaText() {
   const onlyCardio = cardioLeft && !leftSecs; // all lifting done: you're on the treadmill, count down from when you got on
   if (cardioLeft && !restLeft && a.lastDoneT && (onlyCardio || gap > lastRest + 4)) {
     const going = Math.max(0, gap - (onlyCardio ? Math.min(lastRest, gap) : lastRest + 1)), cl = Math.max(0, cardioLeft - going);
-    return `Expected finish ${hhmm(Date.now() + cl * 60000)}`;
+    return big ? `Expected finish ${hhmm(Date.now() + cl * 60000)}` : `finish ~${hhmm(Date.now() + cl * 60000)}`;
   }
   const end = Date.now() + (leftSecs * pace + restLeft) * 1000 + cardioLeft * 60000;
   // a small side chip: how today compares with the plan (only once there's enough to judge)
   const diff = doneN >= 3 ? Math.round((el - planned) / 60) : null;
-  const chip = diff == null ? "" : Math.abs(diff) <= 3 ? `<span class="etachip ok">on track</span>` : diff > 0 ? `<span class="etachip slow">${diff} min behind</span>` : `<span class="etachip fast">${-diff} min ahead</span>`;
-  return `Expected finish ${hhmm(end)}${chip}`;
+  if (!big) return `finish ~${hhmm(end)}${diff > 3 ? ` · ${diff} min slower` : ""}`;
+  return `Expected finish ${hhmm(end)}${diff == null ? "" : Math.abs(diff) <= 3 ? " · on time" : diff > 0 ? ` · ${diff} min slower` : ` · ${-diff} min faster`}`;
 }
 
 /* ---- Focus mode: one big set at a time ---- */
@@ -1982,7 +1982,7 @@ function tick() {
   if (typeof syncBarPos === "function") syncBarPos();
   keepAwake();
   $$("[data-elapsed]").forEach(el => { if (S.active) el.textContent = el.closest(".coach") ? `${fmtDur(Date.now() - S.active.start)}` : fmtDur(Date.now() - S.active.start); });
-  if (S.active) { const et = etaText(); $$("[data-eta]").forEach(x => { if (x.innerHTML !== et) x.innerHTML = et; }); }
+  if (S.active) { const et = etaText(); $$("[data-eta]").forEach(x => { const t = x.classList.contains("feta") ? etaText(true) : et; if (x.textContent !== t) x.textContent = t; }); }
   if (focusOn) { if (!S.active) focusClose(); else if (rest || $("#fRestT") || focusTickAll) { const t = $("#fRestT"); if (rest && t) { const left = rest.end - Date.now(); t.textContent = fmtDur(Math.max(0, left) + 999); const b = $("#fRestBar"); if (b) b.style.width = Math.max(0, left / 1000 / rest.total * 100) + "%"; } else focusRender(); } }
   if (rest) {
     const left = rest.end - Date.now();
