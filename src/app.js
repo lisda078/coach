@@ -406,9 +406,9 @@ function pullRefresh() {
   const ind = document.createElement("div"); ind.className = "ptr"; ind.innerHTML = `<img src="icon.png" alt="">`; document.body.appendChild(ind);
   const scr = v => v.querySelector(".screen");
   const set = (v, d, anim) => { const s = scr(v); if (!s) return; d = Math.round(d); const tr = anim ? "transform .3s cubic-bezier(.2,.8,.2,1)" : "none"; s.style.transition = tr; ind.style.transition = anim ? "transform .3s cubic-bezier(.2,.8,.2,1), opacity .3s" : "none"; s.style.transform = d ? `translateY(${d}px)` : ""; const p = Math.min(1, d / TH); ind.style.opacity = d > 4 ? Math.min(1, p * 1.4) : 0; ind.style.transform = `translate(-50%, ${d * .5}px) scale(${.5 + p * .5}) rotate(${p * 270}deg)`; };
-  // swipe the week strip on Summary to go a week back / forward
+  // swipe the week strip on Summary: one day back / forward per swipe
   { let x0 = null, y0 = 0; document.addEventListener("touchstart", e => { const w = e.target.closest && e.target.closest(".weekstrip"); x0 = w ? e.touches[0].clientX : null; y0 = e.touches[0].clientY; }, { passive: true });
-    document.addEventListener("touchend", e => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null; if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) A.sumWeek({ d: dx > 0 ? -7 : 7 }); }, { passive: true }); }
+    document.addEventListener("touchend", e => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null; if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) A.sumWeek({ d: dx > 0 ? -1 : 1 }); }, { passive: true }); }
   document.addEventListener("touchstart", e => {
     if (busy || e.touches.length !== 1 || sheets.length || $(".alertwrap,.aswrap")) return;
     const v = e.target.closest && e.target.closest(".view"); if (!v || v.scrollTop > 0 || v.classList.contains("swiping")) return;
@@ -992,8 +992,7 @@ SCR.sumHome = () => {
   const sel = parseKey(sumDay), monday = addDays(sumDay, -((sel.getDay() + 6) % 7));
   h += "<!--b:watchwarn-->" + watchCard() + "<!--b:backup-->" + syncCard();
   h += "<!--b:recovery-->" + recoveryCard(sumDay);
-  const wkLbl = monday === addDays(dkey(), -((new Date().getDay() + 6) % 7)) ? "This week" : `${parseKey(monday).getDate()} ${MONTHS[parseKey(monday).getMonth()]} – ${parseKey(addDays(monday, 6)).getDate()} ${MONTHS[parseKey(addDays(monday, 6)).getMonth()]}`;
-  h += `<!--b:week--><div class="wknav"><button data-a="sumWeek" data-d="-7" aria-label="Previous week">${IC.prev}</button><span>${wkLbl}</span><button data-a="sumWeek" data-d="7" aria-label="Next week" ${addDays(monday, 7) > dkey() ? 'style="opacity:.25;pointer-events:none"' : ""}>${IC.next}</button></div><div class="weekstrip" data-tour="week">${Array.from({ length: 7 }, (_, i) => { const k = addDays(monday, i), dd = dayFood(k), dt = parseKey(k); const fut = k > dkey(); return `<button class="${k === sumDay ? "on" : ""}" data-a="sumDay" data-k="${k}" ${fut ? 'style="opacity:.35;pointer-events:none"' : ""}><span class="wd">${"MTWTFSS"[i]}</span>${miniRing(dd.kcal / g.kcalGoal)}<span style="font-size:11px;color:var(--sub)">${dt.getDate()}</span></button>`; }).join("")}</div>`;
+  h += `<!--b:week--><div class="weekstrip" data-tour="week">${Array.from({ length: 7 }, (_, i) => { const k = addDays(monday, i), dd = dayFood(k), dt = parseKey(k); const fut = k > dkey(); return `<button class="${k === sumDay ? "on" : ""}" data-a="sumDay" data-k="${k}" ${fut ? 'style="opacity:.35;pointer-events:none"' : ""}><span class="wd">${"MTWTFSS"[i]}</span>${miniRing(dd.kcal / g.kcalGoal)}<span style="font-size:11px;color:var(--sub)">${dt.getDate()}</span></button>`; }).join("")}</div>`;
   const GD = goalsFor(sumDay);
   h += `<!--b:rings--><div class="sec" data-tour="rings"><div class="card" style="padding:0"><div class="ringbox">${rings3(d.food.kcal / GD.kcal, d.active / g.activeGoal, (d.steps || 0) / g.stepGoal)}
    <div class="ringlegend"><div><div class="rl1" style="color:#ff2d55">Eaten</div><div class="rl2">${fmtN(d.food.kcal)}<small>/${fmtN(GD.kcal)} kcal</small></div></div>

@@ -587,14 +587,10 @@ body:not(.in-sheet) .rest{bottom:calc(66px + var(--safe-b))}
 .scanfix textarea{width:100%;border:0;border-radius:10px;background:var(--fill);color:inherit;font:inherit;font-size:16px;padding:10px 12px;resize:none}
 .scanfix .btn{height:42px;font-size:16px}
 
-.wknav{display:flex;align-items:center;justify-content:space-between;margin:4px 0 -2px}
-.wknav span{font-size:13px;font-weight:600;color:var(--sub);text-transform:uppercase;letter-spacing:.02em}
-.wknav button{background:none;border:0;color:var(--blue);padding:6px 10px;display:flex}
-.wknav button svg{width:18px;height:18px}
 </style></head><body>
 <div id="app"><div class="view" id="v-gym"></div><div class="view hidden" id="v-food"></div><div class="view hidden" id="v-sum"></div></div>
 <nav class="tabbar"><button class="on" data-t="gym"><svg viewBox="0 0 28 26" fill="currentColor"><rect x="1" y="9" width="3" height="8" rx="1.2"/><rect x="4.5" y="5.5" width="4" height="15" rx="1.6"/><rect x="8.5" y="11.5" width="11" height="3" rx="1"/><rect x="19.5" y="5.5" width="4" height="15" rx="1.6"/><rect x="24" y="9" width="3" height="8" rx="1.2"/></svg>Gym</button><button data-t="food"><svg viewBox="0 0 28 26" fill="currentColor"><path d="M8 2c.6 0 1 .4 1 1v6c0 .6.4 1 1 1V3c0-.6.4-1 1-1s1 .4 1 1v7c.6 0 1-.4 1-1V3c0-.6.4-1 1-1s1 .4 1 1v6.5c0 2-1.4 3.6-3.3 4l.3 9.5c0 .9-.7 1.5-1.5 1.5S9.5 24 9.5 23.1l.3-9.6C8 13 6.8 11.4 6.8 9.5V3c0-.6.6-1 1.2-1z"/><path d="M20.5 2C22.6 2 24 5.4 24 9.4c0 2.4-1 4-2.3 4.7l.3 9c0 .9-.7 1.5-1.5 1.5s-1.5-.6-1.5-1.5L19.3 2.8c0-.5.6-.8 1.2-.8z"/></svg>Food</button><button data-t="sum"><svg viewBox="0 0 28 26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="14" cy="13" r="10.5"/><circle cx="14" cy="13" r="6.2"/><circle cx="14" cy="13" r="2" fill="currentColor"/></svg>Summary</button></nav>
-<script>const BUILD = "1797852389";
+<script>const BUILD = "1797852542";
 // Built-in exercise library (works offline). The full 800+ library with photos loads on top when online.
 // [name, muscle group, equipment, free-exercise-db id (for photos), cue1|cue2|cue3, default increment kg]
 const BUILTIN = [
@@ -1109,9 +1105,9 @@ function pullRefresh() {
   const ind = document.createElement("div"); ind.className = "ptr"; ind.innerHTML = `<img src="icon.png" alt="">`; document.body.appendChild(ind);
   const scr = v => v.querySelector(".screen");
   const set = (v, d, anim) => { const s = scr(v); if (!s) return; d = Math.round(d); const tr = anim ? "transform .3s cubic-bezier(.2,.8,.2,1)" : "none"; s.style.transition = tr; ind.style.transition = anim ? "transform .3s cubic-bezier(.2,.8,.2,1), opacity .3s" : "none"; s.style.transform = d ? `translateY(${d}px)` : ""; const p = Math.min(1, d / TH); ind.style.opacity = d > 4 ? Math.min(1, p * 1.4) : 0; ind.style.transform = `translate(-50%, ${d * .5}px) scale(${.5 + p * .5}) rotate(${p * 270}deg)`; };
-  // swipe the week strip on Summary to go a week back / forward
+  // swipe the week strip on Summary: one day back / forward per swipe
   { let x0 = null, y0 = 0; document.addEventListener("touchstart", e => { const w = e.target.closest && e.target.closest(".weekstrip"); x0 = w ? e.touches[0].clientX : null; y0 = e.touches[0].clientY; }, { passive: true });
-    document.addEventListener("touchend", e => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null; if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) A.sumWeek({ d: dx > 0 ? -7 : 7 }); }, { passive: true }); }
+    document.addEventListener("touchend", e => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null; if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) A.sumWeek({ d: dx > 0 ? -1 : 1 }); }, { passive: true }); }
   document.addEventListener("touchstart", e => {
     if (busy || e.touches.length !== 1 || sheets.length || $(".alertwrap,.aswrap")) return;
     const v = e.target.closest && e.target.closest(".view"); if (!v || v.scrollTop > 0 || v.classList.contains("swiping")) return;
@@ -1695,8 +1691,7 @@ SCR.sumHome = () => {
   const sel = parseKey(sumDay), monday = addDays(sumDay, -((sel.getDay() + 6) % 7));
   h += "<!--b:watchwarn-->" + watchCard() + "<!--b:backup-->" + syncCard();
   h += "<!--b:recovery-->" + recoveryCard(sumDay);
-  const wkLbl = monday === addDays(dkey(), -((new Date().getDay() + 6) % 7)) ? "This week" : `${parseKey(monday).getDate()} ${MONTHS[parseKey(monday).getMonth()]} – ${parseKey(addDays(monday, 6)).getDate()} ${MONTHS[parseKey(addDays(monday, 6)).getMonth()]}`;
-  h += `<!--b:week--><div class="wknav"><button data-a="sumWeek" data-d="-7" aria-label="Previous week">${IC.prev}</button><span>${wkLbl}</span><button data-a="sumWeek" data-d="7" aria-label="Next week" ${addDays(monday, 7) > dkey() ? 'style="opacity:.25;pointer-events:none"' : ""}>${IC.next}</button></div><div class="weekstrip" data-tour="week">${Array.from({ length: 7 }, (_, i) => { const k = addDays(monday, i), dd = dayFood(k), dt = parseKey(k); const fut = k > dkey(); return `<button class="${k === sumDay ? "on" : ""}" data-a="sumDay" data-k="${k}" ${fut ? 'style="opacity:.35;pointer-events:none"' : ""}><span class="wd">${"MTWTFSS"[i]}</span>${miniRing(dd.kcal / g.kcalGoal)}<span style="font-size:11px;color:var(--sub)">${dt.getDate()}</span></button>`; }).join("")}</div>`;
+  h += `<!--b:week--><div class="weekstrip" data-tour="week">${Array.from({ length: 7 }, (_, i) => { const k = addDays(monday, i), dd = dayFood(k), dt = parseKey(k); const fut = k > dkey(); return `<button class="${k === sumDay ? "on" : ""}" data-a="sumDay" data-k="${k}" ${fut ? 'style="opacity:.35;pointer-events:none"' : ""}><span class="wd">${"MTWTFSS"[i]}</span>${miniRing(dd.kcal / g.kcalGoal)}<span style="font-size:11px;color:var(--sub)">${dt.getDate()}</span></button>`; }).join("")}</div>`;
   const GD = goalsFor(sumDay);
   h += `<!--b:rings--><div class="sec" data-tour="rings"><div class="card" style="padding:0"><div class="ringbox">${rings3(d.food.kcal / GD.kcal, d.active / g.activeGoal, (d.steps || 0) / g.stepGoal)}
    <div class="ringlegend"><div><div class="rl1" style="color:#ff2d55">Eaten</div><div class="rl2">${fmtN(d.food.kcal)}<small>/${fmtN(GD.kcal)} kcal</small></div></div>
