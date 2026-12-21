@@ -1069,7 +1069,7 @@ SCR.sumHome = () => {
    <!--t:steps--><div class="tile"><div class="tl" style="color:var(--teal)">${IC.walk}Steps</div><div><div class="tv">${d.steps == null ? "–" : fmtN(d.steps)}</div><div class="ts">${d.steps == null ? "no watch data yet" : Math.round(d.steps / g.stepGoal * 100) + "% of goal"}</div></div></div>
    <!--t:sleep--><div class="tile" data-a="sleepInfo" style="cursor:pointer"><div class="tl" style="color:#5e5ce6">🌙 Sleep</div><div><div class="tv">${d.h && d.h.sleep != null ? `${Math.floor(d.h.sleep)}<small>h</small> ${Math.round((d.h.sleep % 1) * 60)}<small>min</small>` : "–"}</div><div class="ts">${d.h && d.h.sleep != null ? (d.h.deep != null || d.h.rem != null ? `deep ${fmtHm(d.h.deep)} · REM ${fmtHm(d.h.rem)}` : sleepWord(d.h.sleep)) : "no sleep data yet"}</div></div></div>
    <!--t:training--><div class="tile"><div class="tl" style="color:var(--blue)">${IC.dumbbell.replace('viewBox="0 0 28 26"', 'viewBox="0 0 28 26" width="16" height="16"')}Training</div><div><div class="tv">${Math.round(d.trainMin)}<small>min</small></div><div class="ts">${d.ws.length ? `${d.ws.length} workout · ~${d.trainKcal} kcal` : "rest day"}</div></div></div>
-   <!--t:water--><div class="tile"><div class="tl" style="color:#30b0c7">💧 Water</div><div><div class="tv">${r1(((S.water || {})[sumDay] || 0) / 1000)}<small>/${r1((g.waterGoal || 2500) / 1000)} L</small></div><div class="ts">${((S.water || {})[sumDay] || 0) >= (g.waterGoal || 2500) ? "goal reached ✓" : "log it on the Food tab"}</div></div></div>
+   <!--t:water--><div class="tile"><div class="tl" style="color:#30b0c7">💧 Water</div><div><div class="tv">${r1(waterTotal(sumDay) / 1000)}<small>/${r1((g.waterGoal || 2500) / 1000)} L</small></div><div class="ts">${((S.water || {})[sumDay] || 0) >= (g.waterGoal || 2500) ? "goal reached ✓" : "log it on the Food tab"}</div></div></div>
    <!--t:weight--><div class="tile"><div class="tl" style="color:var(--green)">${IC.scale}Weight</div><div><div class="tv">${(() => { const b = Object.entries(S.body).sort().pop(); return b ? fmtKg(b[1]) : "–"; })()}<small>kg</small></div><div class="ts">${Object.keys(S.body).length ? "latest entry" : "tap Log weight below"}</div></div></div>
    <!--t:protein--><div class="tile"><div class="tl" style="color:var(--purple)">${IC.bolt}Protein</div><div><div class="tv">${Math.round(d.food.p)}<small>/${GD.protein} g</small></div><div class="ts">${d.food.p >= g.proteinGoal ? "goal reached ✓" : Math.round(g.proteinGoal - d.food.p) + " g to go"}</div></div></div><!--t:_end--></div>`, "t");
   // week chart
@@ -2343,7 +2343,9 @@ const A = {
   deloadEnd: () => { S.deload = { ...(S.deload || {}), until: addDays(dkey(), -1) }; save(); rerender(); },
   deloadSnooze: () => { S.deload = { ...(S.deload || {}), snooze: addDays(dkey(), 7) }; save(); rerender(); },
   setDeload: d => { S.settings.deloadEvery = +d.v; save(); rerender(); },
-  water: d => { S.water = S.water || {}; S.water[foodDay] = Math.max(0, (S.water[foodDay] || 0) + (+d.ml)); save(); rerender(); },
+  water: d => { S.water = S.water || {}; const before = S.water[foodDay] || 0; S.water[foodDay] = Math.max(0, before + (+d.ml)); const ch = S.water[foodDay] - before; if (ch) { S.waterLog = S.waterLog || {}; (S.waterLog[foodDay] = S.waterLog[foodDay] || []).push({ t: Date.now(), ml: ch }); } save(); rerender(); },
+  waterHist: d => waterHistory(d.k || foodDay),
+  waterDel: d => { const L = (S.waterLog || {})[d.k]; if (!L || !L[+d.i]) return; const [x] = L.splice(+d.i, 1); S.water[d.k] = Math.max(0, (S.water[d.k] || 0) - x.ml); save(); rerender(); sheets.forEach(s => s.refresh && s.refresh()); },
   scanLabel: () => scanLabel(),
   barcodeOpen: () => barcodeOpen(),
   openMyFoods: () => { myTab = "foods"; push("myFoods"); },
@@ -2884,7 +2886,7 @@ function statsAll() {
   const fruitDays = new Set(allItems.filter(i => /🍌|🍎|🍊|🍓|🫐|🍇|🍐|🍑|🥝|🥭|🍍|🍉|🍒/.test(foodEmoji(i) + (i.parts || []).map(foodEmoji).join(""))).map(i => i.day)).size;
   const routineLogs = allItems.filter(i => i.mealId).length, perfectDays = foodDays.filter(k => { const ms = (S.savedMeals || []).filter(m => menuOf(m) === dayMenu(k).id); return ms.length >= 3 && ms.every(m => mealLoggedOn(m, k)); }).length;
   const dbFoods = (S.customFoods || []).filter(f => f.db && (f.updated || 0) >= since), labels = dbFoods.filter(f => f.label).length, barcodes = dbFoods.filter(f => f.barcode).length;
-  const waterKeys = Object.keys(S.water || {}).filter(k => k >= sinceDay && S.water[k] >= (S.settings.waterGoal || 2500));
+  const waterKeys = [...new Set([...Object.keys(S.water || {}), ...Object.keys(S.meals || {})])].filter(k => k >= sinceDay && k <= dkey() && waterTotal(k) >= (S.settings.waterGoal || 2500));
   const hKeys = Object.keys(S.health || {}).filter(k => k >= sinceDay), stepKeys = hKeys.filter(k => (S.health[k].steps || 0) >= S.settings.stepGoal), stepMax = Math.max(0, ...hKeys.map(k => S.health[k].steps || 0)), activeDays = hKeys.filter(k => (S.health[k].active || 0) >= S.settings.activeGoal).length, sleep8 = hKeys.filter(k => (S.health[k].sleep || 0) >= 7.5).length;
   const weighIns = Object.keys(S.body || {}).filter(k => k >= sinceDay).length, measures = Object.keys(S.measure || {}).filter(k => k >= sinceDay).length;
   const sets = WS.flatMap(w => w.exercises.flatMap(e => e.sets.filter(s => s.done && !s.wu)));
@@ -3332,9 +3334,38 @@ const gymPrompt = what => `This photo shows ${what} in a gym. Read every weight 
 function scanLabel() { const sh = productEditor({}, { isNew: true }); setTimeout(() => { if (sh.wrap.isConnected) toast("Tap “Photograph the nutrition table”"); }, 300); }
 
 /* ============ water ============ */
+// drinks logged as food in ml (shakes, Monster, juice, milk, coffee…) count towards your water — almost all of it is water
+const drinkItems = k => (S.meals[k] || []).filter(i => i.unit === "ml" && +i.grams > 0);
+const drinksMl = k => drinkItems(k).reduce((n, i) => n + (+i.grams || 0), 0);
+const waterTotal = k => ((S.water || {})[k] || 0) + drinksMl(k);
+// when was it logged: new entries carry .at; older ones still have the time inside their id
+function loggedAt(it, day) {
+  if (it.at) return it.at; const v = parseInt(String(it.id || "").slice(-5), 36); if (isNaN(v)) return null;
+  const M = 36 ** 5, d0 = parseKey(day).getTime(), d1 = d0 + 864e5, now = Date.now(); let best = null;
+  for (let t = Math.floor(d0 / M) * M + v; t < d1; t += M) if (t >= d0 && t <= now + 6e4) best = t;
+  return best;
+}
+const LIQUID = /shake|drink|juice|milk|coffee|caf[eé]|latte|tea|th[eé]|soda|cola|monster|red ?bull|energy|smoothie|water|eau|kefir|beer|wine/i;
+function waterHistory(day) {
+  openSheet(() => {
+    const log = ((S.waterLog || {})[day] || []).map((x, i) => ({ t: x.t, ml: x.ml, i, kind: "w" }));
+    const plain = (S.water || {})[day] || 0, logged = log.reduce((n, x) => n + x.ml, 0), early = plain - logged;
+    const drinks = drinkItems(day).map(i => ({ t: loggedAt(i, day), name: i.name, ml: +i.grams, kind: "d", meal: i.meal }));
+    const other = (S.meals[day] || []).filter(i => i.unit !== "ml" && LIQUID.test(i.name)).map(i => ({ t: loggedAt(i, day), name: i.name, g: i.grams, kind: "o" }));
+    const all = [...log, ...drinks, ...other].sort((a, b) => (b.t || 0) - (a.t || 0));
+    const tm = t => t ? hhmm(t) : "–";
+    const rows = all.map(x => x.kind === "w"
+      ? `<div class="row"><span class="wtime">${tm(x.t)}</span><div class="grow"><div class="t">💧 ${x.ml > 0 ? "+" : ""}${fmtN(x.ml)} ml water</div></div><button class="navbtn tight" style="color:var(--red)" data-a="waterDel" data-k="${day}" data-i="${x.i}" aria-label="Remove">${IC.minus}</button></div>`
+      : x.kind === "d" ? `<div class="row"><span class="wtime">${tm(x.t)}</span><div class="grow"><div class="t ell">🥤 ${esc(x.name)}</div><div class="s">${fmtN(x.ml)} ml · from your food log · counts as water</div></div></div>`
+      : `<div class="row"><span class="wtime">${tm(x.t)}</span><div class="grow"><div class="t ell">🥛 ${esc(x.name)}</div><div class="s">${fmtN(x.g)} g · logged as food (not in ml, so not counted)</div></div></div>`).join("");
+    return `<div class="grab"></div><div class="sheethead"><span style="width:60px"></span><div class="ttl">Drinks · ${day === dkey() ? "today" : fmtDay(day)}</div><button class="navbtn bold" data-a="closeSheet">Done</button></div>
+     <div class="px muted mb16" style="font-size:15px"><b style="color:var(--text)">${r1(waterTotal(day) / 1000)} L</b> in total — ${r1(plain / 1000)} L water + ${r1(drinksMl(day) / 1000)} L from drinks.</div>
+     <div class="sec"><div class="group">${rows || `<div class="empty">Nothing logged yet.</div>`}${early > 0 ? `<div class="row"><span class="wtime">–</span><div class="grow"><div class="t">💧 ${fmtN(early)} ml water</div><div class="s">logged before times were kept</div></div></div>` : ""}</div><div class="secfoot">Newest first. Drinks you log as food in ml (shakes, Monster, juice, milk…) count towards your water automatically.</div></div>`;
+  });
+}
 function waterCard(k) {
-  const ml = (S.water || {})[k] || 0, goal = S.settings.waterGoal || 2500, glasses = Math.round(goal / 250);
-  return `<div class="sec"><div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline"><div style="font-weight:600;color:#30b0c7">💧 Water</div><div class="muted" style="font-size:15px"><b style="color:var(--text);font-size:20px">${r1(ml / 1000)}</b> / ${r1(goal / 1000)} L</div></div>
+  const ml = waterTotal(k), dm = drinksMl(k), goal = S.settings.waterGoal || 2500, glasses = Math.round(goal / 250);
+  return `<div class="sec"><div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline"><button class="wlink" data-a="waterHist" data-k="${k}">💧 Water <span>History ›</span></button><div class="muted" style="font-size:15px"><b style="color:var(--text);font-size:20px">${r1(ml / 1000)}</b> / ${r1(goal / 1000)} L</div></div>${dm ? `<div class="muted" style="font-size:13px;margin-top:2px">incl. ${fmtN(dm)} ml from drinks</div>` : ""}
   <div class="glasses">${Array.from({ length: glasses }, (_, i) => `<span class="${i < Math.round(ml / 250) ? "on" : ""}"></span>`).join("")}</div>
   <div style="display:flex;gap:8px;margin-top:10px">${[200, 250, 500, 700].map(ml => `<button class="btn small gray" style="flex:1;padding-left:0;padding-right:0" data-a="water" data-ml="${ml}">+${ml} ml</button>`).join("")}<button class="btn small gray" data-a="water" data-ml="-250" aria-label="Remove 250 ml">−</button></div></div></div>`;
 }
