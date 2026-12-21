@@ -1857,6 +1857,12 @@ function etaText() {
   const el = Math.max(0, Date.now() - a.start - cardioMins(a, true) * 60000) / 1000, planned = planSecs(a, true);
   const pace = doneN >= 3 && planned > 0 ? Math.min(1.6, Math.max(.75, el / planned)) : 1;
   let restLeft = rest && rest.end > Date.now() ? (rest.end - Date.now()) / 1000 : 0;
+  // on the cardio now? (no set ticked for a while = you're on the treadmill): count only the minutes still to go, and the sets you skipped aren't coming
+  const gap = a.lastDoneT ? (Date.now() - a.lastDoneT) / 60000 : 0, lastRest = a.lastEx ? P(a.lastEx).rest / 60 : 2;
+  if (cardioLeft && !restLeft && gap > lastRest + 4) {
+    const going = Math.max(0, gap - lastRest - 1), cl = Math.max(1, cardioLeft - going), endC = Date.now() + cl * 60000;
+    return `finish ~${hhmm(endC)} · cardio ~${Math.round(cl)} min left`;
+  }
   const end = Date.now() + (leftSecs * pace + restLeft) * 1000 + cardioLeft * 60000;
   let s = `finish ~${hhmm(end)}`;
   if (cardioLeft) s += ` · incl. ${Math.round(cardioLeft)} min cardio`;
@@ -2606,7 +2612,7 @@ const A = {
   focusFinish: () => { focusClose(); A.finishWk(); },
   toggleSet: d => {
     const ae = S.active.exercises[+d.e], s = ae.sets[+d.s], kd = kindOf(ae.exId);
-    if (!s.done) S.active.lastEx = ae.exId;
+    if (!s.done) { S.active.lastEx = ae.exId; S.active.lastDoneT = Date.now(); }
     unlockAudio();
     if (kd === "cardio" || kd === "time") { if (!s.done) { if (kd === "cardio") { if (s.min === "") s.min = s.phMin; if (isTread(ae.exId)) { if (!s.kmh && s.phKmh) s.kmh = s.phKmh; if (!s.inc && s.phInc) s.inc = s.phInc; if (!s.km && nz(s.kmh)) s.km = String(Math.round(nz(s.kmh) * nz(s.min) / 60 * 100) / 100); } else if (s.km === "" && s.phKm) s.km = s.phKm; } else if (s.sec === "") s.sec = s.ph; s.done = true; if (kd === "time" && ae.sets.some(x => !x.done)) startRest(P(ae.exId).rest > 90 ? 60 : P(ae.exId).rest); } else s.done = false; save(); wkSheet && wkSheet.refresh(); return; }
     if (!s.done) { if (s.r === "" || s.r == null) s.r = s.ph || P(ae.exId).min; if (s.w === "" || s.w == null) { const prev = ae.sets.slice(0, +d.s).reverse().find(x => x.w !== ""); s.w = prev ? prev.w : 0; } s.done = true; capLater(ae, +d.s); const si = ssInfo(S.active.exercises, +d.e); if (si && !s.wu && !si.last) { const nx = S.active.exercises[si.members[si.members.indexOf(+d.e) + 1]]; stopRest(); toast(`Superset → ${EX(nx.exId).name}`); } else { const nxt = ae.sets[+d.s + 1]; if (nxt && nxt.t === "drop" && !nxt.done) { stopRest(); toast("Drop set — straight in, no rest! ⬇️"); } else { startRest(restSecs(ae, s)); rest.set = s; restAdjFor(ae, s); } } }
