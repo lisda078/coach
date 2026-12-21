@@ -591,10 +591,13 @@ body:not(.in-sheet) .rest{bottom:calc(66px + var(--safe-b))}
 .daystrip{justify-content:flex-start;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding:0 0 32px;margin:0 12px}
 .daystrip::-webkit-scrollbar{display:none}
 .daystrip button{flex:0 0 calc(100% / 7);width:auto;scroll-snap-align:start}
+
+.excard.lifted{position:relative;z-index:5;box-shadow:0 12px 30px rgba(0,0,0,.45);transition:none;opacity:.96}
+.excard .exhead{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 </style></head><body>
 <div id="app"><div class="view" id="v-gym"></div><div class="view hidden" id="v-food"></div><div class="view hidden" id="v-sum"></div></div>
 <nav class="tabbar"><button class="on" data-t="gym"><svg viewBox="0 0 28 26" fill="currentColor"><rect x="1" y="9" width="3" height="8" rx="1.2"/><rect x="4.5" y="5.5" width="4" height="15" rx="1.6"/><rect x="8.5" y="11.5" width="11" height="3" rx="1"/><rect x="19.5" y="5.5" width="4" height="15" rx="1.6"/><rect x="24" y="9" width="3" height="8" rx="1.2"/></svg>Gym</button><button data-t="food"><svg viewBox="0 0 28 26" fill="currentColor"><path d="M8 2c.6 0 1 .4 1 1v6c0 .6.4 1 1 1V3c0-.6.4-1 1-1s1 .4 1 1v7c.6 0 1-.4 1-1V3c0-.6.4-1 1-1s1 .4 1 1v6.5c0 2-1.4 3.6-3.3 4l.3 9.5c0 .9-.7 1.5-1.5 1.5S9.5 24 9.5 23.1l.3-9.6C8 13 6.8 11.4 6.8 9.5V3c0-.6.6-1 1.2-1z"/><path d="M20.5 2C22.6 2 24 5.4 24 9.4c0 2.4-1 4-2.3 4.7l.3 9c0 .9-.7 1.5-1.5 1.5s-1.5-.6-1.5-1.5L19.3 2.8c0-.5.6-.8 1.2-.8z"/></svg>Food</button><button data-t="sum"><svg viewBox="0 0 28 26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="14" cy="13" r="10.5"/><circle cx="14" cy="13" r="6.2"/><circle cx="14" cy="13" r="2" fill="currentColor"/></svg>Summary</button></nav>
-<script>const BUILD = "1797856903";
+<script>const BUILD = "1797857506";
 // Built-in exercise library (works offline). The full 800+ library with photos loads on top when online.
 // [name, muscle group, equipment, free-exercise-db id (for photos), cue1|cue2|cue3, default increment kg]
 const BUILTIN = [
@@ -1241,6 +1244,47 @@ function edgeSwipeBack() {
   };
   document.addEventListener("touchend", end); document.addEventListener("touchcancel", end);
 }
+/* Workout: hold an exercise's header, then drag it up or down to reorder */
+let exDrag = null;
+(() => {
+  let timer = null, start = null, justDragged = 0;
+  document.addEventListener("touchstart", e => {
+    const head = e.target.closest && e.target.closest(".excard .exhead"); if (!head || e.target.closest(".more") || e.touches.length > 1) return;
+    const card = head.closest(".excard"), sc = card.closest(".sheet") || card.closest(".view"); if (!sc || !S.active) return;
+    start = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    clearTimeout(timer); timer = setTimeout(() => {
+      const cards = [...sc.querySelectorAll(".excard[data-e]")]; if (cards.length < 2) return;
+      const st0 = sc.scrollTop, rects = cards.map(c => { const r = c.getBoundingClientRect(); return { c, top: r.top + st0, h: r.height }; });
+      exDrag = { sc, cards, rects, me: cards.indexOf(card), y0: start.y, st0, to: cards.indexOf(card), y: start.y };
+      card.classList.add("lifted"); cards.forEach(c => { if (c !== card) c.style.transition = "transform .18s"; });
+      if (navigator.vibrate) navigator.vibrate(15);
+    }, 380);
+  }, { passive: true });
+  const move = y => {
+    const d = exDrag; d.y = y; const dy = y - d.y0 + (d.sc.scrollTop - d.st0), me = d.rects[d.me], ctr = me.top + me.h / 2 + dy;
+    d.cards[d.me].style.transform = `translateY(${dy}px) scale(1.02)`;
+    let to = d.me; d.rects.forEach((r, i) => { if (i < d.me && ctr < r.top + r.h / 2) to = Math.min(to, i); if (i > d.me && ctr > r.top + r.h / 2) to = Math.max(to, i); });
+    d.to = to; const gap = me.h + 12;
+    d.cards.forEach((c, i) => { if (i === d.me) return; c.style.transform = i >= to && i < d.me ? `translateY(${gap}px)` : i <= to && i > d.me ? `translateY(${-gap}px)` : ""; });
+    const vh = innerHeight; if (y < 90) d.sc.scrollTop -= 10; else if (y > vh - 90) d.sc.scrollTop += 10;
+  };
+  document.addEventListener("touchmove", e => {
+    if (timer && !exDrag && start && Math.hypot(e.touches[0].clientX - start.x, e.touches[0].clientY - start.y) > 8) { clearTimeout(timer); timer = null; }
+    if (!exDrag) return; e.preventDefault(); move(e.touches[0].clientY);
+  }, { passive: false });
+  const end = () => {
+    clearTimeout(timer); timer = null; if (!exDrag) return;
+    const d = exDrag; exDrag = null; justDragged = Date.now();
+    d.cards.forEach(c => { c.style.transform = ""; c.style.transition = ""; c.classList.remove("lifted"); });
+    if (d.to !== d.me && S.active) {
+      const L = S.active.exercises, [x] = L.splice(d.me, 1); L.splice(d.to, 0, x);
+      if (x.ss) { const g = x.ss; x.ss = null; const left = L.filter(y => y.ss === g); if (left.length < 2) left.forEach(y => y.ss = null); }
+      save(); wkSheet && wkSheet.refresh();
+    }
+  };
+  document.addEventListener("touchend", end); document.addEventListener("touchcancel", end);
+  document.addEventListener("click", e => { if (Date.now() - justDragged < 400) { e.stopPropagation(); e.preventDefault(); } }, true);
+})();
 /* iOS-style pull-down to dismiss: drag from the grabber/header anywhere, or from the content when it's scrolled to the top */
 function swipeToClose(sh) {
   const el = sh.el; let y0 = 0, x0 = 0, t0 = 0, dy = 0, drag = false, fromHead = false, active = false;
@@ -1250,6 +1294,7 @@ function swipeToClose(sh) {
     fromHead = !!e.target.closest(".grab,.sheethead"); el.style.transition = "";
   }, { passive: true });
   el.addEventListener("touchmove", e => {
+    if (exDrag) { active = false; return; }
     if (!active) return; dy = e.touches[0].clientY - y0; const dxs = Math.abs(e.touches[0].clientX - x0);
     if (!drag) { if (dxs > 6 && dxs > dy) { active = false; return; } if (dy > 3 && dy > dxs && (fromHead || el.scrollTop <= 0) && !e.target.closest("input,textarea,select")) { drag = true; y0 += dy; dy = 0; } else if (dy < 0) { active = false; return; } else return; }
     e.preventDefault(); const d = Math.max(0, dy);
@@ -1932,7 +1977,7 @@ function wkHTML() {
   a.exercises.forEach((ae, ei) => {
     const e = EX(ae.exId), p = P(ae.exId);
     const ssi = ssInfo(a.exercises, ei);
-    h += `<div class="excard" ${ssi ? `style="box-shadow:inset 4px 0 0 ${ssi.color}"` : ""}>${ssi ? `<div class="sslabel" style="color:${ssi.color}">${ssi.label}${ssi.last ? " · rest after this one" : " · go straight to the next"}</div>` : ""}<div class="exhead">${thumb(e)}<button class="n" style="text-align:left" data-a="exInfo" data-id="${esc(e.id)}"><div class="ell">${esc(e.name)}</div><div class="tgt">${kindOf(e.id) === "cardio" ? "minutes & distance" : kindOf(e.id) === "time" ? `${p.sets} holds · rest ${fmtDur(Math.min(p.rest, 60) * 1000)}` : `${p.sets} × ${p.min}–${p.max} reps · rest ${fmtDur(p.rest * 1000)}`}${S.exNotes[e.id] ? " · 📝" : ""}</div></button><button class="more" data-a="exMenu" data-e="${ei}">${IC.more}</button></div>`;
+    h += `<div class="excard" data-e="${ei}" ${ssi ? `style="box-shadow:inset 4px 0 0 ${ssi.color}"` : ""}>${ssi ? `<div class="sslabel" style="color:${ssi.color}">${ssi.label}${ssi.last ? " · rest after this one" : " · go straight to the next"}</div>` : ""}<div class="exhead">${thumb(e)}<button class="n" style="text-align:left" data-a="exInfo" data-id="${esc(e.id)}"><div class="ell">${esc(e.name)}</div><div class="tgt">${kindOf(e.id) === "cardio" ? "minutes & distance" : kindOf(e.id) === "time" ? `${p.sets} holds · rest ${fmtDur(Math.min(p.rest, 60) * 1000)}` : `${p.sets} × ${p.min}–${p.max} reps · rest ${fmtDur(p.rest * 1000)}`}${S.exNotes[e.id] ? " · 📝" : ""}</div></button><button class="more" data-a="exMenu" data-e="${ei}">${IC.more}</button></div>`;
     h += wLogChip(ae) + coachBanner(ae, ei) + setsTable(ae, ei) + plateLine(ae, ei) + feelLine(ae, ei);
     h += `<button class="addset" data-a="addSet" data-e="${ei}">+ Add set</button><input class="exnote" data-i="aeNote" data-e="${ei}" value="${esc(ae.note)}" placeholder="${S.exNotes[e.id] ? "📝 " + esc(S.exNotes[e.id]).slice(0, 60) : "Add a note…"}"></div>`;
   });
@@ -3239,7 +3284,7 @@ const A = {
   async exMenu(d) {
     const i = +d.e, ae = S.active.exercises[i];
     const hasW = ae.sets.some(s => s.wu), wk = (ae.sets.find(s => isW(s) && !s.done) || ae.sets.filter(isW).pop() || {}).w;
-    const k = await actionSheet(EX(ae.exId).name, [{ t: "Demo & how-to" }, { t: "Remove last set" }, { t: "Move up" }, { t: "Move down" }, { t: hasW ? "Remove warm-up sets" : "Add warm-up sets" }, { t: "Plate calculator" }, { t: "Replace with another exercise / machine" }, { t: ae.ss ? "Remove from superset" : i < S.active.exercises.length - 1 ? "Superset with next exercise" : "Superset (needs an exercise below)" }, { t: "Machine weights" }, { t: "Remove exercise", d: true }]);
+    const k0 = await actionSheet(EX(ae.exId).name, [{ t: "Demo & how-to" }, { t: "Remove last set" }, { t: hasW ? "Remove warm-up sets" : "Add warm-up sets" }, { t: "Plate calculator" }, { t: "Replace with another exercise / machine" }, { t: ae.ss ? "Remove from superset" : i < S.active.exercises.length - 1 ? "Superset with next exercise" : "Superset (needs an exercise below)" }, { t: "Machine weights" }, { t: "Remove exercise", d: true }]); const k = k0 >= 2 ? k0 + 2 : k0; // "Move up/down" left the menu — exercises are reordered by holding and dragging
     const L = S.active.exercises;
     if (k === 8 && S.prog[ae.exId] && (S.prog[ae.exId].wMode || S.prog[ae.exId].wList)) { wLogReview(ae.exId, [], ""); return; }
     if (k === 8) { const c = await actionSheet(`${EX(ae.exId).name} · weights`, [{ t: "Plate-loaded — use my plates" }, { t: "Uses dumbbells" }, { t: "Weight stack — photo" }, { t: "Type them in" }]); if (c === 0) wLogReview(ae.exId, [], "", false, "plates"); if (c === 1) wLogReview(ae.exId, [], "", false, "db"); if (c === 2) wLogStart(ae.exId); if (c === 3) wLogReview(ae.exId, [], "", false, "list"); return; }
