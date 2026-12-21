@@ -1065,7 +1065,7 @@ SCR.sumHome = () => {
   const bal = Math.round(d.balance);
   h += `<!--b:tiles-->` + applyLayout("sumTiles", `<div class="sec grid2">
    <!--t:eaten--><div class="tile"><div class="tl" style="color:var(--pink)">${IC.fork.replace('viewBox="0 0 28 26"', 'viewBox="0 0 28 26" width="16" height="16"')}Eaten</div><div><div class="tv">${fmtN(d.food.kcal)}<small>kcal</small></div><div class="ts">P ${Math.round(d.food.p)} · C ${Math.round(d.food.c)} · F ${Math.round(d.food.f)} g</div></div></div>
-   <!--t:burned--><div class="tile"><div class="tl" style="color:var(--orange)">${IC.flame}Burned</div><div><div class="tv">${fmtN(d.burned)}<small>kcal</small></div><div class="ts">${fmtN(d.resting)} resting + ${d.stepKcal ? `${fmtN(d.stepKcal)} steps${d.trainKcal ? ` + ${fmtN(d.trainKcal)} gym` : ""}` : `${fmtN(d.active)} active`}${d.watch ? "" : " (est.)"}</div></div></div>
+   <!--t:burned--><div class="tile" data-a="burnedInfo" style="cursor:pointer"><div class="tl" style="color:var(--orange)">${IC.flame}Burned</div><div><div class="tv">${fmtN(d.burned)}<small>kcal</small></div><div class="ts">${fmtN(d.resting)} resting + ${d.stepKcal ? `${fmtN(d.stepKcal)} steps${d.trainKcal ? ` + ${fmtN(d.trainKcal)} gym` : ""}` : `${fmtN(d.active)} active`}${d.watch ? "" : " (est.)"}</div></div></div>
    <!--t:balance--><div class="tile"><div class="tl" style="color:${v ? (v.cls === "green" ? "var(--green)" : "var(--orange)") : "var(--sub)"}">${IC.scale}Balance</div><div><div class="tv">${d.logged ? (bal > 0 ? "+" : "") + fmtN(bal) : "–"}<small>kcal</small></div><div class="ts">${d.logged ? (bal >= 0 ? "surplus" : "deficit") : "no food logged"}</div></div></div>
    <!--t:steps--><div class="tile"><div class="tl" style="color:var(--teal)">${IC.walk}Steps</div><div><div class="tv">${d.steps == null ? "–" : fmtN(d.steps)}</div><div class="ts">${d.steps == null ? "no watch data yet" : Math.round(d.steps / g.stepGoal * 100) + "% of goal"}</div></div></div>
    <!--t:sleep--><div class="tile" data-a="sleepInfo" style="cursor:pointer"><div class="tl" style="color:#5e5ce6">🌙 Sleep</div><div><div class="tv">${d.h && d.h.sleep != null ? `${Math.floor(d.h.sleep)}<small>h</small> ${Math.round((d.h.sleep % 1) * 60)}<small>min</small>` : "–"}</div><div class="ts">${d.h && d.h.sleep != null ? (d.h.deep != null || d.h.rem != null ? `deep ${fmtHm(d.h.deep)} · REM ${fmtHm(d.h.rem)}` : sleepWord(d.h.sleep)) : "no sleep data yet"}</div></div></div>
@@ -2721,6 +2721,24 @@ const A = {
   watchFix: async () => { const k = await actionSheet("Watch sync didn't arrive", [{ t: "Run the Shortcut now on this iPhone" }, { t: "Open the setup guide" }, { t: "Enter yesterday's numbers by hand" }]); if (k === 0) location.href = "shortcuts://"; else if (k === 1) A.openGuide(); else if (k === 2) healthSheet(addDays(dkey(), -1)); },
   async logWeight() { const last = Object.entries(S.body).sort().pop(); const v = await ask("Body weight today (kg)", last ? last[1] : S.settings.bodyWeight); if (v == null) return; const n = num(v); if (n > 20 && n < 400) { S.body[dkey()] = r1(n); S.settings.bodyWeight = r1(n); save(); rerender(); } },
   manualHealth: () => healthSheet(sumDay),
+  burnedInfo: () => {
+    const d = dayData(sumDay);
+    const g = n => `${fmtN(Math.round(n))} kcal`;
+    const rows = [];
+    rows.push(`Resting (just being alive): <b>${g(d.resting)}</b>${d.watch && d.h && d.h.resting != null ? "" : " · estimate"}`);
+    if (d.watch && d.h && d.h.active != null) {
+      const gym = d.trainKcal > 0 ? Math.min(d.trainKcal, d.active) : 0;
+      const move = Math.max(0, d.active - gym);
+      if (gym > 0) rows.push(`Gym session: <b>~${g(gym)}</b>`);
+      rows.push(`Walking &amp; daily movement${d.steps != null ? ` (${fmtN(d.steps)} steps)` : ""}: <b>${g(move)}</b>`);
+      rows.push(`<span style="opacity:.6">Gym &amp; movement come from your watch's active energy; the gym slice is Coach's estimate of your session.</span>`);
+    } else {
+      if (d.trainKcal > 0) rows.push(`Gym session: <b>~${g(d.trainKcal)}</b> · estimate`);
+      if (d.stepKcal > 0) rows.push(`Walking${d.steps != null ? ` (${fmtN(d.steps)} steps)` : ""}: <b>~${g(d.stepKcal)}</b> · estimate`);
+      if (!d.trainKcal && !d.stepKcal) rows.push(`<span style="opacity:.6">No watch data for this day, so only the resting estimate is counted. Active burn shows once your watch syncs.</span>`);
+    }
+    alertBox({ title: `🔥 Burned · ${g(d.burned)}`, msg: rows.join("<br>") });
+  },
   sleepInfo: () => { const h = (dayData(sumDay).h) || {}; if (h.sleep == null) { alertBox({ title: "🌙 Sleep", msg: "No sleep data for this day yet. Add sleep to your watch Shortcut (Settings → Watch setup) or enter it by hand under Amazfit watch." }); return; } const base = median(Array.from({ length: 14 }, (_, i) => (S.health[addDays(sumDay, -(i + 1))] || {}).sleep).filter(x => x > 0)); alertBox({ title: `🌙 Sleep · ${fmtHm(h.sleep)}`, msg: [h.deep != null && `Deep: <b>${fmtHm(h.deep)}</b> (${Math.round(h.deep / h.sleep * 100)}%)`, h.rem != null && `REM: <b>${fmtHm(h.rem)}</b> (${Math.round(h.rem / h.sleep * 100)}%)`, h.core != null && `Light: <b>${fmtHm(h.core)}</b>`, h.awake != null && `Awake: ${fmtHm(h.awake)}`, h.rhr != null && `Resting heart rate: ${h.rhr} bpm`, base && `Your usual: ${fmtHm(base)}`, sleepWord(h.sleep), `<span style="opacity:.55;font-size:13px">${h.pieces ? h.pieces + " pieces from Health · " : ""}synced ${S.settings.lastSync ? new Date(S.settings.lastSync).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "never"}</span>`].filter(Boolean).join("<br>"), buttons: [{ t: "Sync now", b: true }, { t: "Copy raw watch data" }, { t: "OK" }], vertical: true }).then(async r => { if (r.i === 0) { await syncGist(false, true); rerender(); A.sleepInfo(); } else if (r.i === 1) { try { await navigator.clipboard.writeText(S.settings.lastRaw || "nothing synced yet"); toast("Copied — paste it to Claude"); } catch (e) { toast("Couldn't copy"); } } }); },
   healthSave: () => { const sh = topSheet(); const vals = {}; $$("[data-hk]", sh.el).forEach(i => { const n = num(i.value); if (!isNaN(n)) vals[i.dataset.hk] = i.dataset.hk === "sleep" ? r1(n) : Math.round(n); }); if (Object.keys(vals).length) S.health[sh.k] = { ...(S.health[sh.k] || {}), ...vals, src: "manual", at: Date.now() }; else delete S.health[sh.k]; save(); closeSheet(sh); rerender(); },
   setGoal: d => { S.settings.goal = d.k; save(); rerender(); },
