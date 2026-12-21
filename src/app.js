@@ -87,7 +87,8 @@ function loadState() {
 let S = loadState();
 function secrets() { try { return JSON.parse(localStorage.getItem(LS_SECRET)) || {}; } catch (e) { return {}; } }
 function setSecret(k, v) { const s = secrets(); s[k] = v; try { localStorage.setItem(LS_SECRET, JSON.stringify(s)); } catch (e) { } }
-function save() { S.savedAt = Date.now(); try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) { } cloudQueue(); badgeTick(); }
+function save() { S.savedAt = Date.now(); try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) { } cloudQueue(); badgeTick(); widgetQueue(); }
+let wgTimer = null, wgLast = "";
 let _bt = 0;
 function badgeTick() { clearTimeout(_bt); _bt = setTimeout(() => { try { if (S.active) return; const fresh = checkBadges(); if (fresh.length) { const b = BADGES.find(x => x[0] === fresh[0]); toast(`${b[1]} Badge unlocked: ${b[2]}${fresh.length > 1 ? ` (+${fresh.length - 1})` : ""}`); if (navigator.vibrate) navigator.vibrate(30); } } catch (e) { } }, 1200); }
 
@@ -1107,6 +1108,7 @@ SCR.settings = () => {
    ${row({ t: "Back up now", s: g.lastBackup ? "Last backup " + new Date(g.lastBackup).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "No backup yet", a: "backupNow", cls: "link" })}
    ${row({ t: "Restore from GitHub", a: "restoreNow", cls: "link" })}
   </div><div class="secfoot">Saves everything to your private Gist (same Gist ID and token as the watch sync). It runs after every workout and whenever you open the app, at most every 6 hours — iPhone web apps can't run while they're closed.</div></div>`;
+  h += widgetSection();
   h += `<div class="sechead"><span>Data</span></div><div class="sec"><div class="group">
    ${row({ t: "Replay the tutorial", a: "startTour", cls: "link" })}
    ${row({ t: "Import from Strong", a: "strongOpen", cls: "link" })}
@@ -2415,6 +2417,25 @@ const A = {
     } catch (e) { alertBox({ title: "Couldn't create the Gist", msg: esc(e.message) + ". Check that the token has the “gist” permission." }); }
   },
   restoreNow: () => restoreGist(),
+  async widgetOn() {
+    const tok = (secrets().gistToken || "").trim(); if (!tok) { toast("Paste your GitHub token first"); return; }
+    if (!(await confirmBox("Turn on widget data?", "Coach will put today's workout progress, calories, protein and steps in an unlisted Gist. Anyone with its link can read them.", "Turn on"))) return;
+    try {
+      const now = widgetData();
+      const r = await fetch("https://api.github.com/gists", { method: "POST", headers: { Accept: "application/vnd.github+json", Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: JSON.stringify({ description: "Coach widget", public: false, files: { "coach-widget.json": { content: JSON.stringify({ ...now, at: Date.now() }) } } }) });
+      const j = await r.json(); if (!r.ok) throw new Error(j.message || "GitHub said " + r.status);
+      wgLast = JSON.stringify(now); S.settings.widgetGist = j.id; S.settings.widgetURL = `https://gist.githubusercontent.com/${j.owner.login}/${j.id}/raw/coach-widget.json`; save(); rerender(); toast("Widget data is on ✓");
+    } catch (e) { alertBox({ title: "Couldn't turn it on", msg: esc(e.message) + ". Check that the token has the “gist” permission." }); }
+  },
+  widgetCopy: () => A.copyTxt({ t: S.settings.widgetURL }),
+  async widgetOff() {
+    if (!(await confirmBox("Turn off widget data?", "Deletes the shared Gist. The widget stops updating.", "Turn off"))) return;
+    try {
+      const r = await fetch("https://api.github.com/gists/" + encodeURIComponent(S.settings.widgetGist), { method: "DELETE", headers: { Accept: "application/vnd.github+json", Authorization: "Bearer " + (secrets().gistToken || "").trim() } });
+      if (!r.ok && r.status !== 404) throw new Error("GitHub said " + r.status);
+      delete S.settings.widgetGist; delete S.settings.widgetURL; save(); rerender(); toast("Widget data is off");
+    } catch (e) { alertBox({ title: "Couldn't delete it", msg: esc(e.message) }); }
+  },
   addTip: () => { const t = proteinTip(foodDay); if (!t) return; const f = { name: t.food.name, kcal100: t.food.kcal100, p100: t.food.p100, c100: t.food.c100, f100: t.food.f100, grams: t.grams }; (S.meals[foodDay] = S.meals[foodDay] || []).push({ id: uid(), meal: mealNow(), ...f }); rememberFood(f); save(); rerender(); toast("Protein added 🍗"); celebrate(checkBadges()); },
   async saveMeal(d) { const list = (S.meals[foodDay] || []).filter(i => i.meal === d.meal); if (!list.length) return; const n = await ask("Name this meal", "", { mode: "text", ph: "e.g. My usual chicken & rice" }); if (!n || !n.trim()) return; S.savedMeals = [...(S.savedMeals || []), { id: uid(), name: n.trim().slice(0, 40), items: list.map(({ name, kcal100, p100, c100, f100, grams }) => ({ name, kcal100, p100, c100, f100, grams })) }]; save(); rerender(); toast("Saved — tap it next time to add in one go"); },
   shareWk: d => { const w = S.workouts.find(x => x.id === d.id); if (w) shareSheet(w); },
@@ -2973,6 +2994,38 @@ async function restoreGist() {
     if (!(await confirmBox("Restore this backup?", `From ${esc(when)} · ${(o.workouts || []).length} workouts. It replaces what's on this phone now.`, "Restore"))) return;
     const d0 = defaults(); const keep = S.settings; S = { ...d0, ...o, settings: { ...d0.settings, ...o.settings, gistId: keep.gistId } }; addCustomToLib(); save(); rerender(); toast("Backup restored");
   } catch (e) { alertBox({ title: "Restore failed", msg: esc(e.message) }); }
+}
+
+/* ============ Home Screen widget ============ */
+// The widget can't read this phone's storage, so today's totals (and nothing else) go to a small Gist of their own.
+function widgetData() {
+  const t = dkey(), d = dayData(t), g = S.settings, pw = planWeek(), days = n => Array.from({ length: 7 }, (_, i) => addDays(t, n + i));
+  let wk = { s: "none" };
+  if (S.active) { const ex = S.active.exercises; wk = { s: "live", n: S.active.name, a: ex.filter(e => e.sets.some(x => !x.wu) && e.sets.every(x => x.wu || x.done)).length, b: ex.length }; }
+  else if (pw.todayW.length) { const w = pw.todayW[pw.todayW.length - 1]; wk = { s: "done", n: w.name, m: Math.round((w.end - w.start) / 60000) }; }
+  return {
+    v: 1, day: t, wk, next: pw.next ? pw.next.name : "", nextN: pw.next ? pw.next.items.length : 0, week: [pw.nDone, pw.slots.length], train: pw.slots.map(x => x.wd),
+    first: pw.slots.length ? pw.slots[0].r.name : "", kcal: Math.round(d.food.kcal), protein: Math.round(d.food.p || 0), proteinGoal: g.proteinGoal, steps: d.steps == null ? null : Math.round(d.steps), stepGoal: g.stepGoal,
+    goals: Object.fromEntries(days(0).map(k => [k, goalsFor(k).kcal])), hist: days(-6).map(k => { const x = dayData(k); return [k, Math.round(x.food.kcal), x.steps == null ? null : Math.round(x.steps)]; }),
+  };
+}
+function widgetQueue() { if (!S.settings.widgetGist) return; clearTimeout(wgTimer); wgTimer = setTimeout(() => widgetPush(false), 5000); }
+async function widgetPush(leaving) {
+  clearTimeout(wgTimer);
+  const id = S.settings.widgetGist, tok = (secrets().gistToken || "").trim(); if (!id || !tok) return;
+  let now; try { now = widgetData(); } catch (e) { return; }
+  const key = JSON.stringify(now); if (key === wgLast) return; wgLast = key;
+  try {
+    const r = await fetch("https://api.github.com/gists/" + encodeURIComponent(id), { method: "PATCH", keepalive: !!leaving, headers: { Accept: "application/vnd.github+json", Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: JSON.stringify({ files: { "coach-widget.json": { content: JSON.stringify({ ...now, at: Date.now() }) } } }) });
+    if (!r.ok) wgLast = "";
+  } catch (e) { wgLast = ""; }
+}
+document.addEventListener("visibilitychange", () => { if (document.hidden) widgetPush(true); else widgetQueue(); });
+function widgetSection() {
+  const on = S.settings.widgetGist;
+  return `<div class="sechead"><span>Home Screen widget</span></div><div class="sec"><div class="group">${on
+    ? row({ t: "Copy widget link", s: "Paste it to Claude to connect the widget", a: "widgetCopy", cls: "link" }) + row({ t: "Turn off and delete the shared data", a: "widgetOff", cls: "link" })
+    : row({ t: "Turn on widget data", a: "widgetOn", cls: "link" })}</div><div class="secfoot">Shares only your workout name and progress, calories, protein and steps (today and the last 7 days) in a separate unlisted Gist. Anyone who has the link can read it, so keep it to yourself. It updates while Coach is open.</div></div>`;
 }
 
 /* ============ offline ============ */
