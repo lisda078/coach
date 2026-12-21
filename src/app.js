@@ -857,8 +857,8 @@ SCR.routine = ({ id, edit }) => {
   h += `<div class="sechead"><span>Exercises</span></div><div class="sec"><div class="group">`;
   h += r.items.map((exId, i) => {
     const e = EX(exId), p = P(exId), st = coachStatus(exId);
-    const tail = edit ? `<button class="navbtn tight" style="color:var(--red)" data-a="removeItem" data-i="${i}">${IC.minus}</button>` : "";
-    return `<div class="row ind ${edit ? "" : "tap"}" ${edit ? `data-drag="rt" data-di="${i}" data-a="tplEx" data-id="${exId}"` : `data-a="openEx" data-id="${exId}"`} style="cursor:pointer">${thumb(e)}<div class="grow"><div class="t ell">${esc(e.name)}</div><div class="s">${p.sets} × ${p.min}–${p.max}${p.weight != null ? ` · ${fmtKg(p.weight)} kg` : ""}${edit && wuLabel(exId) ? ` · ${wuLabel(exId)}` : ""} ${st.kind === "up" ? `<span class="badge p">↑ ${fmtKg(nextWeight(p))} kg</span>` : ""}</div></div>${tail}${edit ? "" : IC.chev}</div>`;
+    const tail = "";
+    return `<div class="row ind ${edit ? "swipe" : "tap"}" ${edit ? `data-drag="rt" data-di="${i}" data-sdel="removeItem" data-i="${i}" data-a="tplEx" data-id="${exId}"` : `data-a="openEx" data-id="${exId}"`} style="cursor:pointer">${thumb(e)}<div class="grow"><div class="t ell">${esc(e.name)}</div><div class="s">${p.sets} × ${p.min}–${p.max}${p.weight != null ? ` · ${fmtKg(p.weight)} kg` : ""}${edit && wuLabel(exId) ? ` · ${wuLabel(exId)}` : ""} ${st.kind === "up" ? `<span class="badge p">↑ ${fmtKg(nextWeight(p))} kg</span>` : ""}</div></div>${tail}${edit ? "" : IC.chev}</div>`;
   }).join("");
   h += row({ t: "Add exercises", a: "addToRoutine", cls: "link", lead: `<span class="ico" style="background:var(--green)">${IC.plus}</span>` });
   h += `</div><div class="secfoot">${edit ? "Tap an exercise to change its sets, reps, weight and warm-ups." : "Tap an exercise to set its sets, rep range and starting weight."} The coach uses the rep range to decide when you go heavier.</div></div>`;
@@ -894,10 +894,9 @@ function tplExSheet(id) {
       const list = p.wuList || [];
       h += `<div class="sec"><div class="group">${list.map((x, i) => {
         const kg = x.pct != null && p.weight > 0 ? roundStep(p.weight * x.pct, id) : x.w;
-        return `<div class="row wurow"><span class="wun">W${i + 1}</span><div class="grow"></div>
+        return `<div class="row wurow swipe" data-sdel="wuDel" data-id="${esc(id)}" data-n="${i}"><span class="wun">W${i + 1}</span><div class="grow"></div>
           <button class="pill" style="margin-right:8px;min-width:76px;justify-content:center" data-a="wuKg" data-id="${esc(id)}" data-n="${i}">${fmtKg(kg)} kg</button>
-          <div class="stepper"><button data-a="wuReps" data-id="${esc(id)}" data-n="${i}" data-d="-1">−</button><span>${x.r} reps</span><button data-a="wuReps" data-id="${esc(id)}" data-n="${i}" data-d="1">+</button></div>
-          <button class="navbtn" style="color:var(--red);margin-left:2px" data-a="wuDel" data-id="${esc(id)}" data-n="${i}">${IC.minus}</button></div>`;
+          <div class="stepper"><button data-a="wuReps" data-id="${esc(id)}" data-n="${i}" data-d="-1">−</button><span>${x.r} reps</span><button data-a="wuReps" data-id="${esc(id)}" data-n="${i}" data-d="1">+</button></div></div>`;
       }).join("")}${row({ t: "Add warm-up set", a: "wuAdd", d: { id }, cls: "link", lead: `<span class="ico" style="background:var(--green)">${IC.plus}</span>` })}</div>
       <div class="secfoot">${p.weight > 0 ? `Tap a weight to change it. Warm-ups are kept as a % of your ${fmtKg(p.weight)} kg working weight (${list.map(x => x.pct != null ? Math.round(x.pct * 100) + "%" : fmtKg(x.w) + " kg").join(", ")}), so they go up when the coach moves you heavier.` : "Set a working weight above so warm-ups can scale with it."}</div></div>`;
     }
@@ -998,7 +997,7 @@ SCR.workout = ({ id }) => {
   h += recapHTML(w);
   w.exercises.forEach(e => { const done = e.sets.filter(s => s.done); if (!done.length) return; h += `<div class="sechead"><span>${esc(EX(e.exId).name)}</span></div><div class="sec"><div class="group">${(() => { let n = 0; return done.map(s => row({ t: s.wu ? `<span class="muted">Warm-up</span>` : `Set ${++n}`, v: s.min != null ? `${fmtN(s.min)} min${+s.km ? ` · ${s.km} km` : ""}` : s.sec != null ? `${s.sec} s` : kindOf(e.exId) === "bw" ? `${LD(e.exId, s.w).replace(" (assisted)", "")} × ${s.r}` : `${fmtKg(+s.w)} kg × ${s.r}` })).join(""); })()}${e.note ? row({ t: `<span class="muted">${esc(e.note)}</span>` }) : ""}</div></div>`; });
   if (w.note) h += `<div class="sechead"><span>Note</span></div><div class="sec"><div class="card">${esc(w.note)}</div></div>`;
-  h += `<div class="sec"><div class="group">${row({ t: "Delete workout", a: "deleteWorkout", d: { id }, cls: "danger" })}</div><div class="secfoot">Deleting doesn't undo coach decisions already made.</div></div>`;
+  h += `<div class="secfoot">To delete this workout, swipe it left in your history. Deleting doesn't undo coach decisions already made.</div>`;
   return h;
 };
 
@@ -1605,7 +1604,6 @@ function productEditor(pre = {}, opt = {}) {
     h += `<div class="sechead"><span>Nutrition per 100 ${u}</span></div><div class="sec"><div class="group">${NUTRI.map(([k, l, un]) => row({ t: l.startsWith("  ") ? `<span class="muted" style="padding-left:14px">${esc(l.trim())}</span>` : esc(l), tail: inp(k, "–") + `<span class="v" style="margin-left:6px;width:30px">${un}</span>` })).join("")}</div>
       ${f.kcal100 > 0 && (+f.p100 || 0) * 4 + (+f.c100 || 0) * 4 + (+f.f100 || 0) * 9 > f.kcal100 * 1.35 ? `<div class="secfoot" style="color:var(--orange)">⚠︎ The macros add up to more calories than listed — double-check the numbers.</div>` : ""}</div>`;
     h += `<div class="sechead"><span>Sizes</span></div><div class="sec"><div class="group">${row({ t: `Whole pack`, tail: inp("pack", "e.g. 500", "decimal", "80px") + `<span class="v" style="margin-left:6px;width:30px">${u}</span>` })}${row({ t: `One serving`, tail: inp("serving", "e.g. 250", "decimal", "80px") + `<span class="v" style="margin-left:6px;width:30px">${u}</span>` })}</div><div class="secfoot">These become one-tap buttons when you add it (“1 pack”, “1 serving”).</div></div>`;
-    if (!opt.isNew) h += `<div class="sec"><button class="btn gray" data-a="pfDelete" style="color:var(--red)">Delete from my foods</button></div>`;
     return h;
   });
   sh.st = st; return sh;
@@ -2142,7 +2140,7 @@ function scanHTML(st) {
   h += `<div class="seg">${MEALS.map(([k, l]) => `<button class="${st.meal === k ? "on" : ""}" data-a="scanMeal" data-k="${k}">${l}</button>`).join("")}</div>`;
   const tot = st.items.reduce((a, i) => a + i.kcal100 * (+i.grams || 0) / 100, 0);
   h += `<div class="sechead"><span>Detected — check the grams</span><span>${fmtN(tot)} kcal</span></div><div class="sec"><div class="group">`;
-  h += st.items.map((i, k) => `<div class="fooditem"><div style="flex:1;min-width:0"><input class="nm" data-i="scanName" data-k="${k}" value="${esc(i.name)}"><div class="muted" style="font-size:12px;margin-top:2px">per 100 g: ${Math.round(i.kcal100)} kcal · P ${r1(i.p100)} · C ${r1(i.c100)} · F ${r1(i.f100)}</div></div><div class="gr"><input inputmode="numeric" data-i="scanGrams" data-k="${k}" value="${esc(i.grams)}">g</div><div class="kc" data-kc="${k}">${fmtN(i.kcal100 * i.grams / 100)} kcal</div><button class="del" data-a="scanDel" data-k="${k}">${IC.minus}</button></div>`).join("");
+  h += st.items.map((i, k) => `<div class="fooditem swipe" data-sdel="scanDel" data-k="${k}"><div style="flex:1;min-width:0"><input class="nm" data-i="scanName" data-k="${k}" value="${esc(i.name)}"><div class="muted" style="font-size:12px;margin-top:2px">per 100 g: ${Math.round(i.kcal100)} kcal · P ${r1(i.p100)} · C ${r1(i.c100)} · F ${r1(i.f100)}</div></div><div class="gr"><input inputmode="numeric" data-i="scanGrams" data-k="${k}" value="${esc(i.grams)}">g</div><div class="kc" data-kc="${k}">${fmtN(i.kcal100 * i.grams / 100)} kcal</div></div>`).join("");
   h += row({ t: "Add a food", a: "scanAdd", cls: "link" }) + `</div><div class="secfoot">Tip: weigh the main items once — AI portion guesses are rough. Tap a name to rename it.</div></div>`;
   h += `<div class="sechead"><span>${st.fixed ? "Corrected ✓ — still wrong?" : "Something wrong? Tell the AI"}</span></div><div class="sec"><div class="card scanfix"><textarea data-i="scanNote" rows="2" placeholder="e.g. no chocolate, it's filled with red fruit jam" ${st.fixing ? "disabled" : ""}>${esc(st.note || "")}</textarea><button class="btn" data-a="scanFix" ${st.fixing ? "disabled" : ""}>${st.fixing ? "Fixing…" : "Fix it"}</button></div></div>`;
   return h;
@@ -2670,14 +2668,13 @@ const A = {
   async editFood(d) {
     const list = S.meals[foodDay] || [], it = list.find(x => x.id === d.id); if (!it) return;
     if (it.parts) {
-      const k2 = await actionSheet(`${it.name} · ${fmtN(it.kcal100 * it.grams / 100)} kcal`, [{ t: "Change ingredients for this day" }, { t: "Move to another meal" }, { t: "Delete", d: true }]);
+      const k2 = await actionSheet(`${it.name} · ${fmtN(it.kcal100 * it.grams / 100)} kcal`, [{ t: "Change ingredients for this day" }, { t: "Move to another meal" }]);
       if (k2 === 0) { const sh = mealBuilder({ id: it.mealId || uid(), name: it.name, items: it.parts.map(p => ({ ...p })), servings: 1 }, { mode: "once", onSave: mm => { const e = mealEntry({ id: it.mealId, name: it.name, photo: it.photo, servings: 1 }, mm.items, it.meal); Object.assign(it, { grams: e.grams, kcal100: e.kcal100, p100: e.p100, c100: e.c100, f100: e.f100, parts: e.parts }); save(); rerender(); } }); }
       if (k2 === 1) { const m2 = await actionSheet("Move to", MEALS.map(([, l]) => ({ t: l }))); if (m2 >= 0) { it.meal = MEALS[m2][0]; save(); rerender(); } }
-      if (k2 === 2) A.delFood({ id: it.id });
       return;
     }
     const ml = unitOf(it) === "ml";
-    const k = await actionSheet(`${it.name} · ${fmtN(it.grams)} ${unitOf(it)}`, [{ t: ml ? "Change ml" : "Change grams" }, { t: "Move to another meal" }, { t: "Delete", d: true }, { t: ml ? "It's a food — use grams" : "It's a drink — use ml" }, { t: `Fix nutrition (per 100 ${unitOf(it)})` }]);
+    const k1 = await actionSheet(`${it.name} · ${fmtN(it.grams)} ${unitOf(it)}`, [{ t: ml ? "Change ml" : "Change grams" }, { t: "Move to another meal" }, { t: ml ? "It's a food — use grams" : "It's a drink — use ml" }, { t: `Fix nutrition (per 100 ${unitOf(it)})` }]); const k = k1 >= 2 ? k1 + 1 : k1; // "Delete" left this menu — swipe the food left instead
     if (k === 4) {
       const fields = [["kcal100", "Calories (kcal)"], ["p100", "Protein (g)"], ["c100", "Carbs (g)"], ["f100", "Fat (g)"]], nv = {};
       for (const [key, l] of fields) { const v = await ask(`${l} per 100 ${unitOf(it)}`, it[key] || "", { mode: "decimal", msg: `${esc(it.name)} — from the label` }); if (v == null) return; nv[key] = r1(num(v) || 0); }
@@ -3355,12 +3352,12 @@ function waterHistory(day) {
     const all = [...log, ...drinks, ...other].sort((a, b) => (b.t || 0) - (a.t || 0));
     const tm = t => t ? hhmm(t) : "–";
     const rows = all.map(x => x.kind === "w"
-      ? `<div class="row"><span class="wtime">${tm(x.t)}</span><div class="grow"><div class="t">💧 ${x.ml > 0 ? "+" : ""}${fmtN(x.ml)} ml water</div></div><button class="navbtn tight" style="color:var(--red)" data-a="waterDel" data-k="${day}" data-i="${x.i}" aria-label="Remove">${IC.minus}</button></div>`
+      ? `<div class="row swipe" data-sdel="waterDel" data-k="${day}" data-i="${x.i}"><span class="wtime">${tm(x.t)}</span><div class="grow"><div class="t">💧 ${x.ml > 0 ? "+" : ""}${fmtN(x.ml)} ml water</div></div></div>`
       : x.kind === "d" ? `<div class="row"><span class="wtime">${tm(x.t)}</span><div class="grow"><div class="t ell">🥤 ${esc(x.name)}</div><div class="s">${fmtN(x.ml)} ml · from your food log · counts as water</div></div></div>`
       : `<div class="row"><span class="wtime">${tm(x.t)}</span><div class="grow"><div class="t ell">🥛 ${esc(x.name)}</div><div class="s">${fmtN(x.g)} g · logged as food (not in ml, so not counted)</div></div></div>`).join("");
     return `<div class="grab"></div><div class="sheethead"><span style="width:60px"></span><div class="ttl">Drinks · ${day === dkey() ? "today" : fmtDay(day)}</div><button class="navbtn bold" data-a="closeSheet">Done</button></div>
      <div class="px muted mb16" style="font-size:15px"><b style="color:var(--text)">${r1(waterTotal(day) / 1000)} L</b> in total — ${r1(plain / 1000)} L water + ${r1(drinksMl(day) / 1000)} L from drinks.</div>
-     <div class="sec"><div class="group">${rows || `<div class="empty">Nothing logged yet.</div>`}${early > 0 ? `<div class="row"><span class="wtime">–</span><div class="grow"><div class="t">💧 ${fmtN(early)} ml water</div><div class="s">logged before times were kept</div></div></div>` : ""}</div><div class="secfoot">Newest first. Drinks you log as food in ml (shakes, Monster, juice, milk…) count towards your water automatically.</div></div>`;
+     <div class="sec"><div class="group">${rows || `<div class="empty">Nothing logged yet.</div>`}${early > 0 ? `<div class="row"><span class="wtime">–</span><div class="grow"><div class="t">💧 ${fmtN(early)} ml water</div><div class="s">logged before times were kept</div></div></div>` : ""}</div><div class="secfoot">Newest first. Swipe a glass left to remove it. Drinks you log as food in ml (shakes, Monster, juice, milk…) count towards your water automatically.</div></div>`;
   });
 }
 function waterCard(k) {
@@ -3590,7 +3587,7 @@ SCR.shop = () => {
   const items = shopItems(), extra = sh.extra;
   h += `<div class="sechead"><span>To buy</span>${items.length || extra.length ? `<button data-a="shopCopy">Copy list</button>` : ""}</div><div class="sec"><div class="group">`;
   h += items.map(o => `<button class="row shopi ${sh.ticks[o.name] ? "got" : ""}" data-a="shopTick" data-n="${esc(o.name)}"><span class="chk">${sh.ticks[o.name] ? IC.check : ""}</span>${foodThumb(o.pic || { name: o.name }, 36)}<div class="grow"><div class="t ell">${esc(o.name)}</div><div class="s ell">${o.pack ? `${fmtG(o.g, o.ml)} needed · ` : ""}${esc([...o.uses].join(", "))}</div></div><span class="v">${shopQty(o)}</span></button>`).join("");
-  h += extra.map((x, i) => `<button class="row shopi ${sh.ticks["x:" + x] ? "got" : ""}" data-a="shopTick" data-n="${esc("x:" + x)}"><span class="chk">${sh.ticks["x:" + x] ? IC.check : ""}</span><div class="grow"><div class="t ell">${esc(x)}</div></div><span class="v" data-a="shopDelX" data-i="${i}" style="color:var(--red)">✕</span></button>`).join("");
+  h += extra.map((x, i) => `<button class="row shopi swipe ${sh.ticks["x:" + x] ? "got" : ""}" data-a="shopTick" data-n="${esc("x:" + x)}" data-sdel="shopDelX" data-i="${i}"><span class="chk">${sh.ticks["x:" + x] ? IC.check : ""}</span><div class="grow"><div class="t ell">${esc(x)}</div></div></button>`).join("");
   if (!items.length && !extra.length) h += `<div class="empty">Nothing planned for that week.</div>`;
   h += row({ t: "Add something else", a: "shopAddX", cls: "link" }) + `</div><div class="secfoot">Packs are counted from the pack size of your scanned foods. Amounts are as you weigh them — cooked rice and pasta weigh about 2.5× dry, so buy about 40% of the cooked amount dry.</div></div>`;
   const used = meals.filter(m => (wk.counts[m.id] || 0) > 0 || ((sh.adj || {})[m.id]));
@@ -4124,7 +4121,7 @@ function wEditor({ title, sub = "", list = [], note = "", prompt, plates, onSave
     return `<div class="sheethead"><button class="navbtn" data-a="wedCancel">Cancel</button><div class="ttl ell">${esc(title)}</div><button class="navbtn" style="font-weight:600" data-a="wedSave">Save</button></div>
     <div class="px">${seg}<div class="wedsub">${esc(sub)}${valid.length ? ` · <b>${valid.length}</b> weights · ${fmtKg(valid[0])}–${fmtKg(valid[valid.length - 1])} kg` : ""}</div>${st.note ? `<div class="wednote">${esc(st.note)}</div>` : ""}
     <div class="wedacts"><button class="btn small gray" data-a="wedPhotos">📸 Add from photos</button>${plates ? `<button class="btn small gray" data-a="wedPlates">🏋️ From my plates</button>` : ""}</div></div>
-    <div class="sec"><div class="group wedtable">${L.length ? L.map((x, i) => `<div class="row wedrow"><span class="wednum">${i + 1}</span><input class="wedin" data-wv="${i}" inputmode="decimal" value="${esc(x)}" placeholder="0"><span class="wedkg">kg</span><button class="wedx" data-a="wedDel" data-i="${i}" aria-label="Remove">✕</button></div>`).join("") : `<div class="empty" style="padding:22px">No weights yet — add photos or type them in.</div>`}
+    <div class="sec"><div class="group wedtable">${L.length ? L.map((x, i) => `<div class="row wedrow swipe" data-sdel="wedDel" data-i="${i}"><span class="wednum">${i + 1}</span><input class="wedin" data-wv="${i}" inputmode="decimal" value="${esc(x)}" placeholder="0"><span class="wedkg">kg</span></div>`).join("") : `<div class="empty" style="padding:22px">No weights yet — add photos or type them in.</div>`}
     <button class="row wedadd" data-a="wedAdd">＋ Add weight</button></div><div class="secfoot">Sorted lightest to heaviest when you save. Tap a number to change it.</div></div>
     ${st.onClear ? `<div class="sec"><button class="btn gray" style="color:var(--red)" data-a="wedClear">Remove these weights</button></div>` : ""}<div style="height:30px"></div>`;
   }, { cls: "full" });
