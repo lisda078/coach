@@ -1833,20 +1833,35 @@ const hhmm = ms => new Date(ms).toLocaleTimeString("en-GB", { hour: "2-digit", m
 const isCardio = e => kindOf(e.exId) === "cardio";
 const cardioMins = (w, done) => w.exercises.filter(isCardio).reduce((n, e) => n + e.sets.filter(s => !!s.done === done || done == null).reduce((m, s) => m + (parseFloat(String(s.min || s.phMin || "").replace(",", ".")) || 0), 0), 0);
 const liftSets = (w, done) => w.exercises.filter(e => !isCardio(e)).reduce((n, e) => n + e.sets.filter(s => done == null || !!s.done === done).length, 0);
+// Finish time = the sum of what's left, set by set: warm-ups and working sets (time under the bar),
+// the rest after each one (your real rest settings, warm-ups shorter, none inside a superset or after the very last set),
+// moving to the next exercise / loading plates, and the cardio minutes. Then scaled by how fast you're actually going today.
+const SET_SECS = (ae, s) => { const k = kindOf(ae.exId); if (k === "time") return (+s.sec || +s.ph || 30) + 10; const r = +s.r || +s.ph || P(ae.exId).max || 10; return Math.round(r * (s.wu ? 2.5 : 3.5) + 15); };
+function planSecs(a, onlyDone) {
+  const L = a.exercises; let t = 0, lastEi = -1; const left = [];
+  L.forEach((ae, ei) => { if (isCardio(ae)) return; ae.sets.forEach((s, si) => { if (!!s.done === !!onlyDone) left.push({ ae, ei, s, si }); }); });
+  left.forEach((x, n) => {
+    t += SET_SECS(x.ae, x.s);
+    const nx = left[n + 1]; if (!nx) return;
+    const ss = x.ae.ss && nx.ae.ss === x.ae.ss && nx.ei !== x.ei;
+    if (!ss) t += restSecs(x.ae, x.s);
+    if (nx.ei !== x.ei && !ss) t += 75; // walk over, set up, load the plates
+  });
+  return t;
+}
 function etaText() {
   const a = S.active; if (!a) return "";
-  const total = liftSets(a), done = liftSets(a, true), cardioLeft = cardioMins(a, false);
-  if (!total && !cardioLeft && !a.exercises.length) return "";
-  const el = Math.max(0, Date.now() - a.start - cardioMins(a, true) * 60000), past = pastRuns(a.routineId, a.name);
-  const pp = past.map(w => ({ ms: (w.end - w.start) - cardioMins(w, true) * 60000, n: liftSets(w, true) })).filter(x => x.n > 0 && x.ms > 0);
-  const histPace = pp.length ? median(pp.map(x => x.ms / x.n)) : null;
-  const pace = done >= 3 ? (histPace ? (el / done) * .6 + histPace * .4 : el / done) : (histPace || 150e3);
-  const end = Date.now() + (total - done) * pace + cardioLeft * 60000, proj = (end - a.start) / 60000;
-  const usual = past.length ? median(past.map(w => (w.end - w.start) / 60000)) : null;
-  if (done === total && !cardioLeft) return "all sets done";
+  const cardioLeft = cardioMins(a, false), leftSecs = planSecs(a, false), doneN = liftSets(a, true);
+  if (!a.exercises.length) return "";
+  if (!leftSecs && !cardioLeft) return "all sets done";
+  // today's pace: actual time spent on the lifting done so far vs what the plan says it should have taken
+  const el = Math.max(0, Date.now() - a.start - cardioMins(a, true) * 60000) / 1000, planned = planSecs(a, true);
+  const pace = doneN >= 3 && planned > 0 ? Math.min(1.6, Math.max(.75, el / planned)) : 1;
+  let restLeft = rest && rest.end > Date.now() ? (rest.end - Date.now()) / 1000 : 0;
+  const end = Date.now() + (leftSecs * pace + restLeft) * 1000 + cardioLeft * 60000;
   let s = `finish ~${hhmm(end)}`;
   if (cardioLeft) s += ` · incl. ${Math.round(cardioLeft)} min cardio`;
-  if (usual && done >= 3 && done < total && proj > usual * 1.12) s += ` · ${Math.round(proj - usual)} min slower than usual`;
+  if (doneN >= 3 && pace > 1.15) s += ` · going ${Math.round((pace - 1) * 100)}% slower than planned`;
   return s;
 }
 
