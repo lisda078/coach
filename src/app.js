@@ -1852,22 +1852,20 @@ function etaText() {
   const a = S.active; if (!a) return "";
   const cardioLeft = cardioMins(a, false), leftSecs = planSecs(a, false), doneN = liftSets(a, true);
   if (!a.exercises.length) return "";
-  if (!leftSecs && !cardioLeft) return "all sets done";
+  if (!leftSecs && !cardioLeft) return "All done — tap Finish";
   // today's pace: actual time spent on the lifting done so far vs what the plan says it should have taken
   const el = Math.max(0, Date.now() - a.start - cardioMins(a, true) * 60000) / 1000, planned = planSecs(a, true);
   const pace = doneN >= 3 && planned > 0 ? Math.min(1.6, Math.max(.75, el / planned)) : 1;
   let restLeft = rest && rest.end > Date.now() ? (rest.end - Date.now()) / 1000 : 0;
   // on the cardio now? (no set ticked for a while = you're on the treadmill): count only the minutes still to go, and the sets you skipped aren't coming
   const gap = a.lastDoneT ? (Date.now() - a.lastDoneT) / 60000 : 0, lastRest = a.lastEx ? P(a.lastEx).rest / 60 : 2;
-  if (cardioLeft && !restLeft && gap > lastRest + 4) {
-    const going = Math.max(0, gap - lastRest - 1), cl = Math.max(1, cardioLeft - going), endC = Date.now() + cl * 60000;
-    return `finish ~${hhmm(endC)} · cardio ~${Math.round(cl)} min left`;
+  const onlyCardio = cardioLeft && !leftSecs; // all lifting done: you're on the treadmill, count down from when you got on
+  if (cardioLeft && !restLeft && a.lastDoneT && (onlyCardio || gap > lastRest + 4)) {
+    const going = Math.max(0, gap - (onlyCardio ? Math.min(lastRest, gap) : lastRest + 1)), cl = Math.max(0, cardioLeft - going);
+    return `Expected finish ${hhmm(Date.now() + cl * 60000)}`;
   }
   const end = Date.now() + (leftSecs * pace + restLeft) * 1000 + cardioLeft * 60000;
-  let s = `finish ~${hhmm(end)}`;
-  if (cardioLeft) s += ` · incl. ${Math.round(cardioLeft)} min cardio`;
-  if (doneN >= 3 && pace > 1.15) s += ` · going ${Math.round((pace - 1) * 100)}% slower than planned`;
-  return s;
+  return `Expected finish ${hhmm(end)}`;
 }
 
 /* ---- Focus mode: one big set at a time ---- */

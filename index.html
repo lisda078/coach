@@ -606,7 +606,7 @@ body:not(.in-sheet) .rest{bottom:calc(66px + var(--safe-b))}
 </style></head><body>
 <div id="app"><div class="view" id="v-gym"></div><div class="view hidden" id="v-food"></div><div class="view hidden" id="v-sum"></div></div>
 <nav class="tabbar"><button class="on" data-t="gym"><svg viewBox="0 0 28 26" fill="currentColor"><rect x="1" y="9" width="3" height="8" rx="1.2"/><rect x="4.5" y="5.5" width="4" height="15" rx="1.6"/><rect x="8.5" y="11.5" width="11" height="3" rx="1"/><rect x="19.5" y="5.5" width="4" height="15" rx="1.6"/><rect x="24" y="9" width="3" height="8" rx="1.2"/></svg>Gym</button><button data-t="food"><svg viewBox="0 0 28 26" fill="currentColor"><path d="M8 2c.6 0 1 .4 1 1v6c0 .6.4 1 1 1V3c0-.6.4-1 1-1s1 .4 1 1v7c.6 0 1-.4 1-1V3c0-.6.4-1 1-1s1 .4 1 1v6.5c0 2-1.4 3.6-3.3 4l.3 9.5c0 .9-.7 1.5-1.5 1.5S9.5 24 9.5 23.1l.3-9.6C8 13 6.8 11.4 6.8 9.5V3c0-.6.6-1 1.2-1z"/><path d="M20.5 2C22.6 2 24 5.4 24 9.4c0 2.4-1 4-2.3 4.7l.3 9c0 .9-.7 1.5-1.5 1.5s-1.5-.6-1.5-1.5L19.3 2.8c0-.5.6-.8 1.2-.8z"/></svg>Food</button><button data-t="sum"><svg viewBox="0 0 28 26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="14" cy="13" r="10.5"/><circle cx="14" cy="13" r="6.2"/><circle cx="14" cy="13" r="2" fill="currentColor"/></svg>Summary</button></nav>
-<script>const BUILD = "1797870518";
+<script>const BUILD = "1797870610";
 // Built-in exercise library (works offline). The full 800+ library with photos loads on top when online.
 // [name, muscle group, equipment, free-exercise-db id (for photos), cue1|cue2|cue3, default increment kg]
 const BUILTIN = [
@@ -2567,22 +2567,20 @@ function etaText() {
   const a = S.active; if (!a) return "";
   const cardioLeft = cardioMins(a, false), leftSecs = planSecs(a, false), doneN = liftSets(a, true);
   if (!a.exercises.length) return "";
-  if (!leftSecs && !cardioLeft) return "all sets done";
+  if (!leftSecs && !cardioLeft) return "All done — tap Finish";
   // today's pace: actual time spent on the lifting done so far vs what the plan says it should have taken
   const el = Math.max(0, Date.now() - a.start - cardioMins(a, true) * 60000) / 1000, planned = planSecs(a, true);
   const pace = doneN >= 3 && planned > 0 ? Math.min(1.6, Math.max(.75, el / planned)) : 1;
   let restLeft = rest && rest.end > Date.now() ? (rest.end - Date.now()) / 1000 : 0;
   // on the cardio now? (no set ticked for a while = you're on the treadmill): count only the minutes still to go, and the sets you skipped aren't coming
   const gap = a.lastDoneT ? (Date.now() - a.lastDoneT) / 60000 : 0, lastRest = a.lastEx ? P(a.lastEx).rest / 60 : 2;
-  if (cardioLeft && !restLeft && gap > lastRest + 4) {
-    const going = Math.max(0, gap - lastRest - 1), cl = Math.max(1, cardioLeft - going), endC = Date.now() + cl * 60000;
-    return `finish ~${hhmm(endC)} · cardio ~${Math.round(cl)} min left`;
+  const onlyCardio = cardioLeft && !leftSecs; // all lifting done: you're on the treadmill, count down from when you got on
+  if (cardioLeft && !restLeft && a.lastDoneT && (onlyCardio || gap > lastRest + 4)) {
+    const going = Math.max(0, gap - (onlyCardio ? Math.min(lastRest, gap) : lastRest + 1)), cl = Math.max(0, cardioLeft - going);
+    return `Expected finish ${hhmm(Date.now() + cl * 60000)}`;
   }
   const end = Date.now() + (leftSecs * pace + restLeft) * 1000 + cardioLeft * 60000;
-  let s = `finish ~${hhmm(end)}`;
-  if (cardioLeft) s += ` · incl. ${Math.round(cardioLeft)} min cardio`;
-  if (doneN >= 3 && pace > 1.15) s += ` · going ${Math.round((pace - 1) * 100)}% slower than planned`;
-  return s;
+  return `Expected finish ${hhmm(end)}`;
 }
 
 /* ---- Focus mode: one big set at a time ---- */
