@@ -600,7 +600,7 @@ body:not(.in-sheet) .rest{bottom:calc(66px + var(--safe-b))}
 </style></head><body>
 <div id="app"><div class="view" id="v-gym"></div><div class="view hidden" id="v-food"></div><div class="view hidden" id="v-sum"></div></div>
 <nav class="tabbar"><button class="on" data-t="gym"><svg viewBox="0 0 28 26" fill="currentColor"><rect x="1" y="9" width="3" height="8" rx="1.2"/><rect x="4.5" y="5.5" width="4" height="15" rx="1.6"/><rect x="8.5" y="11.5" width="11" height="3" rx="1"/><rect x="19.5" y="5.5" width="4" height="15" rx="1.6"/><rect x="24" y="9" width="3" height="8" rx="1.2"/></svg>Gym</button><button data-t="food"><svg viewBox="0 0 28 26" fill="currentColor"><path d="M8 2c.6 0 1 .4 1 1v6c0 .6.4 1 1 1V3c0-.6.4-1 1-1s1 .4 1 1v7c.6 0 1-.4 1-1V3c0-.6.4-1 1-1s1 .4 1 1v6.5c0 2-1.4 3.6-3.3 4l.3 9.5c0 .9-.7 1.5-1.5 1.5S9.5 24 9.5 23.1l.3-9.6C8 13 6.8 11.4 6.8 9.5V3c0-.6.6-1 1.2-1z"/><path d="M20.5 2C22.6 2 24 5.4 24 9.4c0 2.4-1 4-2.3 4.7l.3 9c0 .9-.7 1.5-1.5 1.5s-1.5-.6-1.5-1.5L19.3 2.8c0-.5.6-.8 1.2-.8z"/></svg>Food</button><button data-t="sum"><svg viewBox="0 0 28 26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="14" cy="13" r="10.5"/><circle cx="14" cy="13" r="6.2"/><circle cx="14" cy="13" r="2" fill="currentColor"/></svg>Summary</button></nav>
-<script>const BUILD = "1797866901";
+<script>const BUILD = "1797866982";
 // Built-in exercise library (works offline). The full 800+ library with photos loads on top when online.
 // [name, muscle group, equipment, free-exercise-db id (for photos), cue1|cue2|cue3, default increment kg]
 const BUILTIN = [
@@ -1010,7 +1010,7 @@ function evaluate(ae) {
   const base = p.weight;
   const res = { exId: ae.exId, W, reps, total, base };
   if (ae.deload) return { ...res, kind: "deload", msg: `Lighter-week session logged (${LD(ae.exId, W)}). Your working weight stays at ${LD(ae.exId, base)} — progress picks up again after the week.` };
-  if (base == null) {
+  if (base == null || (ae.coach && ae.coach.kind === "swap")) { // first time on this exercise (a swap's weight was only an estimate)
     if (kd === "bw" && W <= 0 && reps.every(r => r < p.min)) return { ...res, kind: "first", top: false, setW: -10, msg: `Below ${p.min} reps on bodyweight — normal at the start. Next time the coach sets you up <b>assisted at −10 kg</b> (assisted machine or a band) and builds you up to the full bodyweight.` };
     const top = atW.length >= p.sets && reps.slice(0, p.sets).every(r => r >= p.max);
     return { ...res, kind: "first", top, msg: `Working weight set to <b>${LD(ae.exId, W)}</b>. Target: ${p.sets} × ${p.min}–${p.max} reps.` + (top ? ` You already hit the top — next time you'll try ${LD(ae.exId, nextW(ae.exId, W))}.` : "") };
@@ -3926,9 +3926,9 @@ async function doSwap(sh, newId, est) {
   const i = sh.swapI, L = S.active.exercises, old = L[i], oldW = curWeight(i);
   const p = P(newId), fresh = p.weight == null && !lastSession(newId);
   let start = null, why = "";
-  if (fresh && oldW > 0) { start = est && est.w ? roundStep(est.w, newId) : guessStart(old.exId, newId, oldW); why = est && est.why || `Estimated from your ${fmtKg(oldW)} kg on ${EX(old.exId).name}.`; if (start > 0) p.weight = start; }
+  if (fresh && oldW > 0) { start = est && est.w ? roundStep(est.w, newId) : guessStart(old.exId, newId, oldW); why = est && est.why || `Estimated from your ${fmtKg(oldW)} kg on ${EX(old.exId).name}.`; }
   const nw = makeActiveExercise(newId, { sets: old.sets.filter(s => !s.done) }); if (old.ss) nw.ss = old.ss;
-  if (start > 0) nw.coach = { kind: "swap", w: start, why };
+  if (start > 0) { nw.coach = { kind: "swap", w: start, why }; const wu = warmupSets(newId, start); nw.sets = [...(nw.sets.some(x => x.wu) ? wu : []), ...nw.sets.filter(isW).map(x => ({ ...x, w: String(start) }))]; }
   L[i] = nw;
   const inPlan = (S.routines || []).some(r => (r.items || []).some(x => (typeof x === "string" ? x : x && (x.exId || x.id)) === old.exId));
   closeSheet(sh); save(); wkSheet && wkSheet.refresh();

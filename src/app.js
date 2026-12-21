@@ -301,7 +301,7 @@ function evaluate(ae) {
   const base = p.weight;
   const res = { exId: ae.exId, W, reps, total, base };
   if (ae.deload) return { ...res, kind: "deload", msg: `Lighter-week session logged (${LD(ae.exId, W)}). Your working weight stays at ${LD(ae.exId, base)} — progress picks up again after the week.` };
-  if (base == null) {
+  if (base == null || (ae.coach && ae.coach.kind === "swap")) { // first time on this exercise (a swap's weight was only an estimate)
     if (kd === "bw" && W <= 0 && reps.every(r => r < p.min)) return { ...res, kind: "first", top: false, setW: -10, msg: `Below ${p.min} reps on bodyweight — normal at the start. Next time the coach sets you up <b>assisted at −10 kg</b> (assisted machine or a band) and builds you up to the full bodyweight.` };
     const top = atW.length >= p.sets && reps.slice(0, p.sets).every(r => r >= p.max);
     return { ...res, kind: "first", top, msg: `Working weight set to <b>${LD(ae.exId, W)}</b>. Target: ${p.sets} × ${p.min}–${p.max} reps.` + (top ? ` You already hit the top — next time you'll try ${LD(ae.exId, nextW(ae.exId, W))}.` : "") };
@@ -3217,9 +3217,9 @@ async function doSwap(sh, newId, est) {
   const i = sh.swapI, L = S.active.exercises, old = L[i], oldW = curWeight(i);
   const p = P(newId), fresh = p.weight == null && !lastSession(newId);
   let start = null, why = "";
-  if (fresh && oldW > 0) { start = est && est.w ? roundStep(est.w, newId) : guessStart(old.exId, newId, oldW); why = est && est.why || `Estimated from your ${fmtKg(oldW)} kg on ${EX(old.exId).name}.`; if (start > 0) p.weight = start; }
+  if (fresh && oldW > 0) { start = est && est.w ? roundStep(est.w, newId) : guessStart(old.exId, newId, oldW); why = est && est.why || `Estimated from your ${fmtKg(oldW)} kg on ${EX(old.exId).name}.`; }
   const nw = makeActiveExercise(newId, { sets: old.sets.filter(s => !s.done) }); if (old.ss) nw.ss = old.ss;
-  if (start > 0) nw.coach = { kind: "swap", w: start, why };
+  if (start > 0) { nw.coach = { kind: "swap", w: start, why }; const wu = warmupSets(newId, start); nw.sets = [...(nw.sets.some(x => x.wu) ? wu : []), ...nw.sets.filter(isW).map(x => ({ ...x, w: String(start) }))]; }
   L[i] = nw;
   const inPlan = (S.routines || []).some(r => (r.items || []).some(x => (typeof x === "string" ? x : x && (x.exId || x.id)) === old.exId));
   closeSheet(sh); save(); wkSheet && wkSheet.refresh();
