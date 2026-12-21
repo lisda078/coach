@@ -268,7 +268,7 @@ function makeActiveExercise(id, tpl) {
   if (kd === "cardio" || kd === "time") {
     const prev = last ? last.e.sets.filter(s => s.done) : [];
     const n = kd === "cardio" ? Math.max(1, tpl ? tpl.sets.length : 1) : Math.max(p.sets, tpl ? tpl.sets.length : 0);
-    const sets = Array.from({ length: n }, (_, i) => kd === "cardio" ? { min: "", km: "", kmh: "", inc: "", done: false, phMin: (prev[i] && prev[i].min) || 30, phKm: (prev[i] && prev[i].km) || "", phKmh: (prev[i] && prev[i].kmh) || (isTread(id) ? "5" : ""), phInc: (prev[i] && prev[i].inc) || (isTread(id) ? "5" : "") } : { sec: "", done: false, ph: (prev[i] && prev[i].sec) || 30 });
+    const sets = Array.from({ length: n }, (_, i) => kd === "cardio" ? { min: "", km: "", kmh: "", inc: "", done: false, phMin: (prev[i] && prev[i].min) || S.settings.cardioMin || 35, phKm: (prev[i] && prev[i].km) || "", phKmh: (prev[i] && prev[i].kmh) || (isTread(id) ? "5" : ""), phInc: (prev[i] && prev[i].inc) || (isTread(id) ? "5" : "") } : { sec: "", done: false, ph: (prev[i] && prev[i].sec) || 30 });
     return { exId: id, note: "", sets, coach: { kind: kd, best: kd === "time" && prev.length ? Math.max(...prev.map(s => +s.sec || 0)) : null }, ...(tpl && tpl.ss ? { ss: tpl.ss } : {}) };
   }
   let w = p.weight, coach = null;
@@ -1850,6 +1850,7 @@ function planSecs(a, onlyDone) {
   return t;
 }
 function etaText() {
+  if (S.active && !S.active.cardio35) { S.active.exercises.filter(isCardio).forEach(e => e.sets.forEach(s => { if (!s.done && !s.min && (+s.phMin || 30) === 30) s.phMin = 35; })); S.active.cardio35 = 1; }
   const a = S.active; if (!a) return "";
   const cardioLeft = cardioMins(a, false), leftSecs = planSecs(a, false), doneN = liftSets(a, true);
   if (!a.exercises.length) return "";
