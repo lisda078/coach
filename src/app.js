@@ -1,4 +1,5 @@
 "use strict";
+const APP_VERSION = "3.0.0";
 /* ============ helpers ============ */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -1048,7 +1049,7 @@ SCR.foodHome = () => {
 let sumDay = dkey();
 SCR.sumHome = () => {
   const g = S.settings, d = dayData(sumDay), now = new Date();
-  let h = nav("Summary", { right: watchBtn() + syncBtn() + `<button class="navbtn pfbtn" data-a="openBadges" aria-label="Profile"><span class="pfav">${esc(((S.settings.name || "Me").trim()[0] || "M").toUpperCase())}</span></button><button class="navbtn" data-a="openSettings" aria-label="Settings">${IC.gear}</button>` });
+  let h = nav("Summary", { left: verChip(), right: watchBtn() + syncBtn() + `<button class="navbtn pfbtn" data-a="openBadges" aria-label="Profile"><span class="pfav">${esc(((S.settings.name || "Me").trim()[0] || "M").toUpperCase())}</span></button><button class="navbtn" data-a="openSettings" aria-label="Settings">${IC.gear}</button>` });
   h += `<div class="large">Summary</div><div class="subhead">${fmtDay(sumDay)}${d.watch ? " · ⌚ watch data" : ""}</div>`;
   const sel = parseKey(sumDay), monday = addDays(sumDay, -((sel.getDay() + 6) % 7));
   h += "<!--b:watchwarn-->" + watchCard() + "<!--b:backup-->" + syncCard();
@@ -1378,6 +1379,7 @@ function syncState() {
   if (age < 7 * 864e5) return { lvl: "warn", short: `Backed up ${ago(last)}`, text: `Last backup ${src} ${ago(last)}.` };
   return { lvl: "bad", short: `Backed up ${ago(last)}`, text: `Last backup ${src} was ${ago(last)} — back up now.` };
 }
+const verChip = () => `<button class="verchip" data-a="verInfo" aria-label="App version">v${APP_VERSION}</button>`;
 const syncBtn = () => { const s = syncState(); return `<button class="navbtn syncdot ${s.lvl}" data-a="syncInfo" aria-label="${esc(s.short)}">${IC.cloud}</button>`; };
 const watchBtn = () => { const w = watchState(), l = w ? w.lvl : "off"; return `<button class="navbtn wdot ${l}" data-a="watchInfo" aria-label="Watch sync: ${l}">${IC.watch}</button>`; };
 function refreshSync() { $$(".syncdot").forEach(b => { const s = syncState(); b.className = `navbtn syncdot ${s.lvl}`; }); }
@@ -2711,6 +2713,14 @@ const A = {
   openGuide: () => { if (tab !== "sum") switchTab("sum"); push("guide"); },
   syncNow: () => syncGist(true),
   // watch icon: same alert as the backup cloud — status, then "Update now" runs the Shortcut (the scheduled automations keep running)
+  async verInfo() {
+    toast("Checking for updates…"); const before = (typeof BUILD !== "undefined") ? BUILD : "";
+    try { const html = await (await fetch(location.pathname.replace(/[^/]*$/, "index.html") + "?v=" + Date.now(), { cache: "no-store" })).text();
+      const m = html.match(/const BUILD = "(\d+)"/);
+      if (m && before && m[1] !== before) { toast("New version found — updating…"); setTimeout(() => location.reload(true), 700); return; }
+    } catch (e) { }
+    alertBox({ title: "Coach v" + APP_VERSION, msg: "You're on the latest version." });
+  },
   async watchInfo() {
     const w = watchState(), gist = (S.settings.gistId || "").trim();
     const lw = Object.entries(S.health).filter(([, v]) => v && v.src === "watch").sort().pop();
@@ -4048,6 +4058,8 @@ function boot() {
 // correct in both orientations, so we drive the app-shell height from it.
 function setAppH() { document.documentElement.style.setProperty("--app-h", window.innerHeight + "px"); }
 setAppH();
+[60, 250, 600, 1200].forEach(ms => setTimeout(setAppH, ms));
+addEventListener("load", setAppH);
 addEventListener("resize", setAppH);
 addEventListener("orientationchange", () => { setAppH(); [60, 200, 500].forEach(ms => setTimeout(setAppH, ms)); });
 if (window.visualViewport) visualViewport.addEventListener("resize", setAppH);
