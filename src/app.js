@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = "3.0.4";
+const APP_VERSION = "3.0.5";
 /* ============ helpers ============ */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -2726,7 +2726,9 @@ const A = {
       "#app h " + Math.round(app.height) + " (top " + Math.round(app.top) + ")",
       "tab h " + Math.round(tb.height) + " · tab ends " + Math.round(tb.bottom),
       "GAP below tab " + Math.round(screen.height - tb.bottom),
-      "mode " + (navigator.standalone ? "home-screen" : "browser")
+      "mode " + (navigator.standalone ? "home-screen" : "browser"),
+      "bg " + getComputedStyle(document.body).backgroundColor,
+      "theme " + (document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "auto-dark" : "auto-light")) + " · statusbar " + (document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]') || {}).content
     ].join("\n");
     const r = await alertBox({ title: "Coach v" + APP_VERSION, msg: diag, buttons: [{ t: "Close" }, { t: "Copy" }, { t: "Check update", b: true }] });
     if (r.i === 1) { const txt = "Coach v" + APP_VERSION + "\n" + diag;
