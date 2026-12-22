@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = "3.0.1";
+const APP_VERSION = "3.0.2";
 /* ============ helpers ============ */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -2725,11 +2725,14 @@ const A = {
       "safe top " + st + " · bottom " + sb,
       "#app h " + Math.round(app.height) + " (top " + Math.round(app.top) + ")",
       "tab h " + Math.round(tb.height) + " · tab ends " + Math.round(tb.bottom),
-      "GAP below tab " + Math.round(innerHeight - tb.bottom),
+      "GAP below tab " + Math.round(screen.height - tb.bottom),
       "mode " + (navigator.standalone ? "home-screen" : "browser")
     ].join("\n");
-    const r = await alertBox({ title: "Coach v" + APP_VERSION, msg: diag, buttons: [{ t: "Close" }, { t: "Check update", b: true }] });
-    if (r.i !== 1) return;
+    const r = await alertBox({ title: "Coach v" + APP_VERSION, msg: diag, buttons: [{ t: "Close" }, { t: "Copy" }, { t: "Check update", b: true }] });
+    if (r.i === 1) { const txt = "Coach v" + APP_VERSION + "\n" + diag;
+      try { await navigator.clipboard.writeText(txt); } catch (e) { const ta = document.createElement("textarea"); ta.value = txt; ta.style.cssText = "position:fixed;opacity:0"; document.body.appendChild(ta); ta.select(); try { document.execCommand("copy"); } catch (_) { } ta.remove(); }
+      toast("Copied"); return; }
+    if (r.i !== 2) return;
     toast("Checking for updates…"); const before = (typeof BUILD !== "undefined") ? BUILD : "";
     try { const html = await (await fetch(location.pathname.replace(/[^/]*$/, "index.html") + "?v=" + Date.now(), { cache: "no-store" })).text();
       const m = html.match(/const BUILD = "(\d+)"/);
@@ -4072,7 +4075,13 @@ function boot() {
 // iOS standalone PWA: CSS viewport units (dvh / fixed bottom:0) don't reliably reach the true
 // bottom edge in portrait, leaving a black band under the tab bar. window.innerHeight is always
 // correct in both orientations, so we drive the app-shell height from it.
-function setAppH() { document.documentElement.style.setProperty("--app-h", window.innerHeight + "px"); }
+function setAppH() {
+  let h = window.innerHeight;
+  // iOS standalone (black-translucent) bug: in PORTRAIT, innerHeight is short by the top inset,
+  // leaving a black strip below the tab bar. screen.height is the true fill height there.
+  try { if (navigator.standalone && matchMedia("(orientation: portrait)").matches && screen.height > h) h = screen.height; } catch (e) { }
+  document.documentElement.style.setProperty("--app-h", h + "px");
+}
 setAppH();
 [60, 250, 600, 1200].forEach(ms => setTimeout(setAppH, ms));
 addEventListener("load", setAppH);
