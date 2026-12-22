@@ -33,7 +33,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
   font-size:17px;letter-spacing:-.41px;-webkit-font-smoothing:antialiased;overscroll-behavior:none;overflow:hidden}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;letter-spacing:inherit}
 input,textarea,select{font:inherit;color:var(--text);letter-spacing:inherit}
-#app{position:fixed;top:0;left:0;right:0;bottom:0;overflow:hidden;display:flex;flex-direction:column}
+#app{position:fixed;top:0;left:0;right:0;height:var(--app-h,100dvh);overflow:hidden;display:flex;flex-direction:column}
 .views{flex:1;position:relative;min-height:0}
 .view{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:24px}
 .view.hidden{display:none}
@@ -150,7 +150,7 @@ textarea.note{width:100%;border:0;background:var(--card);border-radius:var(--r);
 .badge.b{background:rgba(0,122,255,.14);color:var(--blue)}
 
 /* sheet */
-.sheetwrap{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.35);animation:fade .25s}
+.sheetwrap{position:fixed;top:0;left:0;right:0;height:var(--app-h,100dvh);z-index:60;background:rgba(0,0,0,.35);animation:fade .25s}
 .sheet{position:absolute;left:0;right:0;bottom:0;top:calc(var(--safe-t) + 12px);background:var(--bg);border-radius:12px 12px 0 0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;
   animation:up .38s cubic-bezier(.2,.9,.25,1);padding-bottom:calc(30px + var(--safe-b))}
 .sheet.full{top:0;border-radius:0}
@@ -611,7 +611,7 @@ body:not(.in-sheet) .rest{bottom:calc(66px + var(--safe-b))}
 </style></head><body>
 <div id="app"><div class="views"><div class="view" id="v-gym"></div><div class="view hidden" id="v-food"></div><div class="view hidden" id="v-sum"></div></div>
 <nav class="tabbar"><button class="on" data-t="gym"><svg viewBox="0 0 28 26" fill="currentColor"><rect x="1" y="9" width="3" height="8" rx="1.2"/><rect x="4.5" y="5.5" width="4" height="15" rx="1.6"/><rect x="8.5" y="11.5" width="11" height="3" rx="1"/><rect x="19.5" y="5.5" width="4" height="15" rx="1.6"/><rect x="24" y="9" width="3" height="8" rx="1.2"/></svg>Gym</button><button data-t="food"><svg viewBox="0 0 28 26" fill="currentColor"><path d="M8 2c.6 0 1 .4 1 1v6c0 .6.4 1 1 1V3c0-.6.4-1 1-1s1 .4 1 1v7c.6 0 1-.4 1-1V3c0-.6.4-1 1-1s1 .4 1 1v6.5c0 2-1.4 3.6-3.3 4l.3 9.5c0 .9-.7 1.5-1.5 1.5S9.5 24 9.5 23.1l.3-9.6C8 13 6.8 11.4 6.8 9.5V3c0-.6.6-1 1.2-1z"/><path d="M20.5 2C22.6 2 24 5.4 24 9.4c0 2.4-1 4-2.3 4.7l.3 9c0 .9-.7 1.5-1.5 1.5s-1.5-.6-1.5-1.5L19.3 2.8c0-.5.6-.8 1.2-.8z"/></svg>Food</button><button data-t="sum"><svg viewBox="0 0 28 26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="14" cy="13" r="10.5"/><circle cx="14" cy="13" r="6.2"/><circle cx="14" cy="13" r="2" fill="currentColor"/></svg>Summary</button></nav></div>
-<script>const BUILD = "1797933345";
+<script>const BUILD = "1797933937";
 // Built-in exercise library (works offline). The full 800+ library with photos loads on top when online.
 // [name, muscle group, equipment, free-exercise-db id (for photos), cue1|cue2|cue3, default increment kg]
 const BUILTIN = [
@@ -4763,6 +4763,15 @@ function boot() {
   else if (!S.tutorialDone) setTimeout(() => tourStart(), 700);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { if (dkey() !== foodDay && tab === "food" && foodDay < dkey()) { /* keep user's choice */ } if (S.settings.awaitShortcut && Date.now() - S.settings.awaitShortcut < 5 * 60000) { S.settings.awaitShortcut = 0; save(); toast("Getting your watch data…"); [1500, 8000, 20000, 32000, 45000].forEach((ms, i) => setTimeout(async () => { await syncGist(false, true); rerender(); if (i === 1) { const h = S.health[dkey()] || {}; toast(S.settings.syncErr ? "Sync failed — tap the watch icon" : `Updated ✓ ${fmtN(h.steps || 0)} steps · ${fmtN(h.active || 0)} active kcal${h.sleep ? " · sleep " + fmtHm(h.sleep) : ""}`); } }, ms)); } else syncGist(false); autoBackup(); } });
 }
+// iOS standalone PWA: CSS viewport units (dvh / fixed bottom:0) don't reliably reach the true
+// bottom edge in portrait, leaving a black band under the tab bar. window.innerHeight is always
+// correct in both orientations, so we drive the app-shell height from it.
+function setAppH() { document.documentElement.style.setProperty("--app-h", window.innerHeight + "px"); }
+setAppH();
+addEventListener("resize", setAppH);
+addEventListener("orientationchange", () => { setAppH(); [60, 200, 500].forEach(ms => setTimeout(setAppH, ms)); });
+if (window.visualViewport) visualViewport.addEventListener("resize", setAppH);
+
 boot();
 
 // rest bar sits above the tab bar on the main screens, at the bottom inside sheets

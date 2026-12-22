@@ -4043,6 +4043,15 @@ function boot() {
   else if (!S.tutorialDone) setTimeout(() => tourStart(), 700);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { if (dkey() !== foodDay && tab === "food" && foodDay < dkey()) { /* keep user's choice */ } if (S.settings.awaitShortcut && Date.now() - S.settings.awaitShortcut < 5 * 60000) { S.settings.awaitShortcut = 0; save(); toast("Getting your watch data…"); [1500, 8000, 20000, 32000, 45000].forEach((ms, i) => setTimeout(async () => { await syncGist(false, true); rerender(); if (i === 1) { const h = S.health[dkey()] || {}; toast(S.settings.syncErr ? "Sync failed — tap the watch icon" : `Updated ✓ ${fmtN(h.steps || 0)} steps · ${fmtN(h.active || 0)} active kcal${h.sleep ? " · sleep " + fmtHm(h.sleep) : ""}`); } }, ms)); } else syncGist(false); autoBackup(); } });
 }
+// iOS standalone PWA: CSS viewport units (dvh / fixed bottom:0) don't reliably reach the true
+// bottom edge in portrait, leaving a black band under the tab bar. window.innerHeight is always
+// correct in both orientations, so we drive the app-shell height from it.
+function setAppH() { document.documentElement.style.setProperty("--app-h", window.innerHeight + "px"); }
+setAppH();
+addEventListener("resize", setAppH);
+addEventListener("orientationchange", () => { setAppH(); [60, 200, 500].forEach(ms => setTimeout(setAppH, ms)); });
+if (window.visualViewport) visualViewport.addEventListener("resize", setAppH);
+
 boot();
 
 // rest bar sits above the tab bar on the main screens, at the bottom inside sheets
