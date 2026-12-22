@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = "3.1.1";
+const APP_VERSION = "3.2.0";
 /* ============ helpers ============ */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -1179,9 +1179,8 @@ SCR.settings = () => {
   h += `<div class="sechead"><span>Data</span></div><div class="sec"><div class="group">
    ${row({ t: "Replay the tutorial", a: "startTour", cls: "link" })}
    ${row({ t: "Import from Strong", a: "strongOpen", cls: "link" })}
-   ${row({ t: "Export full backup", s: "Everything — tokens, food, history. For a new install.", a: "exportData", cls: "link" })}
+   ${row({ t: "Export / share", s: "Full backup, or a stripped copy for a friend", a: "openExport", cls: "link" })}
    ${row({ t: "Import backup", s: "Restores everything, exactly as it was", a: "importData", cls: "link" })}
-   ${row({ t: "Share a copy with a friend", s: "A setup file with no tokens or personal logs", a: "shareCopy", cls: "link" })}
    ${row({ t: "Delete all data", a: "resetAll", cls: "danger" })}
   </div><div class="secfoot">Everything is stored on this device${DB ? " and in your Claude account" : ""}. Export a backup now and then.</div></div>`;
   h += `<div class="secfoot center" style="padding-bottom:24px">Coach version ${typeof BUILD !== "undefined" ? new Date(+BUILD * 1000).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "dev"}</div>`;
@@ -2781,20 +2780,17 @@ const A = {
   setGoal: d => { S.settings.goal = d.k; save(); rerender(); },
   setTop: d => { S.settings.topSessions = +d.n; save(); rerender(); },
   setProv: d => { setSecret("aiProvider", d.k); rerender(); },
-  async exportData() { S.settings.lastExport = Date.now(); save(); refreshSync(); const [_fpPics, _bodyPics] = [await idbDump(fpOp), await idbDump(photoOp)]; const txt = JSON.stringify({ ...S, _secrets: secrets(), _fpPics, _bodyPics }, null, 1), fn = `coach-backup-${dkey()}.json`; try { const dl = window.claude && window.claude.use ? await Promise.race([window.claude.use("downloads"), new Promise(r => setTimeout(() => r(null), 3000))]) : null; if (dl) { await dl.save({ filename: fn, data: txt }); toast("Full backup saved"); return; } } catch (e) { toast("Backup not saved"); return; } exportFile(txt, fn); },
-
-  async shareCopy() {
-    const d = defaults(), src = S.settings || {};
-    const prog = {};
-    for (const [id, p] of Object.entries(S.prog || {})) prog[id] = { sets: p.sets, min: p.min, max: p.max, inc: p.inc, rest: p.rest, kind: p.kind, wMode: p.wMode, plates: p.plates, weight: null, topHits: 0 };
-    const out = { ...d, v: 1,
-      settings: { ...d.settings, ...src, name: "", gistId: "", lastSync: 0, lastBackup: 0, lastExport: 0 },
-      custom: S.custom || [], exNotes: S.exNotes || {}, exVideo: S.exVideo || {},
-      customFoods: S.customFoods || [], savedMeals: S.savedMeals || [],
-      routines: S.routines || [], plan: S.plan || {}, prog };
-    const txt = JSON.stringify(out, null, 1), fn = `coach-share-${dkey()}.json`;
-    try { const dl = window.claude && window.claude.use ? await Promise.race([window.claude.use("downloads"), new Promise(r => setTimeout(() => r(null), 3000))]) : null; if (dl) { await dl.save({ filename: fn, data: txt }); toast("Share file saved"); alertBox({ title: "Share a copy", msg: "Send your friend this file and the app link:<br><br><b>lisda078.github.io/coach</b><br><br>They open the link, then Settings → Import backup → pick the file. Your watch token, AI key and daily logs are not in it." }); return; } } catch (e) { }
-    exportFile(txt, fn); alertBox({ title: "Share a copy", msg: "Send your friend that file and the app link:<br><br><b>lisda078.github.io/coach</b><br><br>They open the link, then Settings → Import backup → pick the file. Your watch token, AI key and daily logs are not in it." });
+  openExport: () => exportSheet(),
+  exPreset: d => { const sh = topSheet(); sh.sel = new Set(sh.presets[d.k]); sh.refresh(); },
+  exToggle: d => { const sh = topSheet(); sh.sel.has(d.k) ? sh.sel.delete(d.k) : sh.sel.add(d.k); sh.refresh(); },
+  async doExport() {
+    const sh = topSheet(), sel = sh.sel;
+    if (!sel.size) { toast("Pick at least one thing to export"); return; }
+    const out = await buildExport(sel), txt = JSON.stringify(out, null, 1), friend = eqSet(sel, sh.presets.friend);
+    const fn = `coach-${friend ? "share" : "backup"}-${dkey()}.json`;
+    S.settings.lastExport = Date.now(); save(); refreshSync(); closeSheet(sh);
+    try { const dl = window.claude && window.claude.use ? await Promise.race([window.claude.use("downloads"), new Promise(r => setTimeout(() => r(null), 3000))]) : null; if (dl) { await dl.save({ filename: fn, data: txt }); } else exportFile(txt, fn); } catch (e) { exportFile(txt, fn); }
+    if (friend) alertBox({ title: "Share a copy", msg: "Send your friend that file and the app link:<br><br><b>lisda078.github.io/coach</b><br><br>They open the link, then Settings → Import backup → pick the file." }); else toast("Backup exported");
   },
   importData: () => { const inp = document.createElement("input"); inp.type = "file"; inp.accept = "application/json,.json"; inp.onchange = async () => { try { const o = JSON.parse(await inp.files[0].text()); if (!o.v) throw 0; if (!(await confirmBox("Replace all data with this backup?", "", "Replace"))) return; const d0 = defaults(); const sec = o._secrets, fpPics = o._fpPics, bodyPics = o._bodyPics; delete o._secrets; delete o._fpPics; delete o._bodyPics; S = { ...d0, ...o, settings: { ...d0.settings, ...o.settings } }; if (sec && typeof sec === "object") { try { localStorage.setItem(LS_SECRET, JSON.stringify(sec)); } catch (e) {} } await idbLoad(fpOp, fpPics); await idbLoad(photoOp, bodyPics); fpURL.clear(); addCustomToLib(); save(); rerender(); toast(sec ? "Backup restored — photos & tokens included" : "Backup restored"); } catch (e) { alertBox({ title: "That file isn't a Coach backup" }); } }; inp.click(); },
   async resetAll() { if (await confirmBox("Delete all data?", "Workouts, food, settings — everything. This can't be undone.", "Delete everything")) { S = defaults(); save(); location.reload(); } },
@@ -2848,6 +2844,48 @@ function startDemo() {
   demoTimer = setInterval(() => { $$("[data-demo]").forEach(d => { const im = d.querySelectorAll("img"); if (im.length < 2) return; const show = im[0].style.opacity === "1" ? 1 : 0; im[0].style.opacity = show ? 0 : 1; im[1].style.opacity = show ? 1 : 0; }); }, 1100);
 }
 
+function eqSet(a, b) { return a.size === b.size && [...a].every(x => b.has(x)); }
+async function buildExport(sel) {
+  const d = defaults(), out = { v: 1 };
+  let st = { ...d.settings, ...(S.settings || {}) };
+  if (!sel.has("tok")) st = { ...st, gistId: "", lastSync: 0, lastBackup: 0, lastExport: 0, name: "" };
+  out.settings = (sel.has("set") || sel.has("tok")) ? st : { ...d.settings };
+  if (sel.has("lib")) {
+    out.custom = S.custom || []; out.exNotes = S.exNotes || {}; out.exVideo = S.exVideo || {}; out.routines = S.routines || []; out.plan = S.plan || {};
+    const prog = {};
+    for (const [id, p] of Object.entries(S.prog || {})) prog[id] = sel.has("hist") ? { ...p } : { sets: p.sets, min: p.min, max: p.max, inc: p.inc, rest: p.rest, kind: p.kind, wMode: p.wMode, plates: p.plates, weight: null, topHits: 0 };
+    out.prog = prog;
+  }
+  if (sel.has("food")) { out.customFoods = S.customFoods || []; out.savedMeals = S.savedMeals || []; out.recentFoods = S.recentFoods || []; }
+  if (sel.has("hist")) { out.workouts = S.workouts || []; out.active = S.active || null; out.deload = S.deload || {}; out.badges = S.badges || []; out.levelUps = S.levelUps || 0; out.reportSeen = S.reportSeen || ""; }
+  if (sel.has("logs")) { out.meals = S.meals || {}; out.health = S.health || {}; out.body = S.body || {}; out.water = S.water || {}; out.measure = S.measure || {}; out.shop = S.shop || d.shop; }
+  if (sel.has("tok")) out._secrets = secrets();
+  if (sel.has("pics")) { out._fpPics = await idbDump(fpOp); out._bodyPics = await idbDump(photoOp); }
+  return out;
+}
+const EXPORT_CATS = [
+  ["lib", "Exercises & routines", "Custom exercises, routines and your plan"],
+  ["food", "Foods & meals", "Your food list and saved meals"],
+  ["hist", "Workout history & weights", "Logged workouts and your current weights"],
+  ["logs", "Daily logs", "Meals eaten, body weight, measurements, water"],
+  ["pics", "Photos", "Food, meal & body photos"],
+  ["set", "Settings & goals", "Your goals and preferences"],
+  ["tok", "Watch token & AI key", "Private — only for your own backup"],
+];
+const EXPORT_PRESETS = { private: ["lib", "food", "hist", "logs", "pics", "set", "tok"], friend: ["lib", "food", "set"] };
+function exportSheet() {
+  const PR = { private: new Set(EXPORT_PRESETS.private), friend: new Set(EXPORT_PRESETS.friend) };
+  const sh = openSheet(s => {
+    const sel = s.sel || (s.sel = new Set(EXPORT_PRESETS.private));
+    const preset = eqSet(sel, PR.private) ? "private" : eqSet(sel, PR.friend) ? "friend" : "";
+    return `<div class="grab"></div><div class="sheethead"><button class="navbtn" data-a="closeSheet">Cancel</button><div class="ttl">Export</div><button class="navbtn bold" data-a="doExport">Export</button></div>
+    <div class="muted" style="font-size:15px;margin:0 16px 12px">Pick a preset, or choose exactly what to include.</div>
+    <div class="chips" style="padding:0 16px"><button class="pill ${preset === "private" ? "on" : ""}" data-a="exPreset" data-k="private">🔒 My private backup</button><button class="pill ${preset === "friend" ? "on" : ""}" data-a="exPreset" data-k="friend">🤝 Share with a friend</button></div>
+    <div class="sec"><div class="group">${EXPORT_CATS.map(([k, t, sub]) => row({ t, s: sub, a: "exToggle", d: { k }, tail: `<span class="chk" style="${sel.has(k) ? "background:var(--blue);color:#fff" : ""}">${sel.has(k) ? IC.check : ""}</span>` })).join("")}</div></div>
+    <div class="secfoot">${sel.has("tok") ? "⚠️ Includes your watch token and AI key — keep this file private." : "No tokens included — safe to share."}</div>`;
+  });
+  sh.presets = PR;
+}
 function exportFile(txt, fn) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([txt], { type: "application/json" })); a.download = fn; document.body.appendChild(a); a.click(); a.remove(); toast("Backup downloaded"); }
 
 /* ============ plate calculator ============ */
