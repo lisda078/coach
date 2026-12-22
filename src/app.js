@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = "3.2.7";
+const APP_VERSION = "3.2.8";
 /* ============ helpers ============ */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -2363,6 +2363,7 @@ const A = {
   water: d => { S.water = S.water || {}; const before = S.water[foodDay] || 0; S.water[foodDay] = Math.max(0, before + (+d.ml)); const ch = S.water[foodDay] - before; if (ch) { S.waterLog = S.waterLog || {}; (S.waterLog[foodDay] = S.waterLog[foodDay] || []).push({ t: Date.now(), ml: ch, src: d.src || "" }); } save(); rerender(); },
   waterHist: d => waterHistory(d.k || foodDay),
   async waterGym() { const k = await actionSheet("Gym bottle fill", [{ t: "+200 ml" }, { t: "+500 ml" }, { t: "+700 ml" }]); const ml = [200, 500, 700][k]; if (ml) A.water({ ml, src: "gym" }); },
+  async waterBottle() { const k = await actionSheet("Water bottle", [{ t: "+1 L" }, { t: "+1.5 L" }, { t: "+2 L" }]); const ml = [1000, 1500, 2000][k]; if (ml) A.water({ ml, src: "bottle" }); },
   waterDel: d => { const L = (S.waterLog || {})[d.k]; if (!L || !L[+d.i]) return; const [x] = L.splice(+d.i, 1); S.water[d.k] = Math.max(0, (S.water[d.k] || 0) - x.ml); save(); rerender(); sheets.forEach(s => s.refresh && s.refresh()); },
   scanLabel: () => scanLabel(),
   barcodeOpen: () => barcodeOpen(),
@@ -3504,7 +3505,7 @@ function drinkCat(name) {
   if (/soda|cola|coke|pepsi|sprite|fanta|limonade|lemonade|ice ?tea|tonic|schweppes|seltzer/.test(n)) return ["soda", "Soda", "🥤"];
   return ["other", "Other drinks", "🥛"];
 }
-const DRINK_ORDER = ["water", "gymwater", "milk", "shake", "energy", "soda", "juice", "coffee", "alcohol", "other"];
+const DRINK_ORDER = ["water", "gymwater", "bottlewater", "milk", "shake", "energy", "soda", "juice", "coffee", "alcohol", "other"];
 function waterHistory(day) {
   openSheet(() => {
     const tm = t => t ? hhmm(t) : "–";
@@ -3514,7 +3515,7 @@ function waterHistory(day) {
     const drinks = drinkItems(day).map(i => ({ t: loggedAt(i, day), name: i.name, ml: +i.grams, via: i.viaMeal }));
     const G = {};
     const add = (key, label, emoji, item) => { (G[key] = G[key] || { label, emoji, items: [], sum: 0 }); G[key].items.push(item); G[key].sum += item.ml; };
-    log.forEach(x => { const gym = x.src === "gym"; add(gym ? "gymwater" : "water", gym ? "Gym fills" : "Water", gym ? "🚰" : "💧", { ...x, water: true }); });
+    log.forEach(x => { const c = x.src === "gym" ? ["gymwater", "Gym fills", "🚰"] : x.src === "bottle" ? ["bottlewater", "Bottles", "🍶"] : ["water", "Water", "💧"]; add(c[0], c[1], c[2], { ...x, water: true }); });
     if (early > 0) add("water", "Water", "💧", { t: null, ml: early, early: true });
     drinks.forEach(d => { const [k, l, e] = drinkCat(d.name); add(k, l, e, d); });
     const sections = DRINK_ORDER.filter(k => G[k]).map(k => {
@@ -3536,7 +3537,7 @@ function waterCard(k) {
   const ml = waterTotal(k), dm = drinksMl(k), goal = S.settings.waterGoal || 2500, glasses = Math.round(goal / 250);
   return `<div class="sec"><div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline"><button class="wlink" data-a="waterHist" data-k="${k}">💧 Water <span>History ›</span></button><div class="muted" style="font-size:15px"><b style="color:var(--text);font-size:20px">${r1(ml / 1000)}</b> / ${r1(goal / 1000)} L</div></div>${dm ? `<div class="muted" style="font-size:13px;margin-top:2px">incl. ${fmtN(dm)} ml from drinks</div>` : ""}
   <div class="glasses">${Array.from({ length: glasses }, (_, i) => `<span class="${i < Math.round(ml / 250) ? "on" : ""}"></span>`).join("")}</div>
-  <div style="display:flex;gap:8px;margin-top:10px"><button class="btn small gray" style="flex:1;padding-left:0;padding-right:0;white-space:nowrap" data-a="water" data-ml="250" data-src="glass">🥛 +250</button><button class="btn small gray" style="flex:1;padding-left:0;padding-right:0;white-space:nowrap" data-a="waterGym">🚰 Gym fill</button><button class="btn small gray" data-a="water" data-ml="-250" aria-label="Remove 250 ml">−</button></div></div></div>`;
+  <div style="display:flex;gap:8px;margin-top:10px"><button class="btn small gray" style="flex:1;padding-left:0;padding-right:0;white-space:nowrap" data-a="water" data-ml="250" data-src="glass">🥛 +250</button><button class="btn small gray" style="flex:1;padding-left:0;padding-right:0;white-space:nowrap" data-a="waterGym">🚰 Gym fill</button><button class="btn small gray" style="flex:1;padding-left:0;padding-right:0;white-space:nowrap" data-a="waterBottle">🍶 Bottle</button><button class="btn small gray" data-a="water" data-ml="-250" aria-label="Remove 250 ml">−</button></div></div></div>`;
 }
 
 /* ============ weekly report ============ */
