@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = "3.0.6";
+const APP_VERSION = "3.1.0";
 /* ============ helpers ============ */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -2354,6 +2354,8 @@ const A = {
   swapIdeas: () => swapIdeas(topSheet()),
   swapIdea: d => { const sh = topSheet(), x = sh.st.ideas[+d.k], ex = [...LIB.values()].find(e => norm(e.name) === norm(x.name)); if (ex) return doSwap(sh, ex.id); swapAi(sh, null, x); },
   swapAiPhoto: () => { const sh = topSheet(); pickPhoto(async f => { try { swapAi(sh, await fileToJpeg(f)); } catch (e) { toast("Couldn't read that photo"); } }); },
+  pickAiName: async () => { const sh = topSheet(); const v = await ask("Describe the exercise", "", { mode: "text", msg: "Type its name, or describe the machine / movement. The AI identifies it and adds it to your exercises." }); if (v == null || !v.trim()) return; pickAi(sh, null, v.trim()); },
+  pickAiPhoto: () => { const sh = topSheet(); pickPhoto(async f => { try { pickAi(sh, await fileToJpeg(f)); } catch (e) { toast("Couldn't read that photo"); } }); },
   setFeel: d => { const ae = S.active.exercises[+d.e]; ae.feel = ae.feel === d.k ? null : d.k; save(); wkSheet.refresh(); },
   deloadStart: () => { S.deload = { ...(S.deload || {}), until: addDays(dkey(), 6), last: dkey(), snooze: null }; save(); rerender(); toast("Lighter week started"); },
   deloadEnd: () => { S.deload = { ...(S.deload || {}), until: addDays(dkey(), -1) }; save(); rerender(); },
@@ -2810,7 +2812,7 @@ const A = {
 
 function openPicker(cb) {
   libQ = ""; libM = "All";
-  const sh = openSheet(s => `<div class="grab"></div><div class="sheethead"><button class="navbtn" data-a="closeSheet">Cancel</button><div class="ttl">Add exercises</div><button class="navbtn bold" id="pickBtn" data-a="pickDone">${s.pick && s.pick.size ? `Add (${s.pick.size})` : "Add"}</button></div>${libControls()}<div class="sec"><div class="group">${row({ t: "Create new exercise", a: "newExFromPicker", cls: "link" })}</div></div><div class="sec" id="pickl">${libList(s.pick || new Set())}</div>`);
+  const sh = openSheet(s => `<div class="grab"></div><div class="sheethead"><button class="navbtn" data-a="closeSheet">Cancel</button><div class="ttl">Add exercises</div><button class="navbtn bold" id="pickBtn" data-a="pickDone">${s.pick && s.pick.size ? `Add (${s.pick.size})` : "Add"}</button></div>${libControls()}<div class="sec"><div class="group">${row({ t: "✨ Describe it with AI", s: "Type the name or describe it — the AI adds it", a: "pickAiName", cls: "link" })}${row({ t: "📷 Take a photo", s: "The AI recognises the machine and adds it", a: "pickAiPhoto", cls: "link" })}${row({ t: "Create new exercise", a: "newExFromPicker", cls: "link" })}</div></div><div class="sec" id="pickl">${libList(s.pick || new Set())}</div>`);
   sh.pick = new Set(); sh.cb = cb; sh.refresh();
 }
 function exInfoSheet(id) {
@@ -3341,6 +3343,29 @@ async function swapAi(sh, img, ready) {
     if (r.i !== 1) { sh.refresh(); return; }
     await doSwap(sh, c.id, +out.start > 0 ? { w: +out.start, why: out.why } : null);
   } catch (e) { st.busy = ""; st.err = e.message === "NOKEY" ? "Add your AI key in Settings to use this." : "Couldn't identify it: " + e.message + ". Try another photo (whole machine + its label) or type the name."; sh.refresh(); }
+}
+const EX_PROMPT = hint => `You are a strength coach and gym equipment expert. ${hint}
+Identify the exercise/machine as precisely as you can (brand and model if visible, e.g. "Hammer Strength plate-loaded seated calf raise"). Reply with JSON only, no other text:
+{"name":"short clear exercise name","muscle":"one of ${MUSCLES.slice(1).join(", ")}","equipment":"one of ${EQUIPS.join(", ")}","kind":"w (weight x reps) | bw (bodyweight reps) | time | cardio","plateLoaded":true/false,"cues":["3 to 5 short how-to steps"],"confidence":"high|medium|low"}`;
+function aiCreateEx(out) {
+  if (!out || !out.name) throw new Error("the AI couldn't tell");
+  const muscle = MUSCLES.includes(out.muscle) ? out.muscle : MUSCLES[1], equipment = EQUIPS.includes(out.equipment) ? out.equipment : "Machine";
+  let c = S.custom.find(x => norm(x.name) === norm(out.name));
+  if (!c) { c = { id: "c:" + uid(), name: String(out.name).slice(0, 60), muscle, equipment, cues: (out.cues || []).slice(0, 6).map(String), kind: ["w", "bw", "time", "cardio"].includes(out.kind) ? out.kind : "w", inc: equipment === "Machine" ? 5 : 2.5 }; S.custom.push(c); LIB.set(c.id, { ...c, custom: true, images: [], instructions: [] }); }
+  if (out.plateLoaded) { const p = P(c.id); if (!p.wMode) p.wMode = "plates"; }
+  save(); return c;
+}
+// AI identify (photo or text) from the Add-exercises picker: create it in the library and tick it in the list
+async function pickAi(sh, img, text) {
+  try {
+    toast(img ? "Looking at the machine…" : "Looking up “" + text + "”…");
+    const hint = img ? "Look at the photo of a gym machine or exercise set-up (labels, brand and the instruction pictogram help)." : `The exercise/machine is: "${text.replace(/"/g, "'")}".`;
+    const out = img ? await analyzeFood(img, EX_PROMPT(hint)) : await analyzeText(EX_PROMPT(hint));
+    const c = aiCreateEx(out);
+    const r = await alertBox({ title: `Found: ${c.name}`, msg: `${esc(c.muscle)} · ${esc(c.equipment)}${out.plateLoaded ? " · plate-loaded" : ""}<br>Added to your exercises.${out.confidence === "low" ? "<br><i>The AI isn't sure — check it's the right one.</i>" : ""}`, buttons: [{ t: "Close" }, { t: "Add to workout", b: true }] });
+    if (sh && sh.pick && r.i === 1) sh.pick.add(c.id);
+    if (sh && sh.refresh) sh.refresh();
+  } catch (e) { toast(e.message === "NOKEY" ? "Add your AI key in Settings to use this." : "Couldn't identify it: " + e.message); }
 }
 function curWeight(i) { const ae = S.active.exercises[i]; const s = ae.sets.filter(isW).find(x => +x.w > 0) || ae.sets.filter(isW).find(x => +x.phW > 0); return s ? +(s.w || s.phW) : (P(ae.exId).weight || 0); }
 // rough load ratios when there's no AI estimate (new ÷ old)
