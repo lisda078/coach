@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = "3.2.1";
+const APP_VERSION = "3.2.2";
 /* ============ helpers ============ */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -3512,7 +3512,7 @@ function waterCard(k) {
   const ml = waterTotal(k), dm = drinksMl(k), goal = S.settings.waterGoal || 2500, glasses = Math.round(goal / 250);
   return `<div class="sec"><div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline"><button class="wlink" data-a="waterHist" data-k="${k}">💧 Water <span>History ›</span></button><div class="muted" style="font-size:15px"><b style="color:var(--text);font-size:20px">${r1(ml / 1000)}</b> / ${r1(goal / 1000)} L</div></div>${dm ? `<div class="muted" style="font-size:13px;margin-top:2px">incl. ${fmtN(dm)} ml from drinks</div>` : ""}
   <div class="glasses">${Array.from({ length: glasses }, (_, i) => `<span class="${i < Math.round(ml / 250) ? "on" : ""}"></span>`).join("")}</div>
-  <div style="display:flex;gap:8px;margin-top:10px">${[200, 250, 500, 700].map(ml => `<button class="btn small gray" style="flex:1;padding-left:0;padding-right:0" data-a="water" data-ml="${ml}">+${ml} ml</button>`).join("")}<button class="btn small gray" data-a="water" data-ml="-250" aria-label="Remove 250 ml">−</button></div></div></div>`;
+  <div style="display:flex;gap:8px;margin-top:10px">${[200, 250, 500, 700].map(ml => `<button class="btn small gray" style="flex:1;padding-left:0;padding-right:0" data-a="water" data-ml="${ml}">${ml === 250 ? "🥛 " : ""}+${ml} ml</button>`).join("")}<button class="btn small gray" data-a="water" data-ml="-250" aria-label="Remove 250 ml">−</button></div></div></div>`;
 }
 
 /* ============ weekly report ============ */
