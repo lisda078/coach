@@ -1180,6 +1180,7 @@ SCR.settings = () => {
    ${row({ t: "Import from Strong", a: "strongOpen", cls: "link" })}
    ${row({ t: "Export backup", a: "exportData", cls: "link" })}
    ${row({ t: "Import backup", a: "importData", cls: "link" })}
+   ${row({ t: "Share a copy with a friend", s: "A setup file with no tokens or personal logs", a: "shareCopy", cls: "link" })}
    ${row({ t: "Delete all data", a: "resetAll", cls: "danger" })}
   </div><div class="secfoot">Everything is stored on this device${DB ? " and in your Claude account" : ""}. Export a backup now and then.</div></div>`;
   h += `<div class="secfoot center" style="padding-bottom:24px">Coach version ${typeof BUILD !== "undefined" ? new Date(+BUILD * 1000).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "dev"}</div>`;
@@ -2740,6 +2741,19 @@ const A = {
   setProv: d => { setSecret("aiProvider", d.k); rerender(); },
   async exportData() { S.settings.lastExport = Date.now(); save(); refreshSync(); const txt = JSON.stringify(S, null, 1), fn = `coach-backup-${dkey()}.json`; try { const dl = window.claude && window.claude.use ? await Promise.race([window.claude.use("downloads"), new Promise(r => setTimeout(() => r(null), 3000))]) : null; if (dl) { await dl.save({ filename: fn, data: txt }); toast("Backup saved"); return; } } catch (e) { toast("Backup not saved"); return; } exportFile(txt, fn); },
 
+  async shareCopy() {
+    const d = defaults(), src = S.settings || {};
+    const prog = {};
+    for (const [id, p] of Object.entries(S.prog || {})) prog[id] = { sets: p.sets, min: p.min, max: p.max, inc: p.inc, rest: p.rest, kind: p.kind, wMode: p.wMode, plates: p.plates, weight: null, topHits: 0 };
+    const out = { ...d, v: 1,
+      settings: { ...d.settings, ...src, name: "", gistId: "", lastSync: 0, lastBackup: 0, lastExport: 0 },
+      custom: S.custom || [], exNotes: S.exNotes || {}, exVideo: S.exVideo || {},
+      customFoods: S.customFoods || [], savedMeals: S.savedMeals || [],
+      routines: S.routines || [], plan: S.plan || {}, prog };
+    const txt = JSON.stringify(out, null, 1), fn = `coach-share-${dkey()}.json`;
+    try { const dl = window.claude && window.claude.use ? await Promise.race([window.claude.use("downloads"), new Promise(r => setTimeout(() => r(null), 3000))]) : null; if (dl) { await dl.save({ filename: fn, data: txt }); toast("Share file saved"); alertBox({ title: "Share a copy", msg: "Send your friend this file and the app link:<br><br><b>lisda078.github.io/coach</b><br><br>They open the link, then Settings → Import backup → pick the file. Your watch token, AI key and daily logs are not in it." }); return; } } catch (e) { }
+    exportFile(txt, fn); alertBox({ title: "Share a copy", msg: "Send your friend that file and the app link:<br><br><b>lisda078.github.io/coach</b><br><br>They open the link, then Settings → Import backup → pick the file. Your watch token, AI key and daily logs are not in it." });
+  },
   importData: () => { const inp = document.createElement("input"); inp.type = "file"; inp.accept = "application/json,.json"; inp.onchange = async () => { try { const o = JSON.parse(await inp.files[0].text()); if (!o.v) throw 0; if (!(await confirmBox("Replace all data with this backup?", "", "Replace"))) return; const d0 = defaults(); S = { ...d0, ...o, settings: { ...d0.settings, ...o.settings } }; addCustomToLib(); save(); rerender(); toast("Backup restored"); } catch (e) { alertBox({ title: "That file isn't a Coach backup" }); } }; inp.click(); },
   async resetAll() { if (await confirmBox("Delete all data?", "Workouts, food, settings — everything. This can't be undone.", "Delete everything")) { S = defaults(); save(); location.reload(); } },
   customSave: () => {

@@ -607,7 +607,7 @@ body:not(.in-sheet) .rest{bottom:calc(66px + var(--safe-b))}
 </style></head><body>
 <div id="app"><div class="view" id="v-gym"></div><div class="view hidden" id="v-food"></div><div class="view hidden" id="v-sum"></div></div>
 <nav class="tabbar"><button class="on" data-t="gym"><svg viewBox="0 0 28 26" fill="currentColor"><rect x="1" y="9" width="3" height="8" rx="1.2"/><rect x="4.5" y="5.5" width="4" height="15" rx="1.6"/><rect x="8.5" y="11.5" width="11" height="3" rx="1"/><rect x="19.5" y="5.5" width="4" height="15" rx="1.6"/><rect x="24" y="9" width="3" height="8" rx="1.2"/></svg>Gym</button><button data-t="food"><svg viewBox="0 0 28 26" fill="currentColor"><path d="M8 2c.6 0 1 .4 1 1v6c0 .6.4 1 1 1V3c0-.6.4-1 1-1s1 .4 1 1v7c.6 0 1-.4 1-1V3c0-.6.4-1 1-1s1 .4 1 1v6.5c0 2-1.4 3.6-3.3 4l.3 9.5c0 .9-.7 1.5-1.5 1.5S9.5 24 9.5 23.1l.3-9.6C8 13 6.8 11.4 6.8 9.5V3c0-.6.6-1 1.2-1z"/><path d="M20.5 2C22.6 2 24 5.4 24 9.4c0 2.4-1 4-2.3 4.7l.3 9c0 .9-.7 1.5-1.5 1.5s-1.5-.6-1.5-1.5L19.3 2.8c0-.5.6-.8 1.2-.8z"/></svg>Food</button><button data-t="sum"><svg viewBox="0 0 28 26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="14" cy="13" r="10.5"/><circle cx="14" cy="13" r="6.2"/><circle cx="14" cy="13" r="2" fill="currentColor"/></svg>Summary</button></nav>
-<script>const BUILD = "1797874408";
+<script>const BUILD = "1797928009";
 // Built-in exercise library (works offline). The full 800+ library with photos loads on top when online.
 // [name, muscle group, equipment, free-exercise-db id (for photos), cue1|cue2|cue3, default increment kg]
 const BUILTIN = [
@@ -1896,6 +1896,7 @@ SCR.settings = () => {
    ${row({ t: "Import from Strong", a: "strongOpen", cls: "link" })}
    ${row({ t: "Export backup", a: "exportData", cls: "link" })}
    ${row({ t: "Import backup", a: "importData", cls: "link" })}
+   ${row({ t: "Share a copy with a friend", s: "A setup file with no tokens or personal logs", a: "shareCopy", cls: "link" })}
    ${row({ t: "Delete all data", a: "resetAll", cls: "danger" })}
   </div><div class="secfoot">Everything is stored on this device${DB ? " and in your Claude account" : ""}. Export a backup now and then.</div></div>`;
   h += `<div class="secfoot center" style="padding-bottom:24px">Coach version ${typeof BUILD !== "undefined" ? new Date(+BUILD * 1000).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "dev"}</div>`;
@@ -3456,6 +3457,19 @@ const A = {
   setProv: d => { setSecret("aiProvider", d.k); rerender(); },
   async exportData() { S.settings.lastExport = Date.now(); save(); refreshSync(); const txt = JSON.stringify(S, null, 1), fn = `coach-backup-${dkey()}.json`; try { const dl = window.claude && window.claude.use ? await Promise.race([window.claude.use("downloads"), new Promise(r => setTimeout(() => r(null), 3000))]) : null; if (dl) { await dl.save({ filename: fn, data: txt }); toast("Backup saved"); return; } } catch (e) { toast("Backup not saved"); return; } exportFile(txt, fn); },
 
+  async shareCopy() {
+    const d = defaults(), src = S.settings || {};
+    const prog = {};
+    for (const [id, p] of Object.entries(S.prog || {})) prog[id] = { sets: p.sets, min: p.min, max: p.max, inc: p.inc, rest: p.rest, kind: p.kind, wMode: p.wMode, plates: p.plates, weight: null, topHits: 0 };
+    const out = { ...d, v: 1,
+      settings: { ...d.settings, ...src, name: "", gistId: "", lastSync: 0, lastBackup: 0, lastExport: 0 },
+      custom: S.custom || [], exNotes: S.exNotes || {}, exVideo: S.exVideo || {},
+      customFoods: S.customFoods || [], savedMeals: S.savedMeals || [],
+      routines: S.routines || [], plan: S.plan || {}, prog };
+    const txt = JSON.stringify(out, null, 1), fn = `coach-share-${dkey()}.json`;
+    try { const dl = window.claude && window.claude.use ? await Promise.race([window.claude.use("downloads"), new Promise(r => setTimeout(() => r(null), 3000))]) : null; if (dl) { await dl.save({ filename: fn, data: txt }); toast("Share file saved"); alertBox({ title: "Share a copy", msg: "Send your friend this file and the app link:<br><br><b>lisda078.github.io/coach</b><br><br>They open the link, then Settings → Import backup → pick the file. Your watch token, AI key and daily logs are not in it." }); return; } } catch (e) { }
+    exportFile(txt, fn); alertBox({ title: "Share a copy", msg: "Send your friend that file and the app link:<br><br><b>lisda078.github.io/coach</b><br><br>They open the link, then Settings → Import backup → pick the file. Your watch token, AI key and daily logs are not in it." });
+  },
   importData: () => { const inp = document.createElement("input"); inp.type = "file"; inp.accept = "application/json,.json"; inp.onchange = async () => { try { const o = JSON.parse(await inp.files[0].text()); if (!o.v) throw 0; if (!(await confirmBox("Replace all data with this backup?", "", "Replace"))) return; const d0 = defaults(); S = { ...d0, ...o, settings: { ...d0.settings, ...o.settings } }; addCustomToLib(); save(); rerender(); toast("Backup restored"); } catch (e) { alertBox({ title: "That file isn't a Coach backup" }); } }; inp.click(); },
   async resetAll() { if (await confirmBox("Delete all data?", "Workouts, food, settings — everything. This can't be undone.", "Delete everything")) { S = defaults(); save(); location.reload(); } },
   customSave: () => {
