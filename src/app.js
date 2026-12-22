@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = "3.1.0";
+const APP_VERSION = "3.1.1";
 /* ============ helpers ============ */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -2592,7 +2592,12 @@ const A = {
   libFilter: d => { libM = d.m; const sh = topSheet(); if (sh && sh.pick) { sh.refresh(); return; } rerender(); },
   pickEx: d => { const sh = topSheet(); if (!sh || !sh.pick) return; sh.pick.has(d.id) ? sh.pick.delete(d.id) : sh.pick.add(d.id); const l = $("#pickl", sh.el); if (l) l.innerHTML = libList(sh.pick); const b = $("#pickBtn", sh.el); if (b) b.textContent = sh.pick.size ? `Add (${sh.pick.size})` : "Add"; },
   pickDone: () => { const sh = topSheet(); const ids = [...sh.pick]; closeSheet(sh); if (ids.length) sh.cb(ids); },
-  newExercise: () => customExSheet(),
+  async newExercise() {
+    const k = await actionSheet("New exercise", [{ t: "✨ Describe it with AI" }, { t: "📷 Take a photo" }, { t: "Create manually" }]);
+    if (k === 0) { const v = await ask("Describe the exercise", "", { mode: "text", msg: "Type its name, or describe the machine / movement. The AI identifies it and adds it to your exercises." }); if (v != null && v.trim()) pickAi(null, null, v.trim()); }
+    else if (k === 1) { pickPhoto(async f => { try { pickAi(null, await fileToJpeg(f)); } catch (e) { toast("Couldn't read that photo"); } }); }
+    else if (k === 2) customExSheet();
+  },
   editCustom: d => customExSheet(d.id),
   async deleteCustom(d) { if (!(await confirmBox("Delete this exercise?", "It's removed from your routines too. Logged history stays."))) return; S.custom = S.custom.filter(c => c.id !== d.id); LIB.delete(d.id); S.routines.forEach(r => r.items = r.items.filter(i => i !== d.id)); save(); pop(); },
   step: d => {
@@ -3362,9 +3367,10 @@ async function pickAi(sh, img, text) {
     const hint = img ? "Look at the photo of a gym machine or exercise set-up (labels, brand and the instruction pictogram help)." : `The exercise/machine is: "${text.replace(/"/g, "'")}".`;
     const out = img ? await analyzeFood(img, EX_PROMPT(hint)) : await analyzeText(EX_PROMPT(hint));
     const c = aiCreateEx(out);
-    const r = await alertBox({ title: `Found: ${c.name}`, msg: `${esc(c.muscle)} · ${esc(c.equipment)}${out.plateLoaded ? " · plate-loaded" : ""}<br>Added to your exercises.${out.confidence === "low" ? "<br><i>The AI isn't sure — check it's the right one.</i>" : ""}`, buttons: [{ t: "Close" }, { t: "Add to workout", b: true }] });
-    if (sh && sh.pick && r.i === 1) sh.pick.add(c.id);
-    if (sh && sh.refresh) sh.refresh();
+    const canPick = !!(sh && sh.pick);
+    const r = await alertBox({ title: `Found: ${c.name}`, msg: `${esc(c.muscle)} · ${esc(c.equipment)}${out.plateLoaded ? " · plate-loaded" : ""}<br>Added to your exercises.${out.confidence === "low" ? "<br><i>The AI isn't sure — check it's the right one.</i>" : ""}`, buttons: canPick ? [{ t: "Close" }, { t: "Add to workout", b: true }] : [{ t: "OK", b: true }] });
+    if (canPick && r.i === 1) sh.pick.add(c.id);
+    if (sh && sh.refresh) sh.refresh(); else rerender();
   } catch (e) { toast(e.message === "NOKEY" ? "Add your AI key in Settings to use this." : "Couldn't identify it: " + e.message); }
 }
 function curWeight(i) { const ae = S.active.exercises[i]; const s = ae.sets.filter(isW).find(x => +x.w > 0) || ae.sets.filter(isW).find(x => +x.phW > 0); return s ? +(s.w || s.phW) : (P(ae.exId).weight || 0); }
