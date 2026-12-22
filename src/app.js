@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = "3.2.0";
+const APP_VERSION = "3.2.1";
 /* ============ helpers ============ */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -2781,12 +2781,12 @@ const A = {
   setTop: d => { S.settings.topSessions = +d.n; save(); rerender(); },
   setProv: d => { setSecret("aiProvider", d.k); rerender(); },
   openExport: () => exportSheet(),
-  exPreset: d => { const sh = topSheet(); sh.sel = new Set(sh.presets[d.k]); sh.refresh(); },
-  exToggle: d => { const sh = topSheet(); sh.sel.has(d.k) ? sh.sel.delete(d.k) : sh.sel.add(d.k); sh.refresh(); },
+  exMode: d => { const sh = topSheet(); sh.mode = d.k; sh.refresh(); },
+  exToggle: d => { const sh = topSheet(), c = sh.custom; c.has(d.k) ? c.delete(d.k) : c.add(d.k); sh.refresh(); },
   async doExport() {
-    const sh = topSheet(), sel = sh.sel;
+    const sh = topSheet(), sel = sh.mode === "custom" ? sh.custom : sh.presets[sh.mode];
     if (!sel.size) { toast("Pick at least one thing to export"); return; }
-    const out = await buildExport(sel), txt = JSON.stringify(out, null, 1), friend = eqSet(sel, sh.presets.friend);
+    const out = await buildExport(sel), txt = JSON.stringify(out, null, 1), friend = sh.mode === "friend" || eqSet(sel, sh.presets.friend);
     const fn = `coach-${friend ? "share" : "backup"}-${dkey()}.json`;
     S.settings.lastExport = Date.now(); save(); refreshSync(); closeSheet(sh);
     try { const dl = window.claude && window.claude.use ? await Promise.race([window.claude.use("downloads"), new Promise(r => setTimeout(() => r(null), 3000))]) : null; if (dl) { await dl.save({ filename: fn, data: txt }); } else exportFile(txt, fn); } catch (e) { exportFile(txt, fn); }
@@ -2875,14 +2875,17 @@ const EXPORT_CATS = [
 const EXPORT_PRESETS = { private: ["lib", "food", "hist", "logs", "pics", "set", "tok"], friend: ["lib", "food", "set"] };
 function exportSheet() {
   const PR = { private: new Set(EXPORT_PRESETS.private), friend: new Set(EXPORT_PRESETS.friend) };
+  const BLURB = { private: "Everything, tokens included — for moving to a new install. Keep the file private.", friend: "Just your setup — no history, logs, photos, tokens or name. Safe to send.", custom: "Choose exactly what to include." };
   const sh = openSheet(s => {
-    const sel = s.sel || (s.sel = new Set(EXPORT_PRESETS.private));
-    const preset = eqSet(sel, PR.private) ? "private" : eqSet(sel, PR.friend) ? "friend" : "";
+    const mode = s.mode || (s.mode = "private");
+    if (!s.custom) s.custom = new Set(EXPORT_PRESETS.private);
+    const sel = mode === "custom" ? s.custom : PR[mode], editable = mode === "custom";
+    const chip = (k, label) => `<button class="pill ${mode === k ? "on" : ""}" data-a="exMode" data-k="${k}">${label}</button>`;
     return `<div class="grab"></div><div class="sheethead"><button class="navbtn" data-a="closeSheet">Cancel</button><div class="ttl">Export</div><button class="navbtn bold" data-a="doExport">Export</button></div>
-    <div class="muted" style="font-size:15px;margin:0 16px 12px">Pick a preset, or choose exactly what to include.</div>
-    <div class="chips" style="padding:0 16px"><button class="pill ${preset === "private" ? "on" : ""}" data-a="exPreset" data-k="private">🔒 My private backup</button><button class="pill ${preset === "friend" ? "on" : ""}" data-a="exPreset" data-k="friend">🤝 Share with a friend</button></div>
-    <div class="sec"><div class="group">${EXPORT_CATS.map(([k, t, sub]) => row({ t, s: sub, a: "exToggle", d: { k }, tail: `<span class="chk" style="${sel.has(k) ? "background:var(--blue);color:#fff" : ""}">${sel.has(k) ? IC.check : ""}</span>` })).join("")}</div></div>
-    <div class="secfoot">${sel.has("tok") ? "⚠️ Includes your watch token and AI key — keep this file private." : "No tokens included — safe to share."}</div>`;
+    <div class="chips" style="padding:16px 16px 12px">${chip("private", "🔒 Private backup")}${chip("friend", "🤝 Share")}${chip("custom", "⚙️ Custom")}</div>
+    <div class="muted" style="font-size:15px;margin:0 16px 16px;line-height:1.35">${BLURB[mode]}</div>
+    <div class="sec"><div class="group"${editable ? "" : " style=\"opacity:.65\""}>${EXPORT_CATS.map(([k, t, sub]) => row({ t, s: sub, a: editable ? "exToggle" : undefined, d: { k }, tail: `<span class="chk" style="${sel.has(k) ? "background:var(--blue);color:#fff" : ""}">${sel.has(k) ? IC.check : ""}</span>` })).join("")}</div></div>
+    ${mode === "custom" ? `<div class="secfoot">${sel.has("tok") ? "⚠️ Includes your watch token and AI key — keep this file private." : "No tokens — safe to share."}</div>` : ""}`;
   });
   sh.presets = PR;
 }
