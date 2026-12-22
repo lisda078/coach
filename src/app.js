@@ -374,10 +374,10 @@ function push(r, p = {}) { stacks[tab].push({ r, ...p }); render("push"); view()
 function pop() { if (stacks[tab].length > 1) { stacks[tab].pop(); render("pop"); view().scrollTop = 0; } }
 function switchTab(t) {
   if (t === tab) { if (stacks[t].length > 1) { stacks[t] = [stacks[t][0]]; render("pop"); } view().scrollTo({ top: 0, behavior: "smooth" }); return; }
-  tab = t; applyTheme(); $$(".view").forEach(v => v.classList.toggle("hidden", v.id !== "v-" + t)); $$(".tabbar button").forEach(b => b.classList.toggle("on", b.dataset.t === t)); render();
+  tab = t; applyTheme(); $$(".view").forEach(v => v.classList.toggle("hidden", v.id !== "v-" + t)); $$(".tabbar button").forEach(b => b.classList.toggle("on", b.dataset.t === t)); render(); document.body.classList.toggle("scrolled", (view().scrollTop || 0) > 8);
   if (t === "sum") syncGist(false);
 }
-function onScroll(v) { const n = v.querySelector(".nav"); if (n) n.classList.toggle("scrolled", v.scrollTop > 8); }
+function onScroll(v) { const sc = v.scrollTop > 8; const n = v.querySelector(".nav"); if (n) n.classList.toggle("scrolled", sc); if (v.classList.contains("view") && !v.classList.contains("hidden")) document.body.classList.toggle("scrolled", sc); }
 function nav(title, { back, right = "", left = "" } = {}) {
   const b = back ? `<button class="navbtn" data-a="pop">${IC.back}<span>${esc(back)}</span></button>` : left || "<span></span>";
   return `<div class="nav ${back ? "small" : ""} ${!back && !left && !right ? "bare" : ""}"><div class="navrow">${b}<div class="ttl">${esc(title)}</div><div style="display:flex">${right}</div></div></div>`;
