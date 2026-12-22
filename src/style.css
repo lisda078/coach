@@ -26,8 +26,9 @@ html,body{margin:0;height:100vh;height:100dvh;background:var(--bg);color:var(--t
   font-size:17px;letter-spacing:-.41px;-webkit-font-smoothing:antialiased;overscroll-behavior:none;overflow:hidden}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;letter-spacing:inherit}
 input,textarea,select{font:inherit;color:var(--text);letter-spacing:inherit}
-#app{position:fixed;top:0;left:0;right:0;bottom:0;height:100vh;height:100dvh;overflow:hidden}
-.view{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:calc(96px + var(--safe-b))}
+#app{position:fixed;top:0;left:0;right:0;bottom:0;height:100vh;height:100dvh;overflow:hidden;display:flex;flex-direction:column}
+.views{flex:1;position:relative;min-height:0}
+.view{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:24px}
 .view.hidden{display:none}
 .screen{min-height:100%;animation:push .32s cubic-bezier(.2,.8,.2,1)}
 .screen.pop{animation:popin .28s cubic-bezier(.2,.8,.2,1)}
@@ -105,7 +106,7 @@ textarea.note{width:100%;border:0;background:var(--card);border-radius:var(--r);
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .seg button.on{background:#636366}}
 
 /* tab bar */
-.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:40;display:flex;justify-content:space-around;
+.tabbar{position:relative;z-index:40;display:flex;justify-content:space-around;flex:0 0 auto;
   padding:6px 0 calc(4px + var(--safe-b));background:var(--bar);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);border-top:.5px solid var(--sep)}
 .tabbar button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10px;font-weight:500;color:var(--sub);letter-spacing:.1px;padding:2px 0}
 .tabbar button svg{width:28px;height:26px}
