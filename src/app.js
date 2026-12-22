@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = "3.0.0";
+const APP_VERSION = "3.0.1";
 /* ============ helpers ============ */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -2714,12 +2714,28 @@ const A = {
   syncNow: () => syncGist(true),
   // watch icon: same alert as the backup cloud — status, then "Update now" runs the Shortcut (the scheduled automations keep running)
   async verInfo() {
+    // measure the real safe-area insets via probe elements (CSS vars can't be read resolved)
+    const probe = o => { const d = document.createElement("div"); d.style.cssText = "position:fixed;left:0;width:0;" + o; document.body.appendChild(d); const v = d.offsetHeight; d.remove(); return v; };
+    const sb = probe("bottom:0;height:env(safe-area-inset-bottom,0px)"), st = probe("top:0;height:env(safe-area-inset-top,0px)");
+    const app = document.querySelector("#app").getBoundingClientRect(), tb = document.querySelector(".tabbar").getBoundingClientRect();
+    const cs = getComputedStyle(document.documentElement);
+    const diag = [
+      "innerH " + innerHeight + " · screenH " + screen.height,
+      "--app-h " + (cs.getPropertyValue("--app-h").trim() || "—"),
+      "safe top " + st + " · bottom " + sb,
+      "#app h " + Math.round(app.height) + " (top " + Math.round(app.top) + ")",
+      "tab h " + Math.round(tb.height) + " · tab ends " + Math.round(tb.bottom),
+      "GAP below tab " + Math.round(innerHeight - tb.bottom),
+      "mode " + (navigator.standalone ? "home-screen" : "browser")
+    ].join("\n");
+    const r = await alertBox({ title: "Coach v" + APP_VERSION, msg: diag, buttons: [{ t: "Close" }, { t: "Check update", b: true }] });
+    if (r.i !== 1) return;
     toast("Checking for updates…"); const before = (typeof BUILD !== "undefined") ? BUILD : "";
     try { const html = await (await fetch(location.pathname.replace(/[^/]*$/, "index.html") + "?v=" + Date.now(), { cache: "no-store" })).text();
       const m = html.match(/const BUILD = "(\d+)"/);
       if (m && before && m[1] !== before) { toast("New version found — updating…"); setTimeout(() => location.reload(true), 700); return; }
     } catch (e) { }
-    alertBox({ title: "Coach v" + APP_VERSION, msg: "You're on the latest version." });
+    toast("You're on the latest version");
   },
   async watchInfo() {
     const w = watchState(), gist = (S.settings.gistId || "").trim();
