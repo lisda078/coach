@@ -21,12 +21,12 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 html,body,body *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 input,textarea,[contenteditable],input *,textarea *{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
 img{-webkit-user-drag:none}
-html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
+html,body{margin:0;height:100vh;height:100dvh;background:var(--bg);color:var(--text);
   font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Helvetica Neue",Arial,sans-serif;
   font-size:17px;letter-spacing:-.41px;-webkit-font-smoothing:antialiased;overscroll-behavior:none;overflow:hidden}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;letter-spacing:inherit}
 input,textarea,select{font:inherit;color:var(--text);letter-spacing:inherit}
-#app{position:fixed;inset:0;overflow:hidden}
+#app{position:fixed;top:0;left:0;right:0;bottom:0;height:100vh;height:100dvh;overflow:hidden}
 .view{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:calc(96px + var(--safe-b))}
 .view.hidden{display:none}
 .screen{min-height:100%;animation:push .32s cubic-bezier(.2,.8,.2,1)}
