@@ -597,3 +597,6 @@ body:not(.in-sheet) .rest{bottom:calc(66px + var(--safe-b))}
 .wlink span{font-weight:500;font-size:13px;color:var(--blue)}
 .wtime{width:50px;color:var(--sub);font-variant-numeric:tabular-nums;font-size:15px}
 
+
+/* Frosted strip behind the status bar / Dynamic Island — always blurs whatever scrolls under it */
+body::before{content:"";position:fixed;top:0;left:0;right:0;height:var(--safe-t);z-index:60;pointer-events:none;background:var(--bar);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px)}
