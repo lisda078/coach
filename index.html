@@ -612,7 +612,7 @@ body:not(.in-sheet) .rest{bottom:calc(66px + var(--safe-b))}
 </style></head><body>
 <div id="app"><div class="views"><div class="view" id="v-gym"></div><div class="view hidden" id="v-food"></div><div class="view hidden" id="v-sum"></div></div>
 <nav class="tabbar"><button class="on" data-t="gym"><svg viewBox="0 0 28 26" fill="currentColor"><rect x="1" y="9" width="3" height="8" rx="1.2"/><rect x="4.5" y="5.5" width="4" height="15" rx="1.6"/><rect x="8.5" y="11.5" width="11" height="3" rx="1"/><rect x="19.5" y="5.5" width="4" height="15" rx="1.6"/><rect x="24" y="9" width="3" height="8" rx="1.2"/></svg>Gym</button><button data-t="food"><svg viewBox="0 0 28 26" fill="currentColor"><path d="M8 2c.6 0 1 .4 1 1v6c0 .6.4 1 1 1V3c0-.6.4-1 1-1s1 .4 1 1v7c.6 0 1-.4 1-1V3c0-.6.4-1 1-1s1 .4 1 1v6.5c0 2-1.4 3.6-3.3 4l.3 9.5c0 .9-.7 1.5-1.5 1.5S9.5 24 9.5 23.1l.3-9.6C8 13 6.8 11.4 6.8 9.5V3c0-.6.6-1 1.2-1z"/><path d="M20.5 2C22.6 2 24 5.4 24 9.4c0 2.4-1 4-2.3 4.7l.3 9c0 .9-.7 1.5-1.5 1.5s-1.5-.6-1.5-1.5L19.3 2.8c0-.5.6-.8 1.2-.8z"/></svg>Food</button><button data-t="sum"><svg viewBox="0 0 28 26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="14" cy="13" r="10.5"/><circle cx="14" cy="13" r="6.2"/><circle cx="14" cy="13" r="2" fill="currentColor"/></svg>Summary</button></nav></div>
-<script>const BUILD = "1797940947";
+<script>const BUILD = "1797954140";
 // Built-in exercise library (works offline). The full 800+ library with photos loads on top when online.
 // [name, muscle group, equipment, free-exercise-db id (for photos), cue1|cue2|cue3, default increment kg]
 const BUILTIN = [
@@ -720,7 +720,7 @@ const FOODS = [
 ];
 
 "use strict";
-const APP_VERSION = "3.2.8";
+const APP_VERSION = "3.2.9";
 /* ============ helpers ============ */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -966,6 +966,19 @@ function warmupSets(id, w, force) {
   return out;
 }
 function resetWarmups(ae, w) { if (ae.sets.some(s => s.wu && s.done)) return; ae.sets = [...warmupSets(ae.exId, w), ...ae.sets.filter(isW)]; }
+// After a machine's available weights change (photo / plates / list), re-snap the LIVE session's
+// not-done sets to the new grid so warm-ups and remaining sets use weights you can actually load.
+function resnapActive(id) {
+  const a = S.active; if (!a) return;
+  a.exercises.forEach(ae => {
+    if (ae.exId !== id) return;
+    ae.sets.forEach(s => { if (!s.done && !s.wu && +s.w > 0) s.w = String(snapW(id, +s.w, 0)); });
+    if (!ae.sets.some(s => s.wu && s.done)) {
+      const wk = +(ae.sets.find(s => !s.wu && +s.w > 0) || {}).w || +(P(id).weight) || 0;
+      if (wk > 0) resetWarmups(ae, wk);
+    } else ae.sets.forEach(s => { if (s.wu && !s.done && +s.w > 0) s.w = String(snapW(id, +s.w, 0)); });
+  });
+}
 function lastSession(id, beforeTs = Infinity) {
   for (let i = S.workouts.length - 1; i >= 0; i--) {
     const w = S.workouts[i]; if (w.start >= beforeTs) continue;
@@ -5006,10 +5019,10 @@ function wLogReview(id, list, note, fromPhoto, mode) {
   const p = S.prog[id] || {}, cur = p.wList || [];
   mode = mode || (fromPhoto || list.length ? "list" : p.wMode || (cur.length ? "list" : eqFamily(id) === "db" ? "db" : plateLoaded(id) ? "plates" : "list"));
   wEditor({ title: EX(id).name, sub: "Machine weights", machine: id, mode, sled: +p.sled || 0, list: list.length ? list : cur, note, prompt: wPrompt(EX(id).name), plates: true,
-    onSave: l => { P(id); Object.assign(S.prog[id], { wList: l, wSrc: fromPhoto ? "photo" : "manual", wAt: Date.now() }); delete S.prog[id].wMode; delete S.prog[id].step; save(); toast(`${EX(id).name}: ${l.length} weights saved`); },
-    onPlates: sled => { P(id); Object.assign(S.prog[id], { wMode: "plates", sled }); delete S.prog[id].wList; delete S.prog[id].wSrc; delete S.prog[id].step; save(); toast(`${EX(id).name}: uses your plates`); },
-    onDb: () => { P(id); S.prog[id].wMode = "db"; ["wList", "wSrc", "sled", "step"].forEach(k => delete S.prog[id][k]); save(); toast(`${EX(id).name}: uses your dumbbells`); },
-    onClear: cur.length || p.wMode ? () => { ["wList", "wSrc", "wMode", "sled"].forEach(k => delete S.prog[id][k]); save(); toast(`${EX(id).name}: back to the defaults`); } : null });
+    onSave: l => { P(id); Object.assign(S.prog[id], { wList: l, wSrc: fromPhoto ? "photo" : "manual", wAt: Date.now() }); delete S.prog[id].wMode; delete S.prog[id].step; save(); resnapActive(id); toast(`${EX(id).name}: ${l.length} weights saved`); },
+    onPlates: sled => { P(id); Object.assign(S.prog[id], { wMode: "plates", sled }); delete S.prog[id].wList; delete S.prog[id].wSrc; delete S.prog[id].step; save(); resnapActive(id); toast(`${EX(id).name}: uses your plates`); },
+    onDb: () => { P(id); S.prog[id].wMode = "db"; ["wList", "wSrc", "sled", "step"].forEach(k => delete S.prog[id][k]); save(); resnapActive(id); toast(`${EX(id).name}: uses your dumbbells`); },
+    onClear: cur.length || p.wMode ? () => { ["wList", "wSrc", "wMode", "sled"].forEach(k => delete S.prog[id][k]); save(); resnapActive(id); toast(`${EX(id).name}: back to the defaults`); } : null });
 }
 /* ---- clean table editor for a list of weights ---- */
 function wEditor({ title, sub = "", list = [], note = "", prompt, plates, onSave, onClear, machine, mode = "list", sled = 0, onPlates, onDb }) {

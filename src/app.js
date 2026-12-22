@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = "3.2.8";
+const APP_VERSION = "3.2.9";
 /* ============ helpers ============ */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -245,6 +245,19 @@ function warmupSets(id, w, force) {
   return out;
 }
 function resetWarmups(ae, w) { if (ae.sets.some(s => s.wu && s.done)) return; ae.sets = [...warmupSets(ae.exId, w), ...ae.sets.filter(isW)]; }
+// After a machine's available weights change (photo / plates / list), re-snap the LIVE session's
+// not-done sets to the new grid so warm-ups and remaining sets use weights you can actually load.
+function resnapActive(id) {
+  const a = S.active; if (!a) return;
+  a.exercises.forEach(ae => {
+    if (ae.exId !== id) return;
+    ae.sets.forEach(s => { if (!s.done && !s.wu && +s.w > 0) s.w = String(snapW(id, +s.w, 0)); });
+    if (!ae.sets.some(s => s.wu && s.done)) {
+      const wk = +(ae.sets.find(s => !s.wu && +s.w > 0) || {}).w || +(P(id).weight) || 0;
+      if (wk > 0) resetWarmups(ae, wk);
+    } else ae.sets.forEach(s => { if (s.wu && !s.done && +s.w > 0) s.w = String(snapW(id, +s.w, 0)); });
+  });
+}
 function lastSession(id, beforeTs = Infinity) {
   for (let i = S.workouts.length - 1; i >= 0; i--) {
     const w = S.workouts[i]; if (w.start >= beforeTs) continue;
@@ -4285,10 +4298,10 @@ function wLogReview(id, list, note, fromPhoto, mode) {
   const p = S.prog[id] || {}, cur = p.wList || [];
   mode = mode || (fromPhoto || list.length ? "list" : p.wMode || (cur.length ? "list" : eqFamily(id) === "db" ? "db" : plateLoaded(id) ? "plates" : "list"));
   wEditor({ title: EX(id).name, sub: "Machine weights", machine: id, mode, sled: +p.sled || 0, list: list.length ? list : cur, note, prompt: wPrompt(EX(id).name), plates: true,
-    onSave: l => { P(id); Object.assign(S.prog[id], { wList: l, wSrc: fromPhoto ? "photo" : "manual", wAt: Date.now() }); delete S.prog[id].wMode; delete S.prog[id].step; save(); toast(`${EX(id).name}: ${l.length} weights saved`); },
-    onPlates: sled => { P(id); Object.assign(S.prog[id], { wMode: "plates", sled }); delete S.prog[id].wList; delete S.prog[id].wSrc; delete S.prog[id].step; save(); toast(`${EX(id).name}: uses your plates`); },
-    onDb: () => { P(id); S.prog[id].wMode = "db"; ["wList", "wSrc", "sled", "step"].forEach(k => delete S.prog[id][k]); save(); toast(`${EX(id).name}: uses your dumbbells`); },
-    onClear: cur.length || p.wMode ? () => { ["wList", "wSrc", "wMode", "sled"].forEach(k => delete S.prog[id][k]); save(); toast(`${EX(id).name}: back to the defaults`); } : null });
+    onSave: l => { P(id); Object.assign(S.prog[id], { wList: l, wSrc: fromPhoto ? "photo" : "manual", wAt: Date.now() }); delete S.prog[id].wMode; delete S.prog[id].step; save(); resnapActive(id); toast(`${EX(id).name}: ${l.length} weights saved`); },
+    onPlates: sled => { P(id); Object.assign(S.prog[id], { wMode: "plates", sled }); delete S.prog[id].wList; delete S.prog[id].wSrc; delete S.prog[id].step; save(); resnapActive(id); toast(`${EX(id).name}: uses your plates`); },
+    onDb: () => { P(id); S.prog[id].wMode = "db"; ["wList", "wSrc", "sled", "step"].forEach(k => delete S.prog[id][k]); save(); resnapActive(id); toast(`${EX(id).name}: uses your dumbbells`); },
+    onClear: cur.length || p.wMode ? () => { ["wList", "wSrc", "wMode", "sled"].forEach(k => delete S.prog[id][k]); save(); resnapActive(id); toast(`${EX(id).name}: back to the defaults`); } : null });
 }
 /* ---- clean table editor for a list of weights ---- */
 function wEditor({ title, sub = "", list = [], note = "", prompt, plates, onSave, onClear, machine, mode = "list", sled = 0, onPlates, onDb }) {
