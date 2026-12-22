@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = "3.2.4";
+const APP_VERSION = "3.2.5";
 /* ============ helpers ============ */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -3492,22 +3492,44 @@ function loggedAt(it, day) {
   for (let t = Math.floor(d0 / M) * M + v; t < d1; t += M) if (t >= d0 && t <= now + 6e4) best = t;
   return best;
 }
-const LIQUID = /shake|drink|juice|milk|coffee|caf[eé]|latte|tea|th[eé]|soda|cola|monster|red ?bull|energy|smoothie|water|eau|kefir|beer|wine/i;
+function drinkCat(name) {
+  const n = String(name || "").toLowerCase();
+  if (/monster|red ?bull|energy|\bpunk\b|punch|\bbang\b|\bprime\b|rockstar|reign/.test(n)) return ["energy", "Energy drinks", "⚡"];
+  if (/beer|bi[eè]re|wine|\bvin\b|vodka|\brum\b|rhum|whisk|\bgin\b|cocktail|alcool|alcohol|spritz|aperol|cider|cidre/.test(n)) return ["alcohol", "Alcohol", "🍺"];
+  if (/shake|whey|protein|prot[eé]ine/.test(n)) return ["shake", "Protein shakes", "🥤"];
+  if (/milk|lait|latte|kefir/.test(n)) return ["milk", "Milk", "🥛"];
+  if (/juice|\bjus\b|smoothie|nectar/.test(n)) return ["juice", "Juice", "🧃"];
+  if (/coffee|caf[eé]|espresso|cappucc|macchiato|\btea\b|th[eé]|matcha/.test(n)) return ["coffee", "Coffee & tea", "☕"];
+  if (/soda|cola|coke|pepsi|sprite|fanta|limonade|lemonade|ice ?tea|tonic|schweppes|seltzer/.test(n)) return ["soda", "Soda", "🥤"];
+  return ["other", "Other drinks", "🥛"];
+}
+const DRINK_ORDER = ["water", "milk", "shake", "energy", "soda", "juice", "coffee", "alcohol", "other"];
 function waterHistory(day) {
   openSheet(() => {
-    const log = ((S.waterLog || {})[day] || []).map((x, i) => ({ t: x.t, ml: x.ml, i, kind: "w" }));
-    const plain = (S.water || {})[day] || 0, logged = log.reduce((n, x) => n + x.ml, 0), early = plain - logged;
-    const drinks = drinkItems(day).map(i => ({ t: loggedAt(i, day), name: i.name, ml: +i.grams, kind: "d", meal: i.meal, via: i.viaMeal }));
-    const other = (S.meals[day] || []).filter(i => i.unit !== "ml" && LIQUID.test(i.name)).map(i => ({ t: loggedAt(i, day), name: i.name, g: i.grams, kind: "o" }));
-    const all = [...log, ...drinks, ...other].sort((a, b) => (b.t || 0) - (a.t || 0));
     const tm = t => t ? hhmm(t) : "–";
-    const rows = all.map(x => x.kind === "w"
-      ? `<div class="row swipe" data-sdel="waterDel" data-k="${day}" data-i="${x.i}"><span class="wtime">${tm(x.t)}</span><div class="grow"><div class="t">💧 ${x.ml > 0 ? "+" : ""}${fmtN(x.ml)} ml water</div></div></div>`
-      : x.kind === "d" ? `<div class="row"><span class="wtime">${tm(x.t)}</span><div class="grow"><div class="t ell">🥤 ${esc(x.name)}</div><div class="s">${fmtN(x.ml)} ml · ${x.via ? "from " + esc(x.via) : "from your food log"} · counts as water</div></div></div>`
-      : `<div class="row"><span class="wtime">${tm(x.t)}</span><div class="grow"><div class="t ell">🥛 ${esc(x.name)}</div><div class="s">${fmtN(x.g)} g · logged as food (not in ml, so not counted)</div></div></div>`).join("");
+    const fmtVol = ml => ml >= 1000 ? r1(ml / 1000) + " L" : fmtN(Math.round(ml)) + " ml";
+    const log = ((S.waterLog || {})[day] || []).map((x, i) => ({ t: x.t, ml: x.ml, i }));
+    const plain = (S.water || {})[day] || 0, logged = log.reduce((n, x) => n + x.ml, 0), early = plain - logged;
+    const drinks = drinkItems(day).map(i => ({ t: loggedAt(i, day), name: i.name, ml: +i.grams, via: i.viaMeal }));
+    const G = {};
+    const add = (key, label, emoji, item) => { (G[key] = G[key] || { label, emoji, items: [], sum: 0 }); G[key].items.push(item); G[key].sum += item.ml; };
+    log.forEach(x => add("water", "Water", "💧", { ...x, water: true }));
+    if (early > 0) add("water", "Water", "💧", { t: null, ml: early, early: true });
+    if (G.water) G.water.sum = plain;
+    drinks.forEach(d => { const [k, l, e] = drinkCat(d.name); add(k, l, e, d); });
+    const sections = DRINK_ORDER.filter(k => G[k]).map(k => {
+      const g = G[k], items = [...g.items].sort((a, b) => (b.t || 0) - (a.t || 0));
+      const rows = items.map(x => x.water
+        ? `<div class="row swipe" data-sdel="waterDel" data-k="${day}" data-i="${x.i}"><span class="wtime">${tm(x.t)}</span><div class="grow"><div class="t">${x.ml > 0 ? "+" : ""}${fmtN(x.ml)} ml</div></div></div>`
+        : x.early
+        ? `<div class="row"><span class="wtime">–</span><div class="grow"><div class="t">${fmtN(x.ml)} ml</div><div class="s">logged before times were kept</div></div></div>`
+        : `<div class="row"><span class="wtime">${tm(x.t)}</span><div class="grow"><div class="t ell">${esc(x.name)}</div>${x.via ? `<div class="s">from ${esc(x.via)}</div>` : ""}</div><span class="v">${fmtN(x.ml)} ml</span></div>`).join("");
+      return `<div class="sechead"><span>${g.emoji} ${esc(g.label)}</span><span>${fmtVol(g.sum)}</span></div><div class="sec"><div class="group">${rows}</div></div>`;
+    }).join("");
     return `<div class="grab"></div><div class="sheethead"><span style="width:60px"></span><div class="ttl">Drinks · ${day === dkey() ? "today" : fmtDay(day)}</div><button class="navbtn bold" data-a="closeSheet">Done</button></div>
      <div class="px muted mb16" style="font-size:15px"><b style="color:var(--text)">${r1(waterTotal(day) / 1000)} L</b> in total — ${r1(plain / 1000)} L water + ${r1(drinksMl(day) / 1000)} L from drinks.</div>
-     <div class="sec"><div class="group">${rows || `<div class="empty">Nothing logged yet.</div>`}${early > 0 ? `<div class="row"><span class="wtime">–</span><div class="grow"><div class="t">💧 ${fmtN(early)} ml water</div><div class="s">logged before times were kept</div></div></div>` : ""}</div><div class="secfoot">Newest first. Swipe a glass left to remove it. Drinks you log as food in ml (shakes, Monster, juice, milk…) count towards your water automatically.</div></div>`;
+     ${sections || `<div class="sec"><div class="group"><div class="empty">Nothing logged yet.</div></div></div>`}
+     <div class="secfoot">Grouped by type, newest first. Swipe a water entry left to remove it. Drinks you log as food in ml count towards your water automatically.</div>`;
   });
 }
 function waterCard(k) {
