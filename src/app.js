@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = "3.2.3";
+const APP_VERSION = "3.2.4";
 /* ============ helpers ============ */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -3480,7 +3480,9 @@ function gymOpen() {
 }
 /* ============ water ============ */
 // drinks logged as food in ml (shakes, Monster, juice, milk, coffee…) count towards your water — almost all of it is water
-const drinkItems = k => (S.meals[k] || []).filter(i => i.unit === "ml" && +i.grams > 0);
+const drinkItems = k => (S.meals[k] || []).flatMap(i =>
+  i.unit === "ml" && +i.grams > 0 ? [i]
+  : Array.isArray(i.parts) ? i.parts.filter(p => p.unit === "ml" && +p.grams > 0).map(p => ({ ...p, at: i.at, id: (p.id || "") + ":" + i.id, meal: i.meal, viaMeal: i.name })) : []);
 const drinksMl = k => drinkItems(k).reduce((n, i) => n + (+i.grams || 0), 0);
 const waterTotal = k => ((S.water || {})[k] || 0) + drinksMl(k);
 // when was it logged: new entries carry .at; older ones still have the time inside their id
@@ -3495,13 +3497,13 @@ function waterHistory(day) {
   openSheet(() => {
     const log = ((S.waterLog || {})[day] || []).map((x, i) => ({ t: x.t, ml: x.ml, i, kind: "w" }));
     const plain = (S.water || {})[day] || 0, logged = log.reduce((n, x) => n + x.ml, 0), early = plain - logged;
-    const drinks = drinkItems(day).map(i => ({ t: loggedAt(i, day), name: i.name, ml: +i.grams, kind: "d", meal: i.meal }));
+    const drinks = drinkItems(day).map(i => ({ t: loggedAt(i, day), name: i.name, ml: +i.grams, kind: "d", meal: i.meal, via: i.viaMeal }));
     const other = (S.meals[day] || []).filter(i => i.unit !== "ml" && LIQUID.test(i.name)).map(i => ({ t: loggedAt(i, day), name: i.name, g: i.grams, kind: "o" }));
     const all = [...log, ...drinks, ...other].sort((a, b) => (b.t || 0) - (a.t || 0));
     const tm = t => t ? hhmm(t) : "–";
     const rows = all.map(x => x.kind === "w"
       ? `<div class="row swipe" data-sdel="waterDel" data-k="${day}" data-i="${x.i}"><span class="wtime">${tm(x.t)}</span><div class="grow"><div class="t">💧 ${x.ml > 0 ? "+" : ""}${fmtN(x.ml)} ml water</div></div></div>`
-      : x.kind === "d" ? `<div class="row"><span class="wtime">${tm(x.t)}</span><div class="grow"><div class="t ell">🥤 ${esc(x.name)}</div><div class="s">${fmtN(x.ml)} ml · from your food log · counts as water</div></div></div>`
+      : x.kind === "d" ? `<div class="row"><span class="wtime">${tm(x.t)}</span><div class="grow"><div class="t ell">🥤 ${esc(x.name)}</div><div class="s">${fmtN(x.ml)} ml · ${x.via ? "from " + esc(x.via) : "from your food log"} · counts as water</div></div></div>`
       : `<div class="row"><span class="wtime">${tm(x.t)}</span><div class="grow"><div class="t ell">🥛 ${esc(x.name)}</div><div class="s">${fmtN(x.g)} g · logged as food (not in ml, so not counted)</div></div></div>`).join("");
     return `<div class="grab"></div><div class="sheethead"><span style="width:60px"></span><div class="ttl">Drinks · ${day === dkey() ? "today" : fmtDay(day)}</div><button class="navbtn bold" data-a="closeSheet">Done</button></div>
      <div class="px muted mb16" style="font-size:15px"><b style="color:var(--text)">${r1(waterTotal(day) / 1000)} L</b> in total — ${r1(plain / 1000)} L water + ${r1(drinksMl(day) / 1000)} L from drinks.</div>
