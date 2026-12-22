@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = "3.2.6";
+const APP_VERSION = "3.2.7";
 /* ============ helpers ============ */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -3509,7 +3509,7 @@ function waterHistory(day) {
   openSheet(() => {
     const tm = t => t ? hhmm(t) : "–";
     const fmtVol = ml => ml >= 1000 ? r1(ml / 1000) + " L" : fmtN(Math.round(ml)) + " ml";
-    const log = ((S.waterLog || {})[day] || []).map((x, i) => ({ t: x.t, ml: x.ml, i }));
+    const log = ((S.waterLog || {})[day] || []).map((x, i) => ({ t: x.t, ml: x.ml, i, src: x.src }));
     const plain = (S.water || {})[day] || 0, logged = log.reduce((n, x) => n + x.ml, 0), early = plain - logged;
     const drinks = drinkItems(day).map(i => ({ t: loggedAt(i, day), name: i.name, ml: +i.grams, via: i.viaMeal }));
     const G = {};
