@@ -1732,7 +1732,8 @@ function recoveryCard(day) {
   if (!groups.length) return "";
   const pw = planWeek(), next = pw.next, nextMus = next ? [...new Set(next.items.map(i => EX(i).muscle))] : [];
   const col = ts => { const h = (now - ts) / 36e5; return h < 48 ? "orange" : h < 72 ? "yellow" : "green"; };
-  const ago = ts => { const d = Math.round((now - ts) / 864e5); return d <= 0 ? "today" : d + "d"; };
+  // count by the calendar, not by elapsed hours, and name the weekday so it's easy to check
+  const ago = ts => { const d = Math.round((parseKey(dkey()) - parseKey(dkey(new Date(ts)))) / 864e5); return d <= 0 ? "today" : d === 1 ? "yesterday" : d < 7 ? DAYS[new Date(ts).getDay()] : d < 14 ? "1 wk" : Math.floor(d / 7) + " wk"; };
   // one compact card: what's next on top, every muscle as a small coloured chip (orange = recovering, yellow = almost, green = ready)
   const notReady = nextMus.filter(m => !/cardio/i.test(m) && last[m] && now - last[m] < 48 * 36e5);
   const top = next ? `<div class="rnext"><b>Next: ${esc(next.name)}</b><span>${notReady.length ? `${esc(notReady.join(", "))} still recovering → tomorrow` : "all its muscles are ready"}</span></div>` : "";
