@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = "3.0.2";
+const APP_VERSION = "3.0.3";
 /* ============ helpers ============ */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -4076,11 +4076,10 @@ function boot() {
 // bottom edge in portrait, leaving a black band under the tab bar. window.innerHeight is always
 // correct in both orientations, so we drive the app-shell height from it.
 function setAppH() {
-  let h = window.innerHeight;
-  // iOS standalone (black-translucent) bug: in PORTRAIT, innerHeight is short by the top inset,
-  // leaving a black strip below the tab bar. screen.height is the true fill height there.
-  try { if (navigator.standalone && matchMedia("(orientation: portrait)").matches && screen.height > h) h = screen.height; } catch (e) { }
-  document.documentElement.style.setProperty("--app-h", h + "px");
+  // Size the shell to the real web-view height. Never overshoot (that clips the tab bar off the
+  // bottom). If iOS hands the standalone view fewer px than the physical screen, that leftover
+  // strip is outside the web view and only a fresh Home-Screen re-add can reclaim it.
+  document.documentElement.style.setProperty("--app-h", window.innerHeight + "px");
 }
 setAppH();
 [60, 250, 600, 1200].forEach(ms => setTimeout(setAppH, ms));
