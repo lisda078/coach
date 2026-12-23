@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = "3.12.0";
+const APP_VERSION = "3.12.1";
 /* ============ helpers ============ */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -1329,9 +1329,8 @@ const gearBtn = () => tabShown("sum") ? "" : syncBtn() + `<button class="navbtn"
 
 /* ---- Appearance: light / dark / auto + accent colour ---- */
 const SKINS = [["classic", "Classic", "The original iOS look"], ["easysport", "EasySport", "Navy, bordered cards"], ["carbon", "Carbon", "Black carbon, racing style"], ["glass", "Glass", "See-through cards"], ["stealth", "Stealth", "Pure black and white"], ["retro", "Retro LCD", "Old calculator screen"], ["track", "Track", "Light and sporty"], ["neon", "Neon", "Dark with a glow"]];
-// under: its background is a picture, so it runs on behind the clock (the flat ones look the same without it, and keep readable clock text)
 // a skin is only this line plus its block in skins.css: its own accent, whether it is dark, and the page colour
-const SKIN_DEF = { easysport: { accent: "#C4F042", dark: 1, bg: "#0B0D10" }, carbon: { accent: "#ff6a1a", dark: 1, under: 1, bg: "#0b0c0e" }, glass: { accent: "#7cc7ff", dark: 1, under: 1, bg: "#1d5a6c" }, stealth: { accent: "#ffffff", dark: 1, bg: "#000000" }, retro: { accent: "#1c2a12", dark: 0, bg: "#a9b68a" }, track: { accent: "#e2391b", ink: "#fff", dark: 0, bg: "#f1f3f5" }, neon: { accent: "#ff3df0", dark: 1, under: 1, bg: "#0a0618" } };
+const SKIN_DEF = { easysport: { accent: "#C4F042", dark: 1, bg: "#0B0D10" }, carbon: { accent: "#ff6a1a", dark: 1, bg: "#0b0c0e" }, glass: { accent: "#7cc7ff", dark: 1, bg: "#1d5a6c" }, stealth: { accent: "#ffffff", dark: 1, bg: "#000000" }, retro: { accent: "#1c2a12", dark: 0, bg: "#a9b68a" }, track: { accent: "#e2391b", ink: "#fff", dark: 0, bg: "#f1f3f5" }, neon: { accent: "#ff3df0", dark: 1, bg: "#0a0618" } };
 const skinId = () => SKIN_DEF[S.settings.skin] ? S.settings.skin : "classic", skinDef = () => SKIN_DEF[S.settings.skin];
 const ACCENTS = [["blue", "#007aff", "#0a84ff"], ["indigo", "#5856d6", "#5e5ce6"], ["purple", "#af52de", "#bf5af2"], ["pink", "#ff2d55", "#ff375f"], ["red", "#ff3b30", "#ff453a"], ["orange", "#ff9500", "#ff9f0a"], ["green", "#28a745", "#30d158"], ["teal", "#30b0c7", "#40c8e0"], ["graphite", "#636366", "#8e8e93"], ["sky", "#32ade6", "#64d2ff"], ["navy", "#1c4fd8", "#4d7cff"], ["mint", "#00c7be", "#63e6e2"], ["lime", "#65b20a", "#8fd629"], ["forest", "#1f7a4d", "#34a86b"], ["yellow", "#d4a300", "#ffd60a"], ["gold", "#b8860b", "#e0b040"], ["coral", "#ff6f61", "#ff8a7a"], ["rose", "#e0457b", "#ff6b9a"], ["magenta", "#d02cc6", "#e95de0"], ["lavender", "#8e7cc3", "#b4a4ef"], ["brown", "#a2845e", "#ac8e68"]];
 // every skin keeps its own colours (its default until you pick another), so switching never mixes them up
@@ -1364,7 +1363,7 @@ function applyTheme() {
   $$('meta[name="theme-color"]').forEach(x => x.remove());
   const mt = document.createElement("meta"); mt.name = "theme-color"; mt.content = sk ? sk.bg : (dark ? "#17171a" : "#f2f2f7"); document.head.appendChild(mt);
   // iOS paints the strip behind the clock itself, once, when the page opens: the head script reads this so the colour is right from the start
-  try { localStorage.setItem("coach.bar", JSON.stringify({ c: mt.content, s: sk ? skinId() : "", u: sk && sk.under ? 1 : 0 })); } catch (e) { }
+  try { localStorage.setItem("coach.bar", JSON.stringify({ c: mt.content, s: sk ? skinId() : "" })); } catch (e) { }
 }
 
 let colOpen = "";
@@ -4431,12 +4430,7 @@ function setAppH() {
   // Size the shell to the real web-view height. Never overshoot (that clips the tab bar off the
   // bottom). If iOS hands the standalone view fewer px than the physical screen, that leftover
   // strip is outside the web view and only a fresh Home-Screen re-add can reclaim it.
-  const root = document.documentElement; root.style.setProperty("--app-h", window.innerHeight + "px");
-  // "clock-under": iOS lets the page run behind the clock. In that mode it can also hand over a page that is too short by the
-  // height of the clock area. Nothing can be drawn in that strip, only its colour counts, so "short" gives it the tab bar's colour.
-  const d = document.createElement("div"); d.style.cssText = "position:fixed;top:0;width:0;height:var(--safe-t)"; document.body.appendChild(d); const top = d.offsetHeight; d.remove();
-  const under = !!navigator.standalone && top > 0 && innerHeight > innerWidth;
-  root.classList.toggle("clock-under", under); root.classList.toggle("short", under && screen.height - innerHeight > 20);
+  document.documentElement.style.setProperty("--app-h", window.innerHeight + "px");
 }
 setAppH();
 [60, 250, 600, 1200].forEach(ms => setTimeout(setAppH, ms));

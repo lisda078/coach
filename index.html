@@ -4,7 +4,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Coach">
 <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#17171a" media="(prefers-color-scheme: dark)">
-<script>try{var b=JSON.parse(localStorage.getItem("coach.bar"));if(b&&b.c){document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.remove()});var m=document.createElement("meta");m.name="theme-color";m.content=b.c;document.head.appendChild(m);if(b.s)document.documentElement.setAttribute("data-skin",b.s)};if(b&&b.u)document.write('<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">')}catch(e){}</script>
+<script>try{var b=JSON.parse(localStorage.getItem("coach.bar"));if(b&&b.c){document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.remove()});var m=document.createElement("meta");m.name="theme-color";m.content=b.c;document.head.appendChild(m);if(b.s)document.documentElement.setAttribute("data-skin",b.s)}}catch(e){}</script>
 <link rel="apple-touch-icon" href="icon.png"><link rel="manifest" href="manifest.json">
 <title>Coach</title><meta name="claude:search" content="An iPhone-style gym tracker with a built-in progression coach. Log workouts set by set, follow routines, and get told when to increase the weight. Track meals by photo or from a food list, and see a daily summary of calories eaten, burned and steps, plus a yearly training recap. Similar to Strong or Hevy combined with a calorie counter."><style>/* iOS: keep text the same size after turning the phone sideways and back */
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
@@ -792,25 +792,10 @@ body:not(.in-sheet) .rest{bottom:calc(66px + var(--safe-b))}
 :root[data-skin="neon"] .btn:not(.gray):not(.red):not(.small){background:linear-gradient(90deg,var(--blue),#29e7ff);color:#0a0618!important;box-shadow:0 0 18px color-mix(in srgb,var(--blue) 40%,transparent)}
 :root[data-skin="neon"] .tv{color:#29e7ff}
 :root[data-skin="neon"] :is(.coach,.scanbtn){background:linear-gradient(90deg,#7a1fd1,#1667c9);border-radius:14px}
-
-/* background behind the clock (see setAppH) */
-:root[data-skin="carbon"]{--strip:#0b0c0e}
-:root[data-skin="glass"]{--strip:#123a50}
-:root[data-skin="neon"]{--strip:#0a0618}
-:root.clock-under[data-skin="carbon"] .view{background:repeating-linear-gradient(45deg,#0e0f12 0 3px,#090a0c 3px 6px)}
-:root.clock-under[data-skin="glass"] body{background:radial-gradient(90% 50% at 10% 0,#1c7f82,transparent),radial-gradient(90% 60% at 100% 30%,#2b57a8,transparent),radial-gradient(90% 60% at 0 90%,#0e6b63,transparent),#0f2b44}
-:root.short{--safe-b:0px;background:var(--strip,var(--bg))}
-:root.short[data-skin] .tabbar{background:var(--strip,var(--bar))}
-:root.short[data-skin="glass"] body{background:linear-gradient(transparent calc(100% - 130px),#123a50),radial-gradient(90% 50% at 10% 0,#1c7f82,transparent),radial-gradient(90% 60% at 100% 30%,#2b57a8,transparent),radial-gradient(90% 60% at 0 90%,#0e6b63,transparent),#0f2b44}
-:root.short[data-skin="glass"] .tabbar{background:rgba(24,70,96,.86);bottom:4px}
-/* a light page behind the clock: iOS writes the time in white there, so give it something to stand on */
-:root.clock-under:is([data-skin="track"],[data-skin="retro"],:not([data-skin])[data-theme="light"]) body::before{content:"";position:fixed;top:0;left:0;right:0;height:var(--safe-t);z-index:200;pointer-events:none;background:linear-gradient(rgba(0,0,0,.62),rgba(0,0,0,.38))}
-@media (prefers-color-scheme:light){:root.clock-under:not([data-skin]):not([data-theme="dark"]) body::before{content:"";position:fixed;top:0;left:0;right:0;height:var(--safe-t);z-index:200;pointer-events:none;background:linear-gradient(rgba(0,0,0,.62),rgba(0,0,0,.38))}}
-:root.short[data-skin="glass"] .views{-webkit-mask-image:linear-gradient(#000 calc(100% - 78px),transparent calc(100% - 34px));mask-image:linear-gradient(#000 calc(100% - 78px),transparent calc(100% - 34px))}
 </style></head><body>
 <div id="app"><div class="views"><div class="view" id="v-gym"></div><div class="view hidden" id="v-food"></div><div class="view hidden" id="v-sum"></div></div>
 <nav class="tabbar"><button class="on" data-t="gym"><svg viewBox="0 0 28 26" fill="currentColor"><rect x="1" y="9" width="3" height="8" rx="1.2"/><rect x="4.5" y="5.5" width="4" height="15" rx="1.6"/><rect x="8.5" y="11.5" width="11" height="3" rx="1"/><rect x="19.5" y="5.5" width="4" height="15" rx="1.6"/><rect x="24" y="9" width="3" height="8" rx="1.2"/></svg>Gym</button><button data-t="food"><svg viewBox="0 0 28 26" fill="currentColor"><path d="M8 2c.6 0 1 .4 1 1v6c0 .6.4 1 1 1V3c0-.6.4-1 1-1s1 .4 1 1v7c.6 0 1-.4 1-1V3c0-.6.4-1 1-1s1 .4 1 1v6.5c0 2-1.4 3.6-3.3 4l.3 9.5c0 .9-.7 1.5-1.5 1.5S9.5 24 9.5 23.1l.3-9.6C8 13 6.8 11.4 6.8 9.5V3c0-.6.6-1 1.2-1z"/><path d="M20.5 2C22.6 2 24 5.4 24 9.4c0 2.4-1 4-2.3 4.7l.3 9c0 .9-.7 1.5-1.5 1.5s-1.5-.6-1.5-1.5L19.3 2.8c0-.5.6-.8 1.2-.8z"/></svg>Food</button><button data-t="sum"><svg viewBox="0 0 28 26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="14" cy="13" r="10.5"/><circle cx="14" cy="13" r="6.2"/><circle cx="14" cy="13" r="2" fill="currentColor"/></svg>Summary</button></nav></div>
-<script>const BUILD = "1798031813";
+<script>const BUILD = "1798031946";
 // Built-in exercise library (works offline). The full 800+ library with photos loads on top when online.
 // [name, muscle group, equipment, free-exercise-db id (for photos), cue1|cue2|cue3, default increment kg]
 const BUILTIN = [
@@ -1023,7 +1008,7 @@ function armorSrc(n, side, small) {
 const armorImage = (n, side, small) => `<image width="380" height="744" data-armor="${n}-${side}-${small ? "s" : "l"}" href="${armorSrc(n, side, small)}"/>`;
 
 "use strict";
-const APP_VERSION = "3.12.0";
+const APP_VERSION = "3.12.1";
 /* ============ helpers ============ */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -2353,9 +2338,8 @@ const gearBtn = () => tabShown("sum") ? "" : syncBtn() + `<button class="navbtn"
 
 /* ---- Appearance: light / dark / auto + accent colour ---- */
 const SKINS = [["classic", "Classic", "The original iOS look"], ["easysport", "EasySport", "Navy, bordered cards"], ["carbon", "Carbon", "Black carbon, racing style"], ["glass", "Glass", "See-through cards"], ["stealth", "Stealth", "Pure black and white"], ["retro", "Retro LCD", "Old calculator screen"], ["track", "Track", "Light and sporty"], ["neon", "Neon", "Dark with a glow"]];
-// under: its background is a picture, so it runs on behind the clock (the flat ones look the same without it, and keep readable clock text)
 // a skin is only this line plus its block in skins.css: its own accent, whether it is dark, and the page colour
-const SKIN_DEF = { easysport: { accent: "#C4F042", dark: 1, bg: "#0B0D10" }, carbon: { accent: "#ff6a1a", dark: 1, under: 1, bg: "#0b0c0e" }, glass: { accent: "#7cc7ff", dark: 1, under: 1, bg: "#1d5a6c" }, stealth: { accent: "#ffffff", dark: 1, bg: "#000000" }, retro: { accent: "#1c2a12", dark: 0, bg: "#a9b68a" }, track: { accent: "#e2391b", ink: "#fff", dark: 0, bg: "#f1f3f5" }, neon: { accent: "#ff3df0", dark: 1, under: 1, bg: "#0a0618" } };
+const SKIN_DEF = { easysport: { accent: "#C4F042", dark: 1, bg: "#0B0D10" }, carbon: { accent: "#ff6a1a", dark: 1, bg: "#0b0c0e" }, glass: { accent: "#7cc7ff", dark: 1, bg: "#1d5a6c" }, stealth: { accent: "#ffffff", dark: 1, bg: "#000000" }, retro: { accent: "#1c2a12", dark: 0, bg: "#a9b68a" }, track: { accent: "#e2391b", ink: "#fff", dark: 0, bg: "#f1f3f5" }, neon: { accent: "#ff3df0", dark: 1, bg: "#0a0618" } };
 const skinId = () => SKIN_DEF[S.settings.skin] ? S.settings.skin : "classic", skinDef = () => SKIN_DEF[S.settings.skin];
 const ACCENTS = [["blue", "#007aff", "#0a84ff"], ["indigo", "#5856d6", "#5e5ce6"], ["purple", "#af52de", "#bf5af2"], ["pink", "#ff2d55", "#ff375f"], ["red", "#ff3b30", "#ff453a"], ["orange", "#ff9500", "#ff9f0a"], ["green", "#28a745", "#30d158"], ["teal", "#30b0c7", "#40c8e0"], ["graphite", "#636366", "#8e8e93"], ["sky", "#32ade6", "#64d2ff"], ["navy", "#1c4fd8", "#4d7cff"], ["mint", "#00c7be", "#63e6e2"], ["lime", "#65b20a", "#8fd629"], ["forest", "#1f7a4d", "#34a86b"], ["yellow", "#d4a300", "#ffd60a"], ["gold", "#b8860b", "#e0b040"], ["coral", "#ff6f61", "#ff8a7a"], ["rose", "#e0457b", "#ff6b9a"], ["magenta", "#d02cc6", "#e95de0"], ["lavender", "#8e7cc3", "#b4a4ef"], ["brown", "#a2845e", "#ac8e68"]];
 // every skin keeps its own colours (its default until you pick another), so switching never mixes them up
@@ -2388,7 +2372,7 @@ function applyTheme() {
   $$('meta[name="theme-color"]').forEach(x => x.remove());
   const mt = document.createElement("meta"); mt.name = "theme-color"; mt.content = sk ? sk.bg : (dark ? "#17171a" : "#f2f2f7"); document.head.appendChild(mt);
   // iOS paints the strip behind the clock itself, once, when the page opens: the head script reads this so the colour is right from the start
-  try { localStorage.setItem("coach.bar", JSON.stringify({ c: mt.content, s: sk ? skinId() : "", u: sk && sk.under ? 1 : 0 })); } catch (e) { }
+  try { localStorage.setItem("coach.bar", JSON.stringify({ c: mt.content, s: sk ? skinId() : "" })); } catch (e) { }
 }
 
 let colOpen = "";
@@ -5455,12 +5439,7 @@ function setAppH() {
   // Size the shell to the real web-view height. Never overshoot (that clips the tab bar off the
   // bottom). If iOS hands the standalone view fewer px than the physical screen, that leftover
   // strip is outside the web view and only a fresh Home-Screen re-add can reclaim it.
-  const root = document.documentElement; root.style.setProperty("--app-h", window.innerHeight + "px");
-  // "clock-under": iOS lets the page run behind the clock. In that mode it can also hand over a page that is too short by the
-  // height of the clock area. Nothing can be drawn in that strip, only its colour counts, so "short" gives it the tab bar's colour.
-  const d = document.createElement("div"); d.style.cssText = "position:fixed;top:0;width:0;height:var(--safe-t)"; document.body.appendChild(d); const top = d.offsetHeight; d.remove();
-  const under = !!navigator.standalone && top > 0 && innerHeight > innerWidth;
-  root.classList.toggle("clock-under", under); root.classList.toggle("short", under && screen.height - innerHeight > 20);
+  document.documentElement.style.setProperty("--app-h", window.innerHeight + "px");
 }
 setAppH();
 [60, 250, 600, 1200].forEach(ms => setTimeout(setAppH, ms));

@@ -121,18 +121,3 @@
 :root[data-skin="neon"] .btn:not(.gray):not(.red):not(.small){background:linear-gradient(90deg,var(--blue),#29e7ff);color:#0a0618!important;box-shadow:0 0 18px color-mix(in srgb,var(--blue) 40%,transparent)}
 :root[data-skin="neon"] .tv{color:#29e7ff}
 :root[data-skin="neon"] :is(.coach,.scanbtn){background:linear-gradient(90deg,#7a1fd1,#1667c9);border-radius:14px}
-
-/* background behind the clock (see setAppH) */
-:root[data-skin="carbon"]{--strip:#0b0c0e}
-:root[data-skin="glass"]{--strip:#123a50}
-:root[data-skin="neon"]{--strip:#0a0618}
-:root.clock-under[data-skin="carbon"] .view{background:repeating-linear-gradient(45deg,#0e0f12 0 3px,#090a0c 3px 6px)}
-:root.clock-under[data-skin="glass"] body{background:radial-gradient(90% 50% at 10% 0,#1c7f82,transparent),radial-gradient(90% 60% at 100% 30%,#2b57a8,transparent),radial-gradient(90% 60% at 0 90%,#0e6b63,transparent),#0f2b44}
-:root.short{--safe-b:0px;background:var(--strip,var(--bg))}
-:root.short[data-skin] .tabbar{background:var(--strip,var(--bar))}
-:root.short[data-skin="glass"] body{background:linear-gradient(transparent calc(100% - 130px),#123a50),radial-gradient(90% 50% at 10% 0,#1c7f82,transparent),radial-gradient(90% 60% at 100% 30%,#2b57a8,transparent),radial-gradient(90% 60% at 0 90%,#0e6b63,transparent),#0f2b44}
-:root.short[data-skin="glass"] .tabbar{background:rgba(24,70,96,.86);bottom:4px}
-/* a light page behind the clock: iOS writes the time in white there, so give it something to stand on */
-:root.clock-under:is([data-skin="track"],[data-skin="retro"],:not([data-skin])[data-theme="light"]) body::before{content:"";position:fixed;top:0;left:0;right:0;height:var(--safe-t);z-index:200;pointer-events:none;background:linear-gradient(rgba(0,0,0,.62),rgba(0,0,0,.38))}
-@media (prefers-color-scheme:light){:root.clock-under:not([data-skin]):not([data-theme="dark"]) body::before{content:"";position:fixed;top:0;left:0;right:0;height:var(--safe-t);z-index:200;pointer-events:none;background:linear-gradient(rgba(0,0,0,.62),rgba(0,0,0,.38))}}
-:root.short[data-skin="glass"] .views{-webkit-mask-image:linear-gradient(#000 calc(100% - 78px),transparent calc(100% - 34px));mask-image:linear-gradient(#000 calc(100% - 78px),transparent calc(100% - 34px))}
