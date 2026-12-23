@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = "3.11.0";
+const APP_VERSION = "3.11.1";
 /* ============ helpers ============ */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -3514,9 +3514,8 @@ function figureFor(items, flip) {
 function mannequin(f) {
   const parts = ANATOMY[f.side].parts;
   const paint = Object.keys(parts).map(z => { const c = f.main[z] ? "m" : f.help.has(z) ? "h" : ""; return c ? `<path class="${c}" d="${parts[z]}"/>` : ""; }).join("");
-  // on a coloured armour the trained muscles keep the plain grey picture underneath, so red and orange always read the same
-  const n = wornArmor(), id = "mq" + uid(), under = n ? `<clipPath id="${id}">${paint}</clipPath><image width="380" height="744" clip-path="url(#${id})" href="${ISAAC_IMG[f.side]}"/>` : "";
-  return `<svg class="${f.head ? "head" : ""} arm${n}" viewBox="${f.view}" preserveAspectRatio="xMidYMax meet" aria-hidden="true">${armorImage(n, f.side)}${under}${paint}</svg>`;
+  const n = wornArmor(); // on a rank armour the colour is a see-through layer, so the armour stays visible on trained muscles too
+  return `<svg class="${f.head ? "head" : ""} ${n ? "worn" : ""} arm${n}" viewBox="${f.view}" preserveAspectRatio="xMidYMax meet" aria-hidden="true">${armorImage(n, f.side)}${paint}</svg>`;
 }
 let heroFlip = "";
 const heroOn = () => !S.active && !layHidden("gym", "plancard") && !!planWeek().next;
