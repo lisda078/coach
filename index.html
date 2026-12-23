@@ -2,8 +2,9 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="Coach">
+<meta name="apple-mobile-web-app-title" content="Coach">
 <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#17171a" media="(prefers-color-scheme: dark)">
+<script>try{var b=JSON.parse(localStorage.getItem("coach.bar"));if(b&&b.c){document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.remove()});var m=document.createElement("meta");m.name="theme-color";m.content=b.c;document.head.appendChild(m);if(b.s)document.documentElement.setAttribute("data-skin",b.s)}}catch(e){}</script>
 <link rel="apple-touch-icon" href="icon.png"><link rel="manifest" href="manifest.json">
 <title>Coach</title><meta name="claude:search" content="An iPhone-style gym tracker with a built-in progression coach. Log workouts set by set, follow routines, and get told when to increase the weight. Track meals by photo or from a food list, and see a daily summary of calories eaten, burned and steps, plus a yearly training recap. Similar to Strong or Hevy combined with a calorie counter."><style>/* iOS: keep text the same size after turning the phone sideways and back */
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
@@ -690,7 +691,7 @@ body:not(.in-sheet) .rest{bottom:calc(66px + var(--safe-b))}
 :root[data-skin="carbon"]{color-scheme:dark;
   --bg:#0b0c0e;--card:#15171a;--card2:#22252a;--text:#f4f5f7;--sub:#969ca6;--sep:#2c3037;--fill:color-mix(in srgb,var(--blue) 14%,transparent);
   --red:#ff4238;--pink:#ff4238;--orange:#ff9b3d;--teal:#b9c2ce;--purple:#d7dce3;--indigo:#8d97a5;--yellow:#ffd166;--bar:rgba(11,12,14,.95);--sheet:rgba(21,23,26,.98);--c3:#aeb6c0}
-:root[data-skin="carbon"] :is(.view,.sheet){background:repeating-linear-gradient(45deg,#0e0f12 0 3px,#090a0c 3px 6px)}
+:root[data-skin="carbon"] :is(.view,.sheet){background:linear-gradient(#0b0c0e 0,transparent 60px),repeating-linear-gradient(45deg,#0e0f12 0 3px,#090a0c 3px 6px)}
 :root[data-skin="carbon"] :is(.sec>.group,.card,.tile,.qtile,.excard,.hero,.badge2,.rk){border-radius:4px;border:1px solid var(--sep)}
 :root[data-skin="carbon"] :is(.sec>.group,.card,.tile,.qtile,.excard,.hero){border-left:3px solid var(--blue)}
 :root[data-skin="carbon"] .rk.on{border-color:var(--blue)}
@@ -700,11 +701,12 @@ body:not(.in-sheet) .rest{bottom:calc(66px + var(--safe-b))}
 :root[data-skin="carbon"] :is(.coach,.scanbtn){background:linear-gradient(100deg,color-mix(in srgb,var(--blue) 70%,#000),color-mix(in srgb,var(--blue) 38%,#000));border-radius:4px}
 
 :root[data-skin="glass"]{color-scheme:dark;
-  --bg:#164a63;--card:#21566f;--card2:#2c637d;--text:#fff;--sub:rgba(255,255,255,.76);--sep:rgba(255,255,255,.22);--fill:rgba(255,255,255,.16);
-  --red:#ff8f8f;--pink:#ff9db0;--orange:#ffc069;--teal:#9df0e6;--purple:#d5e3ff;--indigo:#a9c4ff;--yellow:#ffe08a;--green:#7ff0a8;--bar:rgba(18,52,74,.78);--sheet:rgba(28,74,98,.97);
+  --bg:#1d5a6c;--card:#21566f;--card2:#2c637d;--text:#fff;--sub:rgba(255,255,255,.76);--sep:rgba(255,255,255,.22);--fill:rgba(255,255,255,.16);
+  --red:#ff8f8f;--pink:#ff9db0;--orange:#ffc069;--teal:#9df0e6;--purple:#d5e3ff;--indigo:#a9c4ff;--yellow:#ffe08a;--green:#7ff0a8;--bar:rgba(29,90,108,.94);--sheet:rgba(28,74,98,.97);
   --c1:#ff7a94;--c2:#ffc069;--c3:#b7c8ff;--r2:#b6ff5c;--r3:#6fe6ff;--l2:#b6ff5c;--l3:#8fe9ff;--water:#8fe9ff}
-:root[data-skin="glass"] body{background:radial-gradient(90% 50% at 10% 0,#1c7f82,transparent),radial-gradient(90% 60% at 100% 30%,#2b57a8,transparent),radial-gradient(90% 60% at 0 90%,#0e6b63,transparent),#0f2b44}
+:root[data-skin="glass"] body{background:linear-gradient(#1d5a6c 0,#1d5a6c 8px,transparent 190px),radial-gradient(90% 50% at 10% 0,#1c7f82,transparent),radial-gradient(90% 60% at 100% 30%,#2b57a8,transparent),radial-gradient(90% 60% at 0 90%,#0e6b63,transparent),#0f2b44}
 :root[data-skin="glass"] .view:not(.swiping){background:transparent}
+:root[data-skin="glass"] .view{padding-bottom:calc(84px + var(--safe-b))} /* the page runs on behind the floating tab bar */
 :root[data-skin="glass"] .sheet{background:linear-gradient(160deg,#1a6470,#214d86 55%,#12405a)}
 :root[data-skin="glass"] :is(.sec>.group,.card,.tile,.qtile,.excard,.hero,.badge2,.rk,.latest .lb){background-color:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.26);box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 10px 24px rgba(0,20,40,.16)}
 :root[data-skin="glass"] :is(.sec>.group,.card,.tile,.qtile,.excard,.hero){border-radius:24px}
@@ -714,7 +716,7 @@ body:not(.in-sheet) .rest{bottom:calc(66px + var(--safe-b))}
 :root[data-skin="glass"] .btn:not(.gray):not(.red):not(.small){border-radius:25px;background:#fff;color:#0f2b44!important}
 :root[data-skin="glass"] :is(.coach,.scanbtn){background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.32);border-radius:24px}
 :root[data-skin="glass"] .coach .cact button:not(.ghost){color:#0f2b44}
-:root[data-skin="glass"] .tabbar{margin:0 14px calc(6px + var(--safe-b));padding-bottom:6px;border:1px solid rgba(255,255,255,.26);border-radius:30px}
+:root[data-skin="glass"] .tabbar{position:absolute;left:14px;right:14px;bottom:max(8px,calc(var(--safe-b) - 12px));padding-bottom:6px;background:rgba(18,56,78,.82);border:1px solid rgba(255,255,255,.26);border-radius:30px}
 
 :root[data-skin="stealth"]{color-scheme:dark;
   --bg:#000;--card:#000;--card2:#1a1a1a;--text:#fff;--sub:#8f8f8f;--sep:#2b2b2b;--fill:#1b1b1b;--green:#fff;--ok:#000;
@@ -743,7 +745,7 @@ body:not(.in-sheet) .rest{bottom:calc(66px + var(--safe-b))}
   --red:#1c2a12;--pink:#1c2a12;--orange:#4d5c3a;--teal:#1c2a12;--purple:#1c2a12;--indigo:#1c2a12;--yellow:#5f6f48;--bar:#a9b68a;--sheet:#b7c498;
   --c1:#1c2a12;--c2:#47563a;--c3:#6b7b54;--r2:#47563a;--r3:#6b7b54;--l2:#3f4e2f;--l3:#4d5c3a;--water:#1c2a12}
 :root[data-skin="retro"] body{font-family:"Courier New",ui-monospace,Menlo,monospace;font-weight:700;letter-spacing:-.6px}
-:root[data-skin="retro"] :is(.view,.sheet){background:repeating-linear-gradient(0deg,rgba(28,42,18,.05) 0 1px,transparent 1px 3px),#a9b68a}
+:root[data-skin="retro"] :is(.view,.sheet){background:linear-gradient(#a9b68a 0,transparent 40px),repeating-linear-gradient(0deg,rgba(28,42,18,.05) 0 1px,transparent 1px 3px),#a9b68a}
 :root[data-skin="retro"] :is(.sec>.group,.card,.tile,.qtile,.excard,.hero,.badge2,.rk){border-radius:0;border:2px solid #1c2a12;background:#b7c498}
 :root[data-skin="retro"] :is(.sec>.group,.card,.tile,.qtile,.excard,.hero){box-shadow:4px 4px 0 rgba(28,42,18,.35)}
 :root[data-skin="retro"] .rk.on{background:#cfdab3}
@@ -761,7 +763,7 @@ body:not(.in-sheet) .rest{bottom:calc(66px + var(--safe-b))}
 
 :root[data-skin="track"]{color-scheme:light;
   --bg:#f1f3f5;--card:#fff;--card2:#e8ebee;--text:#11151a;--sub:#666e78;--sep:#dce0e5;--fill:rgba(17,21,26,.07);--green:#0f8a4c;--ok:#fff;
-  --red:#d62f12;--pink:#d62f12;--orange:#c9560b;--teal:#1a66c9;--purple:#3b4552;--indigo:#1a66c9;--yellow:#a67700;--bar:rgba(255,255,255,.97);--sheet:rgba(255,255,255,.98);
+  --red:#d62f12;--pink:#d62f12;--orange:#c9560b;--teal:#1a66c9;--purple:#3b4552;--indigo:#1a66c9;--yellow:#a67700;--bar:rgba(241,243,245,.97);--sheet:rgba(255,255,255,.98);
   --c1:#e2391b;--c2:#f2a20c;--c3:#1a66c9;--r2:#0f8a4c;--r3:#1a66c9;--l2:#0f8a4c;--l3:#1a66c9;--water:#1a66c9}
 :root[data-skin="track"] :is(.sec>.group,.card,.tile,.qtile,.excard,.badge2,.rk){border-radius:14px;box-shadow:0 1px 2px rgba(17,21,26,.08),0 6px 18px rgba(17,21,26,.06)}
 :root[data-skin="track"] :is(.large,.hname,.pname,.tv){font-family:"Avenir Next Condensed","HelveticaNeue-CondensedBold","Arial Narrow","Liberation Sans Narrow",sans-serif;font-weight:800;text-transform:uppercase;letter-spacing:-.3px}
@@ -781,7 +783,7 @@ body:not(.in-sheet) .rest{bottom:calc(66px + var(--safe-b))}
   --bg:#0a0618;--card:#170d33;--card2:#2a1a57;--text:#f3eeff;--sub:#a899d6;--sep:#3f2a86;--fill:color-mix(in srgb,var(--blue) 14%,transparent);--green:#29ffb8;
   --red:#ff4d86;--pink:#ff4d86;--orange:#29e7ff;--teal:#29e7ff;--purple:#ff3df0;--indigo:#8f7bff;--yellow:#ffe14d;--bar:rgba(10,6,24,.95);--sheet:rgba(26,15,56,.98);
   --c1:#ff3df0;--c2:#29e7ff;--c3:#9d7bff;--r2:#29ffb8;--r3:#29e7ff;--l2:#29ffb8;--l3:#29e7ff;--water:#29e7ff}
-:root[data-skin="neon"] :is(.view,.sheet){background:linear-gradient(rgba(41,231,255,.07) 1px,transparent 1px) 0 0/100% 34px,linear-gradient(90deg,rgba(41,231,255,.07) 1px,transparent 1px) 0 0/34px 100%,#0a0618}
+:root[data-skin="neon"] :is(.view,.sheet){background:linear-gradient(rgba(41,231,255,.07) 1px,transparent 1px) 0 -1px/100% 34px,linear-gradient(90deg,rgba(41,231,255,.07) 1px,transparent 1px) 0 0/34px 100%,#0a0618}
 :root[data-skin="neon"] :is(.sec>.group,.card,.tile,.qtile,.excard,.badge2,.rk){border-radius:14px;border:1.5px solid rgba(41,231,255,.5)}
 :root[data-skin="neon"] :is(.sec>.group,.card,.tile,.qtile,.excard){box-shadow:0 0 14px rgba(41,231,255,.16)}
 :root[data-skin="neon"] .hero{border:1.5px solid var(--blue);box-shadow:0 0 24px color-mix(in srgb,var(--blue) 36%,transparent)}
@@ -793,7 +795,7 @@ body:not(.in-sheet) .rest{bottom:calc(66px + var(--safe-b))}
 </style></head><body>
 <div id="app"><div class="views"><div class="view" id="v-gym"></div><div class="view hidden" id="v-food"></div><div class="view hidden" id="v-sum"></div></div>
 <nav class="tabbar"><button class="on" data-t="gym"><svg viewBox="0 0 28 26" fill="currentColor"><rect x="1" y="9" width="3" height="8" rx="1.2"/><rect x="4.5" y="5.5" width="4" height="15" rx="1.6"/><rect x="8.5" y="11.5" width="11" height="3" rx="1"/><rect x="19.5" y="5.5" width="4" height="15" rx="1.6"/><rect x="24" y="9" width="3" height="8" rx="1.2"/></svg>Gym</button><button data-t="food"><svg viewBox="0 0 28 26" fill="currentColor"><path d="M8 2c.6 0 1 .4 1 1v6c0 .6.4 1 1 1V3c0-.6.4-1 1-1s1 .4 1 1v7c.6 0 1-.4 1-1V3c0-.6.4-1 1-1s1 .4 1 1v6.5c0 2-1.4 3.6-3.3 4l.3 9.5c0 .9-.7 1.5-1.5 1.5S9.5 24 9.5 23.1l.3-9.6C8 13 6.8 11.4 6.8 9.5V3c0-.6.6-1 1.2-1z"/><path d="M20.5 2C22.6 2 24 5.4 24 9.4c0 2.4-1 4-2.3 4.7l.3 9c0 .9-.7 1.5-1.5 1.5s-1.5-.6-1.5-1.5L19.3 2.8c0-.5.6-.8 1.2-.8z"/></svg>Food</button><button data-t="sum"><svg viewBox="0 0 28 26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="14" cy="13" r="10.5"/><circle cx="14" cy="13" r="6.2"/><circle cx="14" cy="13" r="2" fill="currentColor"/></svg>Summary</button></nav></div>
-<script>const BUILD = "1798029240";
+<script>const BUILD = "1798031456";
 // Built-in exercise library (works offline). The full 800+ library with photos loads on top when online.
 // [name, muscle group, equipment, free-exercise-db id (for photos), cue1|cue2|cue3, default increment kg]
 const BUILTIN = [
@@ -1006,7 +1008,7 @@ function armorSrc(n, side, small) {
 const armorImage = (n, side, small) => `<image width="380" height="744" data-armor="${n}-${side}-${small ? "s" : "l"}" href="${armorSrc(n, side, small)}"/>`;
 
 "use strict";
-const APP_VERSION = "3.11.1";
+const APP_VERSION = "3.11.2";
 /* ============ helpers ============ */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -2337,7 +2339,7 @@ const gearBtn = () => tabShown("sum") ? "" : syncBtn() + `<button class="navbtn"
 /* ---- Appearance: light / dark / auto + accent colour ---- */
 const SKINS = [["classic", "Classic", "The original iOS look"], ["easysport", "EasySport", "Navy, bordered cards"], ["carbon", "Carbon", "Black carbon, racing style"], ["glass", "Glass", "See-through cards"], ["stealth", "Stealth", "Pure black and white"], ["retro", "Retro LCD", "Old calculator screen"], ["track", "Track", "Light and sporty"], ["neon", "Neon", "Dark with a glow"]];
 // a skin is only this line plus its block in skins.css: its own accent, whether it is dark, and the page colour
-const SKIN_DEF = { easysport: { accent: "#C4F042", dark: 1, bg: "#0B0D10" }, carbon: { accent: "#ff6a1a", dark: 1, bg: "#0b0c0e" }, glass: { accent: "#7cc7ff", dark: 1, bg: "#164a63" }, stealth: { accent: "#ffffff", dark: 1, bg: "#000000" }, retro: { accent: "#1c2a12", dark: 0, bg: "#a9b68a" }, track: { accent: "#e2391b", ink: "#fff", dark: 0, bg: "#f1f3f5" }, neon: { accent: "#ff3df0", dark: 1, bg: "#0a0618" } };
+const SKIN_DEF = { easysport: { accent: "#C4F042", dark: 1, bg: "#0B0D10" }, carbon: { accent: "#ff6a1a", dark: 1, bg: "#0b0c0e" }, glass: { accent: "#7cc7ff", dark: 1, bg: "#1d5a6c" }, stealth: { accent: "#ffffff", dark: 1, bg: "#000000" }, retro: { accent: "#1c2a12", dark: 0, bg: "#a9b68a" }, track: { accent: "#e2391b", ink: "#fff", dark: 0, bg: "#f1f3f5" }, neon: { accent: "#ff3df0", dark: 1, bg: "#0a0618" } };
 const skinId = () => SKIN_DEF[S.settings.skin] ? S.settings.skin : "classic", skinDef = () => SKIN_DEF[S.settings.skin];
 const ACCENTS = [["blue", "#007aff", "#0a84ff"], ["indigo", "#5856d6", "#5e5ce6"], ["purple", "#af52de", "#bf5af2"], ["pink", "#ff2d55", "#ff375f"], ["red", "#ff3b30", "#ff453a"], ["orange", "#ff9500", "#ff9f0a"], ["green", "#28a745", "#30d158"], ["teal", "#30b0c7", "#40c8e0"], ["graphite", "#636366", "#8e8e93"], ["sky", "#32ade6", "#64d2ff"], ["navy", "#1c4fd8", "#4d7cff"], ["mint", "#00c7be", "#63e6e2"], ["lime", "#65b20a", "#8fd629"], ["forest", "#1f7a4d", "#34a86b"], ["yellow", "#d4a300", "#ffd60a"], ["gold", "#b8860b", "#e0b040"], ["coral", "#ff6f61", "#ff8a7a"], ["rose", "#e0457b", "#ff6b9a"], ["magenta", "#d02cc6", "#e95de0"], ["lavender", "#8e7cc3", "#b4a4ef"], ["brown", "#a2845e", "#ac8e68"]];
 // every skin keeps its own colours (its default until you pick another), so switching never mixes them up
@@ -2351,13 +2353,13 @@ const tabAccent = t => { const c = colCfg(); return accentOf((c.colorMode === "p
 const inkOn = hex => { const [R, G, B] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4), L = .2126 * R + .7152 * G + .0722 * B; return (L + .05) / .0537 >= 1.05 / (L + .05) ? "#0B0D10" : "#fff"; };
 const accentPal = (cur, act, t) => { const dk = isDark(), k = accentOf(cur)[0]; return `<div class="accents sm">${accents().map(([a, l, d]) => `<button class="${k === a ? "on" : ""}" style="background:${dk ? d : l}" data-a="${act}" ${t ? `data-t="${t}"` : ""} data-k="${a}" aria-label="${accentName(a)}"></button>`).join("")}</div>`; };
 function skinSheet() {
-  const sh = openSheet(() => {
+  const was = skinId(), sh = openSheet(() => {
     const cur = skinId(), hidden = S.settings.skinsHidden || [];
     const list = SKINS.filter(x => !hidden.includes(x[0]));
     return `<div class="grab"></div><div class="sheethead"><button class="navbtn bold" data-a="closeSheet">Done</button><div class="ttl">Skins</div><span style="width:60px"></span></div>
     <div class="muted" style="font-size:15px;margin:0 16px 12px">Switch the whole look. Your workouts, food and settings stay exactly the same.</div>
     <div class="sec"><div class="group">${list.map(([id, name, desc]) => `<div class="row"><button class="grow" data-a="pickSkin" data-k="${id}" style="display:flex;align-items:center;gap:11px;text-align:left;min-width:0"><span class="chk" style="flex:none;${cur === id ? "background:var(--blue);color:var(--ink,#fff)" : "opacity:0"}">${IC.check}</span><div class="grow"><div class="t">${esc(name)}</div><div class="s">${esc(desc)}${id === "classic" ? " \u00b7 your original" : ""}</div></div><span class="skdot" style="background:linear-gradient(135deg,${SKIN_DEF[id] ? `${SKIN_DEF[id].bg} 50%,${SKIN_DEF[id].accent} 50%` : "#f2f2f7 50%,#007aff 50%"})"></span></button>${id !== "classic" && id !== cur ? `<button data-a="delSkin" data-k="${id}" aria-label="Delete ${esc(name)}" style="background:none;border:0;color:var(--sub);padding:8px;flex:none">${IC.trash}</button>` : ""}</div>${id === cur ? accentPal(tabAccent(tab)[0], "skinColor") : ""}`).join("")}</div><div class="secfoot">Tap to switch. Classic and the skin in use can't be deleted.</div></div>`;
-  });
+  }, { onClose: () => { if (navigator.standalone && skinId() !== was) { save(); setTimeout(() => location.reload(), 280); } } }); // reopen the page so iOS repaints the strip behind the clock
   return sh;
 }
 function isDark() { const sk = skinDef(); if (sk) return !!sk.dark; const m = S.settings.theme || "auto"; return m === "dark" || (m === "auto" && window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches); }
@@ -2369,6 +2371,8 @@ function applyTheme() {
   if (sk) root.setAttribute("data-skin", skinId()); else root.removeAttribute("data-skin");
   $$('meta[name="theme-color"]').forEach(x => x.remove());
   const mt = document.createElement("meta"); mt.name = "theme-color"; mt.content = sk ? sk.bg : (dark ? "#17171a" : "#f2f2f7"); document.head.appendChild(mt);
+  // iOS paints the strip behind the clock itself, once, when the page opens: the head script reads this so the colour is right from the start
+  try { localStorage.setItem("coach.bar", JSON.stringify({ c: mt.content, s: sk ? skinId() : "" })); } catch (e) { }
 }
 
 let colOpen = "";

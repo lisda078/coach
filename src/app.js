@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = "3.11.1";
+const APP_VERSION = "3.11.2";
 /* ============ helpers ============ */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -1330,7 +1330,7 @@ const gearBtn = () => tabShown("sum") ? "" : syncBtn() + `<button class="navbtn"
 /* ---- Appearance: light / dark / auto + accent colour ---- */
 const SKINS = [["classic", "Classic", "The original iOS look"], ["easysport", "EasySport", "Navy, bordered cards"], ["carbon", "Carbon", "Black carbon, racing style"], ["glass", "Glass", "See-through cards"], ["stealth", "Stealth", "Pure black and white"], ["retro", "Retro LCD", "Old calculator screen"], ["track", "Track", "Light and sporty"], ["neon", "Neon", "Dark with a glow"]];
 // a skin is only this line plus its block in skins.css: its own accent, whether it is dark, and the page colour
-const SKIN_DEF = { easysport: { accent: "#C4F042", dark: 1, bg: "#0B0D10" }, carbon: { accent: "#ff6a1a", dark: 1, bg: "#0b0c0e" }, glass: { accent: "#7cc7ff", dark: 1, bg: "#164a63" }, stealth: { accent: "#ffffff", dark: 1, bg: "#000000" }, retro: { accent: "#1c2a12", dark: 0, bg: "#a9b68a" }, track: { accent: "#e2391b", ink: "#fff", dark: 0, bg: "#f1f3f5" }, neon: { accent: "#ff3df0", dark: 1, bg: "#0a0618" } };
+const SKIN_DEF = { easysport: { accent: "#C4F042", dark: 1, bg: "#0B0D10" }, carbon: { accent: "#ff6a1a", dark: 1, bg: "#0b0c0e" }, glass: { accent: "#7cc7ff", dark: 1, bg: "#1d5a6c" }, stealth: { accent: "#ffffff", dark: 1, bg: "#000000" }, retro: { accent: "#1c2a12", dark: 0, bg: "#a9b68a" }, track: { accent: "#e2391b", ink: "#fff", dark: 0, bg: "#f1f3f5" }, neon: { accent: "#ff3df0", dark: 1, bg: "#0a0618" } };
 const skinId = () => SKIN_DEF[S.settings.skin] ? S.settings.skin : "classic", skinDef = () => SKIN_DEF[S.settings.skin];
 const ACCENTS = [["blue", "#007aff", "#0a84ff"], ["indigo", "#5856d6", "#5e5ce6"], ["purple", "#af52de", "#bf5af2"], ["pink", "#ff2d55", "#ff375f"], ["red", "#ff3b30", "#ff453a"], ["orange", "#ff9500", "#ff9f0a"], ["green", "#28a745", "#30d158"], ["teal", "#30b0c7", "#40c8e0"], ["graphite", "#636366", "#8e8e93"], ["sky", "#32ade6", "#64d2ff"], ["navy", "#1c4fd8", "#4d7cff"], ["mint", "#00c7be", "#63e6e2"], ["lime", "#65b20a", "#8fd629"], ["forest", "#1f7a4d", "#34a86b"], ["yellow", "#d4a300", "#ffd60a"], ["gold", "#b8860b", "#e0b040"], ["coral", "#ff6f61", "#ff8a7a"], ["rose", "#e0457b", "#ff6b9a"], ["magenta", "#d02cc6", "#e95de0"], ["lavender", "#8e7cc3", "#b4a4ef"], ["brown", "#a2845e", "#ac8e68"]];
 // every skin keeps its own colours (its default until you pick another), so switching never mixes them up
@@ -1344,13 +1344,13 @@ const tabAccent = t => { const c = colCfg(); return accentOf((c.colorMode === "p
 const inkOn = hex => { const [R, G, B] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4), L = .2126 * R + .7152 * G + .0722 * B; return (L + .05) / .0537 >= 1.05 / (L + .05) ? "#0B0D10" : "#fff"; };
 const accentPal = (cur, act, t) => { const dk = isDark(), k = accentOf(cur)[0]; return `<div class="accents sm">${accents().map(([a, l, d]) => `<button class="${k === a ? "on" : ""}" style="background:${dk ? d : l}" data-a="${act}" ${t ? `data-t="${t}"` : ""} data-k="${a}" aria-label="${accentName(a)}"></button>`).join("")}</div>`; };
 function skinSheet() {
-  const sh = openSheet(() => {
+  const was = skinId(), sh = openSheet(() => {
     const cur = skinId(), hidden = S.settings.skinsHidden || [];
     const list = SKINS.filter(x => !hidden.includes(x[0]));
     return `<div class="grab"></div><div class="sheethead"><button class="navbtn bold" data-a="closeSheet">Done</button><div class="ttl">Skins</div><span style="width:60px"></span></div>
     <div class="muted" style="font-size:15px;margin:0 16px 12px">Switch the whole look. Your workouts, food and settings stay exactly the same.</div>
     <div class="sec"><div class="group">${list.map(([id, name, desc]) => `<div class="row"><button class="grow" data-a="pickSkin" data-k="${id}" style="display:flex;align-items:center;gap:11px;text-align:left;min-width:0"><span class="chk" style="flex:none;${cur === id ? "background:var(--blue);color:var(--ink,#fff)" : "opacity:0"}">${IC.check}</span><div class="grow"><div class="t">${esc(name)}</div><div class="s">${esc(desc)}${id === "classic" ? " \u00b7 your original" : ""}</div></div><span class="skdot" style="background:linear-gradient(135deg,${SKIN_DEF[id] ? `${SKIN_DEF[id].bg} 50%,${SKIN_DEF[id].accent} 50%` : "#f2f2f7 50%,#007aff 50%"})"></span></button>${id !== "classic" && id !== cur ? `<button data-a="delSkin" data-k="${id}" aria-label="Delete ${esc(name)}" style="background:none;border:0;color:var(--sub);padding:8px;flex:none">${IC.trash}</button>` : ""}</div>${id === cur ? accentPal(tabAccent(tab)[0], "skinColor") : ""}`).join("")}</div><div class="secfoot">Tap to switch. Classic and the skin in use can't be deleted.</div></div>`;
-  });
+  }, { onClose: () => { if (navigator.standalone && skinId() !== was) { save(); setTimeout(() => location.reload(), 280); } } }); // reopen the page so iOS repaints the strip behind the clock
   return sh;
 }
 function isDark() { const sk = skinDef(); if (sk) return !!sk.dark; const m = S.settings.theme || "auto"; return m === "dark" || (m === "auto" && window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches); }
@@ -1362,6 +1362,8 @@ function applyTheme() {
   if (sk) root.setAttribute("data-skin", skinId()); else root.removeAttribute("data-skin");
   $$('meta[name="theme-color"]').forEach(x => x.remove());
   const mt = document.createElement("meta"); mt.name = "theme-color"; mt.content = sk ? sk.bg : (dark ? "#17171a" : "#f2f2f7"); document.head.appendChild(mt);
+  // iOS paints the strip behind the clock itself, once, when the page opens: the head script reads this so the colour is right from the start
+  try { localStorage.setItem("coach.bar", JSON.stringify({ c: mt.content, s: sk ? skinId() : "" })); } catch (e) { }
 }
 
 let colOpen = "";

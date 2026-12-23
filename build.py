@@ -11,8 +11,9 @@ html=f'''<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="Coach">
+<meta name="apple-mobile-web-app-title" content="Coach">
 <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#17171a" media="(prefers-color-scheme: dark)">
+<script>try{{var b=JSON.parse(localStorage.getItem("coach.bar"));if(b&&b.c){{document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){{m.remove()}});var m=document.createElement("meta");m.name="theme-color";m.content=b.c;document.head.appendChild(m);if(b.s)document.documentElement.setAttribute("data-skin",b.s)}}}}catch(e){{}}</script>
 <link rel="apple-touch-icon" href="icon.png"><link rel="manifest" href="manifest.json">
 <title>Coach</title><meta name="claude:search" content="An iPhone-style gym tracker with a built-in progression coach. Log workouts set by set, follow routines, and get told when to increase the weight. Track meals by photo or from a food list, and see a daily summary of calories eaten, burned and steps, plus a yearly training recap. Similar to Strong or Hevy combined with a calorie counter."><style>{css}</style></head><body>
 <div id="app"><div class="views"><div class="view" id="v-gym"></div><div class="view hidden" id="v-food"></div><div class="view hidden" id="v-sum"></div></div>
