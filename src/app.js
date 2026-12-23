@@ -1387,7 +1387,7 @@ function readiness() {
   return { ...h, base, low: why.length > 0, why };
 }
 function readinessCard() {
-  if (S.active) return ""; const k = dkey();
+  if (S.active || heroOn()) return ""; const k = dkey(); // the EasySport card carries this note itself
   if (S.lightDay === k) return `<div class="sec"><div class="coach orange"><span class="cicon">${IC.bolt}</span><div class="cbody"><b>Lighter day on</b><br>Working weights are about 10% lower today, and the coach won't count it against your progress.<div class="cact"><button data-a="lightOff">Train normally</button></div></div></div></div>`;
   const r = readiness(); if (!r || !r.low || S.readyOk === k || S.workouts.some(w => w.date === k)) return "";
   return `<div class="sec"><div class="coach orange"><span class="cicon">${IC.bolt}</span><div class="cbody"><b>Recovery looks low today</b><br>${esc(r.why.join(" and ").replace(/^./, c => c.toUpperCase()))}. A lighter session (about −10%) keeps the habit without digging a hole.<div class="cact"><button data-a="lightOn">Lighter today</button><button class="ghost" data-a="readyOk">I feel fine</button></div></div></div></div>`;
@@ -2557,6 +2557,7 @@ const A = {
   setAccent: d => { colOpen = ""; S.settings.accent = d.k; save(); applyTheme(); rerender(); },
   toggleRestNotif: () => { const on = S.settings.restNotif === false; S.settings.restNotif = on; save(); if (on && canNotify() && Notification.permission === "default") Notification.requestPermission().then(() => rerender()).catch(() => { }); rerender(); },
   remCal: () => { const ics = planICS(); if (!ics) { toast("Plan at least one training day first"); return; } const url = "data:text/calendar;charset=utf-8," + encodeURIComponent(ics); const a = document.createElement("a"); a.href = url; a.target = "_blank"; a.rel = "noopener"; document.body.appendChild(a); a.click(); a.remove(); toast("Opening Calendar — tap “Add All”"); },
+  heroFlip: d => { heroFlip = heroFlip === d.id ? "" : d.id; rerender(); },
   lightOn: () => { S.lightDay = dkey(); save(); rerender(); toast("Lighter day: weights −10% today"); },
   lightOff: () => { S.lightDay = ""; S.readyOk = dkey(); save(); rerender(); },
   readyOk: () => { S.readyOk = dkey(); save(); rerender(); },
@@ -3371,9 +3372,96 @@ function weekChips() {
   const { slots, next, nDone } = planWeek(); if (!slots.length) return "";
   return `<div class="sec"><div class="weekdots">${slots.map(s => `<span class="${s.done ? "done" : s.r === next ? "next" : ""}">${s.done ? IC.check : ""}${esc(s.r.name)}</span>`).join("")}</div><div class="secfoot" style="padding-top:6px">${nDone} of ${slots.length} done this week · resets Monday</div></div>`;
 }
+/* ============ next-session card with the mannequin (EasySport skin) ============ */
+// which armour plates an exercise lights up: [main muscles, helpers]
+const isCardioEx = e => exKind(e) === "cardio" || e.muscle === "Cardio";
+function exZones(e) {
+  const n = (e.name || "").toLowerCase(), has = r => r.test(n);
+  if (isCardioEx(e)) return [[], []];
+  switch (e.muscle) {
+    case "Chest": return [["chest"], has(/fly|flye|crossover|pec deck|butterfly/) ? ["delts-front"] : ["delts-front", "triceps"]];
+    case "Back":
+      if (has(/shrug/)) return [["traps"], ["upper-back"]];
+      if (has(/deadlift|rack pull|good morning/)) return [["erectors", "upper-back"], ["traps", "glutes", "hamstrings"]];
+      if (has(/extension|hyper|superman/)) return [["erectors"], ["glutes", "hamstrings"]];
+      if (has(/row/)) return [["upper-back", "lats", "traps"], ["biceps", "delts-rear"]];
+      return [["lats", "upper-back"], has(/pullover|straight.?arm/) ? ["triceps"] : ["traps", "biceps", "delts-rear"]];
+    case "Shoulders":
+      if (has(/rear|reverse|face pull/)) return [["delts-rear"], ["upper-back", "traps"]];
+      if (has(/lateral|side raise|upright/)) return [["delts-side"], ["delts-front", "traps"]];
+      if (has(/shrug/)) return [["traps"], []];
+      if (has(/front raise/)) return [["delts-front"], ["delts-side"]];
+      return [["delts-front", "delts-side"], ["triceps", "traps"]];
+    case "Biceps": return [["biceps"], ["forearms"]];
+    case "Triceps": return [["triceps"], has(/dip|close.?grip/) ? ["chest", "delts-front"] : []];
+    case "Forearms": return [["forearms"], []];
+    case "Core": return has(/twist|oblique|side|rotation|woodchop/) ? [["obliques", "abs"], ["serratus"]] : [["abs"], ["obliques"]];
+    case "Glutes": return has(/abduct/) ? [["glutes", "abductors"], []] : [["glutes"], ["hamstrings"]];
+    case "Legs":
+      if (has(/calf|calves/)) return [["calves"], []];
+      if (has(/adduct/)) return [["adductors"], []];
+      if (has(/abduct/)) return [["abductors", "glutes"], []];
+      if (has(/leg curl|hamstring|nordic|romanian|rdl|stiff|good morning/)) return [["hamstrings"], ["glutes", "erectors"]];
+      if (has(/extension/)) return [["quads"], []];
+      return [["quads"], ["glutes", "hamstrings", "adductors"]];
+  }
+  return [["chest", "lats", "quads"], ["glutes", "hamstrings", "abs", "delts-front", "delts-rear"]];
+}
+// where each plate is best seen; the ones not listed look the same from both sides
+const ZONE_SIDE = { chest: "front", "delts-front": "front", biceps: "front", serratus: "front", abs: "front", obliques: "front", quads: "front", adductors: "front", shins: "front",
+  lats: "back", "upper-back": "back", traps: "back", erectors: "back", "delts-rear": "back", triceps: "back", glutes: "back", hamstrings: "back", calves: "back", abductors: "back" };
+const ZONE_REGION = z => /quads|hamstrings|calves|shins|ductors|glutes/.test(z) ? "lower" : /^(abs|obliques)$/.test(z) ? "core" : "upper";
+const zoneBox = (side, z) => { const n = (ANATOMY[side].parts[z].match(/-?[\d.]+/g) || []).map(Number), x = n.filter((_, i) => !(i % 2)), y = n.filter((_, i) => i % 2); return [Math.min(...x), Math.min(...y), Math.max(...x), Math.max(...y)]; };
+// side to show, plates to colour and how far to zoom in, for a list of exercises
+function figureFor(items, flip) {
+  const main = {}, help = new Set();
+  items.forEach(id => { const [a, b] = exZones(EX(id)), n = P(id).sets || 1; a.forEach(z => main[z] = (main[z] || 0) + n / a.length); b.forEach(z => help.add(z)); });
+  const zs = Object.keys(main); if (!zs.length) return null;
+  const sum = f => zs.filter(f).reduce((n, z) => n + main[z], 0), total = sum(() => true);
+  let side = sum(z => ZONE_SIDE[z] === "back") > sum(z => ZONE_SIDE[z] === "front") ? "back" : "front";
+  if (flip) side = side === "back" ? "front" : "back";
+  // zoom on the body regions that matter today: a stray calf raise doesn't pull the camera off an upper-body day
+  const share = {}; zs.forEach(z => share[ZONE_REGION(z)] = (share[ZONE_REGION(z)] || 0) + main[z] / total);
+  const top = Math.max(...Object.values(share)), keep = zs.filter(z => share[ZONE_REGION(z)] >= Math.min(top, .25));
+  const parts = ANATOMY[side].parts, seen = keep.filter(z => parts[z]);
+  const boxes = (seen.length ? seen : keep).map(z => zoneBox(parts[z] ? side : side === "back" ? "front" : "back", z));
+  let y0 = Math.min(...boxes.map(b => b[1])) - 26, y1 = Math.max(...boxes.map(b => b[3])) + 26;
+  const x0 = Math.min(...boxes.map(b => b[0])) - 14;
+  const head = keep.some(z => ZONE_REGION(z) === "upper") && y0 < 200; if (head) y0 = 4; // shoulders in view: show the helmet too
+  if (y1 > 600) y1 = 740;
+  const minH = 215; if (y1 - y0 < minH) { const c = (y0 + y1) / 2; y0 = c - minH / 2; y1 = c + minH / 2; }
+  const h = y1 - y0, w = Math.max(h * .86, Math.min(380, 2 * (190 - x0)));
+  return { side, main, help, head, view: [190 - w / 2, y0, w, h].map(v => +v.toFixed(1)).join(" ") };
+}
+function mannequin(f) {
+  const parts = ANATOMY[f.side].parts;
+  const paint = Object.keys(parts).map(z => { const c = f.main[z] ? "m" : f.help.has(z) ? "h" : ""; return c ? `<path class="${c}" d="${parts[z]}"/>` : ""; }).join("");
+  return `<svg class="${f.head ? "head" : ""}" viewBox="${f.view}" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><image width="380" height="744" href="${ISAAC_IMG[f.side]}"/>${paint}</svg>`;
+}
+let heroFlip = "";
+const heroOn = () => (S.settings.skin || "classic") === "easysport" && !S.active && !layHidden("gym", "plancard") && !!planWeek().next;
+function heroNote() {
+  if (layHidden("gym", "readiness")) return "";
+  const k = dkey(), box = (t, b) => `<div class="hnote"><span>${t}</span><div>${b}</div></div>`;
+  if (S.lightDay === k) return box("Lighter day on: weights about 10% lower.", `<button class="ghost" data-a="lightOff">Train normally</button>`);
+  const r = readiness(); if (!r || !r.low || S.readyOk === k || S.workouts.some(w => w.date === k)) return "";
+  return box(`${esc(r.why.join(" and ").replace(/^./, c => c.toUpperCase()))}. About 10% lighter still counts.`, `<button data-a="lightOn">Go lighter</button><button class="ghost" data-a="readyOk">I feel fine</button>`);
+}
+function heroCard({ next, todayW, restToday }) {
+  const f = figureFor(next.items, heroFlip === next.id), mins = estMin(next), sets = {};
+  next.items.forEach(id => { const e = EX(id); if (!isCardioEx(e)) sets[e.muscle] = (sets[e.muscle] || 0) + (P(id).sets || 1); });
+  const mus = Object.entries(sets).sort((a, b) => b[1] - a[1]).slice(0, 3).map(x => x[0]).join(", "), n = next.items.length;
+  const kick = todayW.length ? "Done today ✓ · next" : restToday ? "Rest day · next" : "Next workout";
+  return `<div class="sec"><div class="hero"><div class="htop"><div class="htxt"><div class="hkick">${kick}</div><div class="hname">${esc(next.name)}</div>
+    <div class="hmeta">${n} exercise${n === 1 ? "" : "s"} · ~${mins} min${todayW.length ? "" : `<br>Done around ${hhmm(Date.now() + mins * 60000)}`}${mus ? `<br>${esc(mus.charAt(0) + mus.slice(1).toLowerCase())}` : ""}</div></div>
+    ${f ? `<button class="hfig" data-a="heroFlip" data-id="${next.id}" aria-label="Turn the mannequin around, showing the ${f.side}">${mannequin(f)}</button>` : ""}</div>
+    ${heroNote()}${todayW.length ? "" : `<button class="btn" data-a="startRoutine" data-id="${next.id}">${IC.play}Start workout</button>`}
+    <button class="hlink" data-a="openRoutine" data-id="${next.id}">View exercises</button></div></div>`;
+}
 function planCard() {
   if (S.active) return "";
   const { slots, next, todayW, restToday } = planWeek(); if (!slots.length) return "";
+  if (heroOn()) return heroCard({ next, todayW, restToday });
   let h = `<div class="sec">`;
   const ups = next ? dueUps(next) : 0, meta = next ? `${next.items.length} exercises · ~${estMin(next)} min, done ~${hhmm(Date.now() + estMin(next) * 60000)}${ups ? ` · ${ups} weight increase${ups > 1 ? "s" : ""} waiting` : ""}` : "";
   const startBtn = next ? `<div class="cact"><button data-a="startRoutine" data-id="${next.id}">Start ${esc(next.name)}</button></div>` : "";
