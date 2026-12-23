@@ -632,7 +632,7 @@ body:not(.in-sheet) .rest{bottom:calc(66px + var(--safe-b))}
 :root[data-skin="easysport"] .pill.on,
 :root[data-skin="easysport"] .chips .pill.on,
 :root[data-skin="easysport"] .fpill.on,
-:root[data-skin="easysport"] .labelbtn,
+:root[data-skin="easysport"] .labelbtn:not(.done),
 :root[data-skin="easysport"] .addchip{ color:var(--ink) !important; }
 :root[data-skin="easysport"] .chk{ color:#0B0D10 !important; }
 :root[data-skin="easysport"] .btn svg{ color:inherit }

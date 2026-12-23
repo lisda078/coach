@@ -1026,7 +1026,7 @@ const MEALS = [["breakfast", "Breakfast"], ["morning", "Morning snack"], ["lunch
 // the same food logged more than once in a meal is one line with ×2, ×3… and the total; swiping or tapping it changes the last one
 function foodGroups(list) {
   const by = new Map();
-  list.forEach(i => { const k = JSON.stringify([i.name, i.piece ? 0 : +i.grams, i.kcal100, i.p100, i.c100, i.f100, i.unit, i.mealId, i.parts]), n = i.piece ? Math.max(1, Math.round(i.grams / i.piece)) : 1, g = by.get(k); if (g) { g.n += n; g.grams += +i.grams || 0; g.id = i.id; } else by.set(k, { ...i, grams: +i.grams || 0, n }); });
+  list.forEach(i => { const cf = S.customFoods.find(x => x.piece && x.name === i.name), pc = i.piece || (cf && cf.serving) || 0; const k = JSON.stringify([i.name, pc ? 0 : +i.grams, i.kcal100, i.p100, i.c100, i.f100, i.unit, i.mealId, i.parts]), n = pc ? Math.max(1, Math.round(i.grams / pc)) : 1, g = by.get(k); if (g) { g.n += n; g.grams += +i.grams || 0; g.id = i.id; } else by.set(k, { ...i, grams: +i.grams || 0, n }); });
   return [...by.values()].map(g => ({ ...g, title: g.n > 1 ? `<span class="tx"><span class="ell">${esc(g.name)}</span><b>×${g.n}</b></span>` : esc(g.name) }));
 }
 const mealNow = () => { const d = new Date(), h = d.getHours() + d.getMinutes() / 60; return h < 9.5 ? "breakfast" : h < 11.5 ? "morning" : h < 14.5 ? "lunch" : h < 18 ? "pretrain" : h < 22 ? "dinner" : "snack"; };
@@ -1053,7 +1053,7 @@ SCR.foodHome = () => {
     const list = items.filter(i => i.meal === k);
     const kc = list.reduce((a, i) => a + i.kcal100 * (+i.grams || 0) / 100, 0);
     h += `<div class="sechead"><span>${label}</span><span style="display:flex;align-items:center;gap:10px">${list.length ? fmtN(kc) + " kcal" : ""}<button class="mealmore" data-a="mealMenu" data-meal="${k}" aria-label="Copy options">•••</button></span></div><div class="sec"><div class="group">`;
-    h += foodGroups(list).map(i => i.mealId || i.parts ? row({ t: i.title, lead: foodThumb((() => { const sm = (S.savedMeals || []).find(m => m.id === i.mealId); return sm ? { photo: sm.photo || i.photo, emoji: mealEmoji(sm), name: i.name } : { photo: i.photo, emoji: (i.parts || []).map(foodEmoji).find(Boolean), name: i.name }; })(), 36), s: `${esc((i.parts || []).map(p => p.name.split(",")[0]).join(", ")).slice(0, 80)} · P ${Math.round(i.p100 * i.grams / 100)} · C ${Math.round(i.c100 * i.grams / 100)} · F ${Math.round(i.f100 * i.grams / 100)}`, v: fmtN(i.kcal100 * i.grams / 100), a: "editFood", d: { id: i.id }, sdel: "delFood" }) : row({ t: i.title, lead: foodThumb((() => { const db = S.customFoods.find(x => x.name === i.name); return db ? db : i; })(), 36), s: `${i.piece ? r1(i.grams) : fmtN(i.grams)} ${unitOf(i)} · P ${Math.round(i.p100 * i.grams / 100)} · C ${Math.round(i.c100 * i.grams / 100)} · F ${Math.round(i.f100 * i.grams / 100)}`, v: fmtN(i.kcal100 * i.grams / 100), a: "editFood", d: { id: i.id }, sdel: "delFood" })).join("");
+    h += foodGroups(list).map(i => i.mealId || i.parts ? row({ t: i.title, lead: foodThumb((() => { const sm = (S.savedMeals || []).find(m => m.id === i.mealId); return sm ? { photo: sm.photo || i.photo, emoji: mealEmoji(sm), name: i.name } : { photo: i.photo, emoji: (i.parts || []).map(foodEmoji).find(Boolean), name: i.name }; })(), 36), s: `${esc((i.parts || []).map(p => p.name.split(",")[0]).join(", ")).slice(0, 80)} · P ${Math.round(i.p100 * i.grams / 100)} · C ${Math.round(i.c100 * i.grams / 100)} · F ${Math.round(i.f100 * i.grams / 100)}`, v: fmtN(i.kcal100 * i.grams / 100), a: "editFood", d: { id: i.id }, sdel: "delFood" }) : row({ t: i.title, lead: foodThumb((() => { const db = S.customFoods.find(x => x.name === i.name); return db ? db : i; })(), 36), s: `${fmtAmt(i.grams)} ${unitOf(i)} · P ${Math.round(i.p100 * i.grams / 100)} · C ${Math.round(i.c100 * i.grams / 100)} · F ${Math.round(i.f100 * i.grams / 100)}`, v: fmtN(i.kcal100 * i.grams / 100), a: "editFood", d: { id: i.id }, sdel: "delFood" })).join("");
     // suggestions vanish once anything is logged for that meal
     const hid = (S.sugHide || {})[foodDay] || [];
     const sug = list.some(i => !i.piece) || isCheatDay(foodDay) || hid.includes("slot:" + k) ? [] : routineMeals().filter(m => menuOf(m) === dayMenu(foodDay).id && m.slot === k && !mealLoggedOn(m, foodDay) && !hid.includes(m.id));
@@ -1454,25 +1454,26 @@ const unitOf = f => f && f.unit === "ml" ? "ml" : "g";
 const withUnit = (f, o) => f && f.unit === "ml" ? { ...o, unit: "ml" } : o;
 function parseQty(q) { const m = String(q || "").replace(",", ".").match(/([\d.]+)\s*(ml|cl|dl|l|g|kg)\b/i); if (!m) return null; const v = +m[1], u = m[2].toLowerCase(); return u === "ml" ? { v, ml: 1 } : u === "cl" ? { v: v * 10, ml: 1 } : u === "dl" ? { v: v * 100, ml: 1 } : u === "l" ? { v: v * 1000, ml: 1 } : u === "kg" ? { v: v * 1000 } : { v }; }
 
+const roundG = g => g < 10 ? r1(g) : Math.round(g), fmtAmt = g => g < 10 ? String(r1(g)) : fmtN(g);
 /* ---- quick portions: "1 scoop", "1 slice"… saved per food ---- */
 // one button per amount: a name you chose beats an automatic one ("1 serving", "1 pack")
-function cleanPortions(list) { const by = new Map(); (list || []).forEach(p => { const g = Math.round(+p.g); if (!(g > 0)) return; const cur = by.get(g); if (!cur || (cur.auto && !p.auto) || (/^1 (serving|pack|bottle)/.test(cur.label) && !/^1 (serving|pack|bottle)/.test(p.label) && !p.auto)) by.set(g, { ...p, g }); }); return [...by.values()].sort((x, y) => x.g - y.g); }
+function cleanPortions(list) { const by = new Map(); (list || []).forEach(p => { const g = roundG(+p.g); if (!(g > 0)) return; const cur = by.get(g); if (!cur || (cur.auto && !p.auto) || (/^1 (serving|pack|bottle)/.test(cur.label) && !/^1 (serving|pack|bottle)/.test(p.label) && !p.auto)) by.set(g, { ...p, g }); }); return [...by.values()].sort((x, y) => x.g - y.g); }
 const portionsOf = name => { const P_ = S.portions = S.portions || {}; if (P_[name]) P_[name] = cleanPortions(P_[name]); return P_[name] || []; };
 // returns grams (number) or null; offers the food's saved portions as one-tap buttons
 async function gramsPrompt(f, def) {
   for (;;) {
     const ps = portionsOf(f.name), u = unitOf(f);
-    const btns = [...ps.map(p => ({ t: `${p.label} · ${fmtN(p.g)} ${u}` })), { t: "Portions…" }, { t: "Cancel" }, { t: "Add", b: true }];
-    const r = await alertBox({ title: f.name, msg: `${Math.round(f.kcal100)} kcal · P ${r1(f.p100)} · C ${r1(f.c100)} · F ${r1(f.f100)} per 100 ${u}<br>Amount in <b>${u === "ml" ? "ml" : "grams"}</b>:`, input: { value: def ?? f.grams ?? 100, mode: "numeric", ph: u === "ml" ? "ml" : "grams" }, buttons: btns, vertical: true });
-    const n = Math.round(num(r.v || ""));
+    const btns = [...ps.map(p => ({ t: `${p.label} · ${fmtAmt(p.g)} ${u}` })), { t: "Portions…" }, { t: "Cancel" }, { t: "Add", b: true }];
+    const r = await alertBox({ title: f.name, msg: `${Math.round(f.kcal100)} kcal · P ${r1(f.p100)} · C ${r1(f.c100)} · F ${r1(f.f100)} per 100 ${u}<br>Amount in <b>${u === "ml" ? "ml" : "grams"}</b>:`, input: { value: def ?? f.grams ?? 100, mode: "decimal", ph: u === "ml" ? "ml" : "grams" }, buttons: btns, vertical: true });
+    const n = roundG(num(r.v || ""));
     if (r.i < ps.length) return ps[r.i].g;
     const k = r.i - ps.length;
     if (k === 0) {
-      const opts = [...(n > 0 ? [{ t: `Save ${fmtN(n)} ${u} as a portion` }] : []), ...ps.map(p => ({ t: `Delete “${p.label}” (${fmtN(p.g)} ${u})`, d: true }))];
+      const opts = [...(n > 0 ? [{ t: `Save ${fmtAmt(n)} ${u} as a portion` }] : []), ...ps.map(p => ({ t: `Delete “${p.label}” (${fmtAmt(p.g)} ${u})`, d: true }))];
       if (!opts.length) { toast(`Type an amount first, then save it as a portion`); continue; }
       const j = await actionSheet("Portions", opts);
       if (j >= 0) {
-        if (n > 0 && j === 0) { const l = await ask(`Name for ${fmtN(n)} ${u}`, "", { mode: "text", ph: "e.g. 1 can, 1 scoop, 1 plate" }); if (l && l.trim()) { S.portions[f.name] = cleanPortions([...portionsOf(f.name), { label: l.trim().slice(0, 24), g: n }]); save(); toast(`Saved “${l.trim()}”`); } }
+        if (n > 0 && j === 0) { const l = await ask(`Name for ${fmtAmt(n)} ${u}`, "", { mode: "text", ph: "e.g. 1 can, 1 scoop, 1 plate" }); if (l && l.trim()) { S.portions[f.name] = cleanPortions([...portionsOf(f.name), { label: l.trim().slice(0, 24), g: n }]); save(); toast(`Saved “${l.trim()}”`); } }
         else { const p = ps[j - (n > 0 ? 1 : 0)]; S.portions[f.name] = ps.filter(x => x !== p); if (!S.portions[f.name].length) delete S.portions[f.name]; save(); }
       }
       def = n > 0 ? n : def; continue;
@@ -1645,7 +1646,7 @@ Give your best ESTIMATE of the typical nutrition PER 100 g (or PER 100 ml if it 
 kcal in kilocalories. Estimate from typical values for this kind of food; approximating is fine.`;
 function pickPhoto(cb) { const inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*"; inp.onchange = () => { const f = inp.files && inp.files[0]; if (f) cb(f); }; inp.click(); }
 function productEditor(pre = {}, opt = {}) {
-  const st = { f: { unit: "g", ...pre }, opt, busy: "" };
+  const st = { f: { unit: "g", ...pre }, opt, busy: "", per: "piece" };
   if (!st.f.id) st.f.id = uid();
   const sh = openSheet(me => {
     const f = st.f, u = f.unit === "ml" ? "ml" : "g", inp = (k, ph, mode = "decimal", w = "") => `<input class="inl" data-pf="${k}" inputmode="${mode}" placeholder="${ph}" value="${f[k] != null && f[k] !== "" ? esc(f[k]) : ""}"${w ? ` style="width:${w}"` : ""}>`;
@@ -1656,10 +1657,16 @@ function productEditor(pre = {}, opt = {}) {
     const labelDone = !!f.label;
     h += `<div class="sec"><button class="labelbtn ${labelDone ? "done" : ""}" data-a="pfLabel" ${st.busy ? "disabled" : ""}>${st.busy ? `<div class="spinner" style="width:22px;height:22px;margin:0"></div> ${esc(st.busy)}` : labelDone ? `${foodThumb({ photo: f.label }, 40)}<span><b>Nutrition table read ✓</b><br><small>Tap to photograph it again</small></span>` : `${IC.camera}<span><b>Photograph the nutrition table</b><br><small>Coach reads every value — you just check them</small></span>`}</button></div>`;
     h += `<div class="sec" style="display:flex;gap:8px"><button class="btn small gray" style="flex:1;white-space:nowrap" data-a="pfDescribe"${st.busy ? " disabled" : ""}>✨ Describe to AI</button><button class="btn small gray" style="flex:1;white-space:nowrap" data-a="pfEstimate"${st.busy ? " disabled" : ""}>📷 Estimate from photo</button></div><div class="secfoot">No nutrition label? Let the AI estimate the calories and macros from a description or a photo of the food.</div>`;
-    h += `<div class="seg">${[["g", "Food (per 100 g)"], ["ml", "Drink (per 100 ml)"]].map(([k, l]) => `<button class="${u === k ? "on" : ""}" data-a="pfUnit" data-k="${k}">${l}</button>`).join("")}</div>`;
+    // counted by the piece (gum): the table shows what 1 piece holds, "Per 100 g" is the label itself, to check or change
+    const sv = f.piece ? num(String(f.serving ?? "")) : 0, one = sv > 0 && st.per === "piece", v1 = x => { const n = num(String(x ?? "")); return isNaN(n) ? "–" : String(+(n * sv / 100).toFixed(2)); };
+    if (sv > 0) h += `<div class="seg">${[["piece", "1 " + f.piece], ["100", "Per 100 " + u]].map(([k, l]) => `<button class="${(one ? "piece" : "100") === k ? "on" : ""}" data-a="pfPer" data-k="${k}">${esc(l)}</button>`).join("")}</div>`;
+    if (one) h += `<div class="sechead"><span>Nutrition per ${esc(f.piece)} (${r1(sv)} ${u})</span></div><div class="sec"><div class="group">${NUTRI.map(([k, l, un]) => row({ t: l.startsWith("  ") ? `<span class="muted" style="padding-left:14px">${esc(l.trim())}</span>` : esc(l), tail: `<span class="v">${v1(f[k])}</span><span class="v" style="margin-left:6px;width:30px">${un}</span>` })).join("")}</div></div>`;
+    else {
+    if (!(sv > 0)) h += `<div class="seg">${[["g", "Food (per 100 g)"], ["ml", "Drink (per 100 ml)"]].map(([k, l]) => `<button class="${u === k ? "on" : ""}" data-a="pfUnit" data-k="${k}">${l}</button>`).join("")}</div>`;
     h += `<div class="sechead"><span>Nutrition per 100 ${u}</span></div><div class="sec"><div class="group">${NUTRI.map(([k, l, un]) => row({ t: l.startsWith("  ") ? `<span class="muted" style="padding-left:14px">${esc(l.trim())}</span>` : esc(l), tail: inp(k, "–") + `<span class="v" style="margin-left:6px;width:30px">${un}</span>` })).join("")}</div>
-      ${f.kcal100 > 0 && (+f.p100 || 0) * 4 + (+f.c100 || 0) * 4 + (+f.f100 || 0) * 9 > f.kcal100 * 1.35 ? `<div class="secfoot" style="color:var(--orange)">⚠︎ The macros add up to more calories than listed — double-check the numbers.</div>` : ""}</div>`;
-    h += `<div class="sechead"><span>Sizes</span></div><div class="sec"><div class="group">${row({ t: `Whole pack`, tail: inp("pack", "e.g. 500", "decimal", "80px") + `<span class="v" style="margin-left:6px;width:30px">${u}</span>` })}${row({ t: `One serving`, tail: inp("serving", "e.g. 250", "decimal", "80px") + `<span class="v" style="margin-left:6px;width:30px">${u}</span>` })}</div><div class="secfoot">These become one-tap buttons when you add it (“1 pack”, “1 serving”).</div></div>`;
+      ${f.piece !== "gum" && f.kcal100 > 0 && (+f.p100 || 0) * 4 + (+f.c100 || 0) * 4 + (+f.f100 || 0) * 9 > f.kcal100 * 1.35 ? `<div class="secfoot" style="color:var(--orange)">⚠︎ The macros add up to more calories than listed — double-check the numbers.</div>` : ""}</div>`;
+    }
+    h += `<div class="sechead"><span>Sizes</span></div><div class="sec"><div class="group">${row({ t: `Whole pack`, tail: inp("pack", "e.g. 500", "decimal", "80px") + `<span class="v" style="margin-left:6px;width:30px">${u}</span>` })}${row({ t: f.piece ? "1 " + esc(f.piece) : `One serving`, tail: inp("serving", "e.g. 250", "decimal", "80px") + `<span class="v" style="margin-left:6px;width:30px">${u}</span>` })}</div><div class="secfoot">These become one-tap buttons when you add it (“1 pack”, “1 ${esc(f.piece || "serving")}”).</div></div>`;
     return h;
   });
   sh.st = st; return sh;
@@ -1706,7 +1713,7 @@ function dbSaveFood(f) {
   if (oldName && oldName !== clean.name && S.portions[oldName]) { S.portions[clean.name] = S.portions[oldName]; delete S.portions[oldName]; }
   const ps = (S.portions[clean.name] || []).filter(p => !p.auto && !/^1 (serving|pack|bottle)/.test(p.label));
   if (clean.pack && clean.pack <= 3000) ps.push({ label: clean.unit === "ml" ? "1 bottle/can" : "1 pack", g: clean.pack, auto: 1 });
-  if (clean.serving && clean.serving !== clean.pack && clean.serving !== 100) ps.push({ label: "1 serving", g: clean.serving, auto: 1 });
+  if (clean.serving && clean.serving !== clean.pack && clean.serving !== 100) ps.push({ label: "1 " + (clean.piece || "serving"), g: clean.serving, auto: 1 });
   S.portions[clean.name] = cleanPortions(ps); if (!S.portions[clean.name].length) delete S.portions[clean.name];
   save(); return clean;
 }
@@ -2311,6 +2318,15 @@ function dayFromText(t) {
 }
 /* ---- one-tap gum button: an iPhone Shortcut on the Home Screen drops gum-YYYY-MM-DD-HHmmss.txt in the Gist, Coach files it under Snacks ---- */
 const GUM = { name: "Airwaves Strong gum", kcal100: 142, p100: 0, c100: 59, f100: 0 }, GUM_G = 1.4, GUM_FILE = /^gum-(\d{4}-\d{2}-\d{2})-\d{6}\.txt$/i;
+// your own "Airwaves Strong" from My foods (by barcode, else by name): photo and label values come from there
+function gumFood() {
+  const f = S.customFoods.find(x => x.barcode === "4009900580564") || S.customFoods.find(x => /airwaves.*strong/i.test(x.name)); if (!f) return null;
+  if (!f.piece) {
+    if (!f.id) f.id = uid(); f.piece = "gum"; f.serving = GUM_G; dbSaveFood(f);
+    Object.values(S.meals).forEach(L => L.forEach(i => { if (i.name === GUM.name) Object.assign(i, { name: f.name, kcal100: f.kcal100, p100: f.p100, c100: f.c100, f100: f.f100, fid: f.id }); })); save();
+  }
+  return S.customFoods.find(x => x.id === f.id);
+}
 let gumBusy = false, gumAt = 0;
 async function gumSync() {
   const id = (S.settings.gistId || "").trim(), tok = (secrets().gistToken || "").trim();
@@ -2322,8 +2338,9 @@ async function gumSync() {
     const found = Object.keys((await r.json()).files || {}).filter(f => GUM_FILE.test(f));
     // remember what was counted, so a file that couldn't be removed is never counted twice
     const seen = S.gumSeen = S.gumSeen || [], fresh = found.filter(f => !seen.includes(f));
+    const mine = gumFood(), gum = mine ? { name: mine.name, kcal100: mine.kcal100, p100: mine.p100, c100: mine.c100, f100: mine.f100, fid: mine.id } : GUM, g1 = mine && mine.serving > 0 ? mine.serving : GUM_G;
     fresh.forEach(f => {
-      const day = f.match(GUM_FILE)[1]; (S.meals[day] = S.meals[day] || []).push({ id: uid(), meal: "snack", ...GUM, grams: GUM_G, piece: GUM_G });
+      const day = f.match(GUM_FILE)[1]; (S.meals[day] = S.meals[day] || []).push({ id: uid(), meal: "snack", ...gum, grams: g1, piece: g1 });
       seen.push(f);
     });
     if (fresh.length) { S.gumSeen = seen.slice(-200); save(); rerender(); toast(fresh.length === 1 ? "Gum added to snacks" : `${fresh.length} gums added to snacks`); }
@@ -2489,6 +2506,7 @@ const A = {
   mealSave: () => { const sh = topSheet(), m = sh.st.m; $$("[data-pm]", sh.el).forEach(el => { m[el.dataset.pm] = el.value; });
     if (sh.st.opt.mode === "once") { const cb = sh.st.opt.onSave; sh.onClose = null; closeSheet(sh); cb && cb(m); return; }
     m.name = String(m.name || "").trim().slice(0, 40); if (!m.name) { toast("Give the meal a name"); return; } if (!m.items.length) { toast("Add at least one ingredient"); return; } m.servings = Math.max(1, +m.servings || 1); const L = S.savedMeals = S.savedMeals || [], i = L.findIndex(x => x.id === m.id); if (i >= 0) L[i] = m; else { m.order = L.length; L.push(m); } save(); closeSheet(sh); myTab = "meals"; rerender(); toast(`${m.name} saved`); },
+  pfPer: d => { const sh = topSheet(); sh.st.per = d.k; sh.refresh(); },
   pfUnit: d => { const sh = topSheet(); sh.st.f.unit = d.k; sh.refresh(); },
   async pfPhoto() { const sh = topSheet(), F = sh.st.f; const k = await actionSheet("Product picture", [{ t: "Take a photo" }, { t: "Choose an emoji" }, ...(F.photo || F.emoji ? [{ t: "Use the automatic emoji", d: true }] : [])]); if (k === 1) { const e = await pickEmoji(foodEmoji(F)); if (e) { F.emoji = e; if (F.photo) { fpDel(F.photo); delete F.photo; } sh.refresh(); } return; } if (k === 2) { if (F.photo) fpDel(F.photo); delete F.photo; delete F.emoji; F.img = ""; sh.refresh(); return; } if (k !== 0) return; pickPhoto(async file => { try { const img = await fileToJpeg(file, 900); const old = sh.st.f.photo; sh.st.f.photo = await fpPut(img.blob); if (old) fpDel(old); sh.refresh(); } catch (e) { toast("Couldn't use that photo"); } }); },
   async pfDescribe() { const sh = topSheet(); const v = await ask("Describe the food", String(sh.st.f.name || "").trim(), { mode: "text", msg: "Type what it is (e.g. \u201chomemade chicken curry\u201d or \u201cmedium banana\u201d). The AI estimates the calories and macros." }); if (v == null || !v.trim()) return; pfEstimateRun(sh, null, v.trim()); },
@@ -2798,7 +2816,7 @@ const A = {
       return;
     }
     const ml = unitOf(it) === "ml";
-    const k1 = await actionSheet(`${it.name} · ${fmtN(it.grams)} ${unitOf(it)}`, [{ t: ml ? "Change ml" : "Change grams" }, { t: "Move to another meal" }, { t: ml ? "It's a food — use grams" : "It's a drink — use ml" }, { t: `Fix nutrition (per 100 ${unitOf(it)})` }]); const k = k1 >= 2 ? k1 + 1 : k1; // "Delete" left this menu — swipe the food left instead
+    const k1 = await actionSheet(`${it.name} · ${fmtAmt(it.grams)} ${unitOf(it)}`, [{ t: ml ? "Change ml" : "Change grams" }, { t: "Move to another meal" }, { t: ml ? "It's a food — use grams" : "It's a drink — use ml" }, { t: `Fix nutrition (per 100 ${unitOf(it)})` }]); const k = k1 >= 2 ? k1 + 1 : k1; // "Delete" left this menu — swipe the food left instead
     if (k === 4) {
       const fields = [["kcal100", "Calories (kcal)"], ["p100", "Protein (g)"], ["c100", "Carbs (g)"], ["f100", "Fat (g)"]], nv = {};
       for (const [key, l] of fields) { const v = await ask(`${l} per 100 ${unitOf(it)}`, it[key] || "", { mode: "decimal", msg: `${esc(it.name)} — from the label` }); if (v == null) return; nv[key] = r1(num(v) || 0); }
@@ -4377,6 +4395,7 @@ function boot() {
   if (!S.settings.menusV1) { menus(); (S.savedMeals || []).forEach(m => { if (!m.menu) m.menu = /no gym|rest/i.test(m.name) ? "rest" : "gym"; }); S.settings.menusV1 = 1; save(); }
   if (!S.settings.mealsV2) { const mv = { "Greek yogurt bowl": "morning", "Pre-training oats": "pretrain" }; (S.savedMeals || []).forEach(m => { if (mv[m.name] && m.slot === "snack") { m.slot = mv[m.name]; Object.values(S.meals).forEach(L => L.forEach(i => { if (i.mealId === m.id && i.meal === "snack") i.meal = m.slot; })); } }); S.settings.mealsV2 = 1; save(); }
   try { Object.keys(S.portions || {}).forEach(k => { S.portions[k] = cleanPortions(S.portions[k].filter(p => !(p.g === 100 && /^1 serving/.test(p.label)))); if (!S.portions[k].length) delete S.portions[k]; }); save(); } catch (e) { } addEventListener("online", refreshSync); addEventListener("offline", refreshSync); applyTheme(); try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme); } catch (e) { }
+  try { gumFood(); rerender(); } catch (e) { }
   checkUpdate(); document.addEventListener("visibilitychange", () => { if (!document.hidden) { checkUpdate(); gumSync(); } }); gumSync();
   registerSW(); setTimeout(autoBackup, 3000);
   getSample();
