@@ -1,6 +1,6 @@
 import pathlib, re, time
 s=pathlib.Path('src')
-css=(s/'style.css').read_text(); js=(s/'data.js').read_text()+"\n"+(s/'app.js').read_text()
+css=(s/'style.css').read_text(); js=(s/'data.js').read_text()+"\n"+(s/'figures.js').read_text()+"\n"+(s/'app.js').read_text()
 html=f'''<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">

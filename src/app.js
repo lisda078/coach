@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = "3.3.0";
+const APP_VERSION = "3.4.0";
 /* ============ helpers ============ */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -2757,6 +2757,10 @@ const A = {
   },
   // summary
   sumDay: d => { sumDay = d.k; rerender(); },
+  mapMode: d => { mapMode = d.k; rerender(); },
+  mapZone: d => { mapSel = d.k; rerender(); },
+  mapPick: async () => { const k = await actionSheet("Muscle group", MAP_GROUPS.map(g => ({ t: g }))); if (k >= 0) { mapSel = MAP_GROUPS[k]; rerender(); } },
+
   openSettings: () => push("settings"),
   openGuide: () => { if (tab !== "sum") switchTab("sum"); push("guide"); },
   syncNow: () => syncGist(true),
@@ -3005,10 +3009,35 @@ function bodySVG(sets) {
   };
   return `<svg class="chart" viewBox="0 0 250 248" style="max-width:320px;margin:0 auto">${fig(0, false)}${fig(128, true)}</svg>`;
 }
+const GROUP_ZONES = { Chest: ["chest", "serratus"], Back: ["lats", "upper-back", "traps", "erectors"], Shoulders: ["delts-front", "delts-side", "delts-rear"], Biceps: ["biceps"], Triceps: ["triceps"], Forearms: ["forearms"], Core: ["abs", "obliques"], Legs: ["quads", "hamstrings", "calves", "shins", "adductors", "abductors"], Glutes: ["glutes"] };
+const ZONE_GROUP = {}; Object.entries(GROUP_ZONES).forEach(([g, zs]) => zs.forEach(z => ZONE_GROUP[z] = g));
+const MAP_PALETTE = ["", "#ff394b", "#ff912e", "#ffdb43", "#b7ed43"];
+const MAP_LABELS = { recovery: ["No sets", "High load", "Recovering", "Easing", "Recovered"], volume: ["No sets", "Very high", "High", "Moderate", "Light"] };
+function mapBand(mode, sets, daysSince) {
+  if (!sets) return 0;
+  if (mode === "volume") return sets >= 15 ? 1 : sets >= 10 ? 2 : sets >= 5 ? 3 : 4;
+  const ds = daysSince == null ? 7 : daysSince; // recovery = recency since last trained
+  return ds <= 1 ? 1 : ds <= 2 ? 2 : ds <= 4 ? 3 : 4;
+}
+let mapMode = "recovery", mapSel = "Chest";
+function isaacMap(m) {
+  const band = g => mapBand(mapMode, m.sets[g] || 0, m.daysSince(g));
+  const fig = side => `<figure class="mmfig"><svg viewBox="0 0 380 744" preserveAspectRatio="xMidYMid meet"><image width="380" height="744" href="${ISAAC_IMG[side]}"/>${Object.entries(ANATOMY[side].parts).map(([z, d]) => { const g = ZONE_GROUP[z]; if (!g) return ""; const b = band(g); return `<path class="mz${g === mapSel ? " chosen" : ""}" data-a="mapZone" data-k="${g}" d="${d}" style="fill:${b ? MAP_PALETTE[b] : "transparent"}"/>`; }).join("")}</svg><figcaption>${side}</figcaption></figure>`;
+  const legend = MAP_LABELS[mapMode].map((l, i) => `<span><i style="background:${i ? MAP_PALETTE[i] : "#6b7280"}"></i>${l}</span>`).join("");
+  const sel = mapSel, sets = m.sets[sel] || 0, ds = m.daysSince(sel), b = band(sel), state = MAP_LABELS[mapMode][b];
+  const last = sets ? (ds === 0 ? "today" : ds === 1 ? "yesterday" : ds == null ? "" : ds + " days ago") : "";
+  const detail = sets ? `${state} \u00b7 ${sets} set${sets === 1 ? "" : "s"} in the last 7 days${last ? " \u00b7 last " + last : ""}` : "No logged sets for this muscle in the last seven days.";
+  return `<div class="sec"><div class="card mmcard">
+    <div class="seg mmtoggle">${[["recovery", "Recovery estimate"], ["volume", "Volume"]].map(([k, l]) => `<button class="${mapMode === k ? "on" : ""}" data-a="mapMode" data-k="${k}">${l}</button>`).join("")}</div>
+    <div class="mmbodies">${fig("front")}${fig("back")}</div>
+    <div class="legend mmlegend">${legend}</div>
+    <button class="row mmsel" data-a="mapPick"><div class="grow"><div class="t">${esc(sel)}</div><div class="s">${detail}</div></div>${IC.down2}</button>
+  </div></div>`;
+}
 SCR.muscles = () => {
   const m = muscleStats(7);
-  let h = nav("Muscle balance", { back: "Workouts" }) + `<div class="large">Muscle balance</div><div class="subhead">Working sets in the last 7 days</div>`;
-  h += `<div class="sec"><div class="card">${bodySVG(m.sets)}<div class="legend" style="justify-content:center"><span><i style="background:var(--fill)"></i>0 sets</span><span><i style="background:rgba(255,69,58,.45)"></i>1–5</span><span><i style="background:rgba(255,69,58,.75)"></i>6–10</span><span><i style="background:rgba(255,69,58,1)"></i>10+</span></div></div></div>`;
+  let h = nav("Muscle map", { back: "Workouts" }) + `<div class="large">Muscle map</div><div class="subhead">Last 7 days · tap a muscle. Recovery estimate or weekly volume.</div>`;
+  h += isaacMap(m);
   if (m.neglected.length) h += `<div class="sec"><div class="coach orange"><span class="cicon">${IC.spark}</span><div class="cbody"><b>Needs some love</b><br>${m.neglected.map(x => { const d = m.daysSince(x); return `${x}: ${d == null ? "not trained yet" : `nothing for ${d} days`}`; }).join("<br>")}</div></div></div>`;
   else if (S.workouts.length) h += `<div class="sec"><div class="coach green"><span class="cicon">${IC.spark}</span><div class="cbody"><b>Nicely balanced</b><br>Every main muscle group got work in the last week.</div></div></div>`;
   h += `<div class="sechead"><span>Sets this week</span><span>aim 10–20</span></div><div class="sec"><div class="group">${MAP_GROUPS.map(x => { const n = m.sets[x], d = m.daysSince(x); return row({ lead: `<span class="ico" style="background:${MUSCLE_COLOR[x]}">${IC.dumbbell.replace('viewBox="0 0 28 26"', 'viewBox="0 0 28 26" width="18" height="18"')}</span>`, t: x, s: d == null ? "never trained" : d === 0 ? "trained today" : `last trained ${d} day${d > 1 ? "s" : ""} ago`, v: `${n} set${n === 1 ? "" : "s"}` }); }).join("")}</div><div class="secfoot">Warm-up sets don't count. About 10–20 hard sets per muscle per week is a good range for growth.</div></div>`;

@@ -602,3 +602,18 @@ body:not(.in-sheet) .rest{bottom:calc(66px + var(--safe-b))}
 
 /* Frosted strip behind the status bar / Dynamic Island — always blurs whatever scrolls under it */
 /* once you scroll, the nav bar’s own frosted strip + centered title take over, so this one fades away */
+
+/* ---- muscle map (isaac figure + overlays) ---- */
+.mmcard{padding:14px}
+.mmtoggle{margin-bottom:14px}
+.mmbodies{display:flex;gap:6px;justify-content:center;align-items:flex-start}
+.mmfig{margin:0;flex:1;min-width:0;text-align:center}
+.mmfig svg{width:100%;height:auto;display:block}
+.mmfig figcaption{font-size:12px;color:var(--sub);text-transform:uppercase;letter-spacing:.5px;margin-top:2px}
+.mz{stroke:rgba(0,0,0,.28);stroke-width:1;transition:fill .2s;opacity:.9;cursor:pointer}
+.mz.chosen{stroke:#fff;stroke-width:2.2;opacity:1}
+.mmlegend{flex-wrap:wrap;justify-content:center;gap:6px 12px;margin:12px 2px 2px}
+.mmlegend i{width:10px;height:10px;border-radius:3px;display:inline-block;margin-right:5px;vertical-align:-1px}
+.mmsel{margin-top:8px;width:100%;text-align:left;display:flex;align-items:center;gap:8px}
+.mmsel svg{width:18px;height:18px;flex:0 0 auto;color:var(--sub)}
+.mmsel .grow{flex:1;min-width:0}
