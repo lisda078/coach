@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = "3.20.0";
+const APP_VERSION = "3.20.1";
 /* ============ helpers ============ */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -1200,9 +1200,8 @@ SCR.settings = () => {
   h += widgetSection();
   h += `<div class="sechead"><span>Data</span></div><div class="sec"><div class="group">
    ${row({ t: "Replay the tutorial", a: "startTour", cls: "link" })}
-   ${row({ t: "Import from Strong", a: "strongOpen", cls: "link" })}
    ${row({ t: "Export / share", s: "Full backup, or a stripped copy for a friend", a: "openExport", cls: "link" })}
-   ${row({ t: "Import backup", s: "Restores everything, exactly as it was", a: "importData", cls: "link" })}
+   ${row({ t: "Import", s: "A Coach backup, or your workouts from Strong", a: "importOpen", cls: "link" })}
    ${row({ t: "Delete all data", a: "resetAll", cls: "danger" })}
   </div><div class="secfoot">Everything is stored on this device${DB ? " and in your Claude account" : ""}. Export a backup now and then.</div></div>`;
   h += `<div class="secfoot center" style="padding-bottom:24px">Coach version ${typeof BUILD !== "undefined" ? new Date(+BUILD * 1000).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "dev"}</div>`;
@@ -2438,7 +2437,8 @@ const A = {
   openLib: () => { libQ = ""; libM = "All"; push("lib"); },
   openHistory: () => push("historyList"),
   startTour: () => tourStart(),
-  strongOpen: () => strongSheet(),
+  importOpen: () => importSheet(),
+  imTab: d => { const sh = topSheet(); sh.st.tab = d.k; sh.st.err = ""; sh.refresh(); },
   strongFile: () => { const inp = document.createElement("input"); inp.type = "file"; inp.multiple = true; inp.accept = ".csv,.txt,text/csv,text/plain"; inp.onchange = async () => { const fs = [...(inp.files || [])]; if (!fs.length) return; const texts = await Promise.all(fs.map(f => f.text())); strongRead(texts); }; inp.click(); },
   strongPaste: () => { openSheet(() => `<div class="grab"></div><div class="sheethead"><button class="navbtn" data-a="closeSheet">Cancel</button><div class="ttl">Paste workout text</div><button class="navbtn bold" data-a="strongPasteGo">Read</button></div><div class="sec"><textarea id="strongTxt" class="note" style="min-height:300px;font-size:14px" placeholder="Paste the text from Strong's Share button. Several workouts one after another are fine."></textarea></div>`); },
   strongPasteGo: () => { const t = ($("#strongTxt", topSheet().el) || {}).value || ""; closeSheet(); if (t.trim()) setTimeout(() => strongRead([t]), 260); },
@@ -2927,9 +2927,9 @@ const A = {
     const fn = `coach-${friend ? "share" : "backup"}-${dkey()}.json`;
     S.settings.lastExport = Date.now(); save(); refreshSync(); closeSheet(sh);
     try { const dl = window.claude && window.claude.use ? await Promise.race([window.claude.use("downloads"), new Promise(r => setTimeout(() => r(null), 3000))]) : null; if (dl) { await dl.save({ filename: fn, data: txt }); } else exportFile(txt, fn); } catch (e) { exportFile(txt, fn); }
-    if (friend) alertBox({ title: "Share a copy", msg: "Send your friend that file and the app link:<br><br><b>lisda078.github.io/coach</b><br><br>They open the link, then Settings → Import backup → pick the file." }); else toast("Backup exported");
+    if (friend) alertBox({ title: "Share a copy", msg: "Send your friend that file and the app link:<br><br><b>lisda078.github.io/coach</b><br><br>They open the link, then Settings → Import → pick the file." }); else toast("Backup exported");
   },
-  importData: () => { const inp = document.createElement("input"); inp.type = "file"; inp.accept = "application/json,.json"; inp.onchange = async () => { try { const o = JSON.parse(await inp.files[0].text()); if (!o.v) throw 0; if (!(await confirmBox("Replace all data with this backup?", "", "Replace"))) return; const d0 = defaults(); const sec = o._secrets, fpPics = o._fpPics, bodyPics = o._bodyPics; delete o._secrets; delete o._fpPics; delete o._bodyPics; S = { ...d0, ...o, settings: { ...d0.settings, ...o.settings } }; if (sec && typeof sec === "object") { try { localStorage.setItem(LS_SECRET, JSON.stringify(sec)); } catch (e) {} } await idbLoad(fpOp, fpPics); await idbLoad(photoOp, bodyPics); fpURL.clear(); addCustomToLib(); fixMuscles(); save(); applyTheme(); applyTabs(); rerender(); toast(sec ? "Backup restored — photos & tokens included" : "Backup restored"); } catch (e) { alertBox({ title: "That file isn't a Coach backup" }); } }; inp.click(); },
+  importData: () => { const inp = document.createElement("input"); inp.type = "file"; inp.accept = "application/json,.json"; inp.onchange = async () => { try { const o = JSON.parse(await inp.files[0].text()); if (!o.v) throw 0; if (!(await confirmBox("Replace all data with this backup?", "", "Replace"))) return; const d0 = defaults(); const sec = o._secrets, fpPics = o._fpPics, bodyPics = o._bodyPics; delete o._secrets; delete o._fpPics; delete o._bodyPics; S = { ...d0, ...o, settings: { ...d0.settings, ...o.settings } }; if (sec && typeof sec === "object") { try { localStorage.setItem(LS_SECRET, JSON.stringify(sec)); } catch (e) {} } await idbLoad(fpOp, fpPics); await idbLoad(photoOp, bodyPics); fpURL.clear(); addCustomToLib(); fixMuscles(); save(); applyTheme(); applyTabs(); if (topSheet()) closeSheet(); rerender(); toast(sec ? "Backup restored — photos & tokens included" : "Backup restored"); } catch (e) { alertBox({ title: "That file isn't a Coach backup" }); } }; inp.click(); },
   async resetAll() { if (await confirmBox("Delete all data?", "Workouts, food, settings — everything. This can't be undone.", "Delete everything")) { S = defaults(); stBlock = false; await stOp("readwrite", s => s.clear()).catch(() => { }); stLastDay = dkey(); save(); await stFlush(); location.reload(); } },
   customSave: () => {
     const sh = topSheet(), f = sh.el; const name = $("#cxName", f).value.trim(); if (!name) { toast("Give it a name"); return; }
@@ -4301,11 +4301,14 @@ function strongApply(pr) {
   pr.workouts.forEach(w => { const r = S.routines.find(x => x.name === w.name); if (r) w.routineId = r.id; });
   save();
 }
-function strongSheet() {
-  const st = { step: "pick", err: "" };
+function importSheet() {
+  const st = { step: "pick", err: "", tab: "backup" }; // tab: a Coach backup file or a Strong export
   const sh = openSheet(() => {
-    let h = `<div class="grab"></div><div class="sheethead"><button class="navbtn" data-a="closeSheet">Cancel</button><div class="ttl">Import from Strong</div>${st.step === "review" ? `<button class="navbtn bold" data-a="strongGo">Import</button>` : `<span style="width:60px"></span>`}</div>`;
-    if (st.step === "pick") {
+    let h = `<div class="grab"></div><div class="sheethead"><button class="navbtn" data-a="closeSheet">Cancel</button><div class="ttl">Import</div>${st.step === "review" ? `<button class="navbtn bold" data-a="strongGo">Import</button>` : `<span style="width:60px"></span>`}</div>`;
+    const chip = (k, label) => `<button class="pill ${st.tab === k ? "on" : ""}" data-a="imTab" data-k="${k}">${label}</button>`;
+    if (st.step === "pick") h += `<div class="chips" style="padding:16px 16px 12px">${chip("backup", "🔒 Coach backup")}${chip("strong", "🏋️ Strong")}</div>`;
+    if (st.step === "pick" && st.tab === "backup") h += `<div class="muted" style="font-size:15px;margin:0 16px 16px;line-height:1.35">Restores everything, exactly as it was. It replaces what is in the app now.</div><div class="sec"><button class="btn" data-a="importData">Choose backup file</button></div>`;
+    else if (st.step === "pick") {
       h += `<div class="sec card guide"><p><b>Your full history (best):</b> in Strong go to <b>Profile → ⚙︎ Settings → Export Strong Data</b>, save the CSV file, then choose it below.</p><p><b>Single workouts:</b> in Strong open a workout → Share → save as text or copy it, then choose the files or paste the text below. You can pick several files at once.</p><p class="muted" style="font-size:13px">Everything is read on this phone. Nothing is uploaded.</p></div>
       <div class="sec"><button class="btn" data-a="strongFile">Choose CSV or text files</button><button class="btn gray mt" data-a="strongPaste">Paste workout text</button></div>${st.err ? `<div class="sec"><div class="card" style="color:var(--red);font-size:15px">${esc(st.err)}</div></div>` : ""}`;
     } else if (st.step === "busy") h += `<div class="empty"><div class="spinner"></div><br>Reading your workouts…</div>`;

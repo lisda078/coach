@@ -1,5 +1,5 @@
 // Keeps Coach working offline in the gym. Bump VERSION when publishing a new release.
-const VERSION = "coach-v255";
+const VERSION = "coach-v256";
 const CORE = ["./", "index.html", "manifest.json", "icon.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(CORE)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSION && k !== "coach-lib").map(k => caches.delete(k)))).then(() => self.clients.claim())); });
