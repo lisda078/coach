@@ -22,3 +22,6 @@ A fourth value in a `SKINS` line is the level that unlocks it (Galaxy: 8, Legend
 
 ### Ranks
 `RANK_AT` (app.js) holds the badges needed per level, `PLEVELS` the names and `ARMORS` (armor.js) the looks: keep the three the same length. What sticks out of the body (horns, wings, halo) is drawn in `src/gear.js`; what moves around it is in `gearAlive` / `gearBehind` (motion.js).
+
+### Muscle map
+`exZones` (app.js) gives each exercise its main and helping parts; `muscleStats` counts them per day and `loadBand` turns that into a colour (helping sets weigh half, never red). `NAME_MUSCLE` guesses the main muscle of imported exercises.

@@ -675,3 +675,5 @@ body:not(.in-sheet) .rest{bottom:calc(66px + var(--safe-b))}
 .rk svg.wide{width:84px}
 .rkfig.locked svg{opacity:1}
 .hfig svg.head.geared{top:0;height:100%}
+.sheet .secfoot+.sechead{margin-top:14px}
+.row.mmsel,.row.mmsel:active{background:none!important}

@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = "3.17.1";
+const APP_VERSION = "3.18.0";
 /* ============ helpers ============ */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -3065,30 +3065,41 @@ function plateSheet(w) {
 
 /* ============ muscle balance ============ */
 const MAP_GROUPS = ["Chest", "Back", "Shoulders", "Biceps", "Triceps", "Forearms", "Core", "Legs", "Glutes"];
-// Only the main muscle of an exercise counts (a bench press is chest, not triceps). Everything on the page comes from here.
+// Sets count for the main muscle of an exercise; the muscles that help (bench press: shoulders and triceps) are kept apart and weigh half.
+// Everything on the page comes from here. days / zones: per muscle and per part of the figure, each day with n main sets and h helping sets.
 // sets: per muscle in the last days; zones: the same per part of the figure; log: what was counted, newest first
 function muscleStats(days = 7) {
-  const today = dkey(), from = addDays(today, -(days - 1)), sets = {}, last = {}, zones = {}, log = {}, lastSets = {};
-  MAP_GROUPS.forEach(m => { sets[m] = 0; log[m] = []; });
+  const today = dkey(), from = addDays(today, -(days - 1)), sets = {}, last = {}, zones = {}, days_ = {}, log = {}, help = {}, lastSets = {};
+  MAP_GROUPS.forEach(m => { sets[m] = 0; log[m] = []; help[m] = []; days_[m] = {}; });
+  const add = (o, date, k, n) => { const q = o[date] = o[date] || { n: 0, h: 0 }; q[k] += n; };
   S.workouts.forEach(w => { if (w.date > today) return; w.exercises.forEach(e => {
-    const ex = EX(e.exId), m = ex.muscle, n = e.sets.filter(s => s.done && !s.wu).length; if (!n || !(m in sets)) return;
+    const ex = EX(e.exId), m = ex.muscle, n = e.sets.filter(s => s.done && !s.wu).length; if (!n) return;
+    // a real whole-body move works everything a bit; an exercise with no known muscle counts for nothing
+    if (m === "Full body" && /clean|snatch|swing|thruster|burpee|get.?up/i.test(ex.name)) { const zs = exZones(ex).flat(); zs.forEach(z => add(zones[z] = zones[z] || {}, w.date, "h", n)); new Set(zs.map(z => ZONE_GROUP[z])).forEach(g => { help[g].push({ id: e.exId, name: ex.name, date: w.date, n }); add(days_[g], w.date, "h", n); }); }
+    if (!(m in sets)) return;
     log[m].push({ id: e.exId, name: ex.name, date: w.date, n });
     if (w.date >= from) sets[m] += n;
     if (!last[m] || w.date > last[m]) { last[m] = w.date; lastSets[m] = 0; } if (w.date === last[m]) lastSets[m] += n;
-    exZones(ex)[0].forEach(z => { const q = zones[z] = zones[z] || { sets: 0, last: "", n: 0 }; if (w.date >= from) q.sets += n; if (w.date > q.last) { q.last = w.date; q.n = 0; } if (w.date === q.last) q.n += n; });
+    add(days_[m], w.date, "n", n);
+    const [mz, hz] = exZones(ex); mz.forEach(z => add(zones[z] = zones[z] || {}, w.date, "n", n)); hz.forEach(z => add(zones[z] = zones[z] || {}, w.date, "h", n));
+    new Set([...mz, ...hz].map(z => ZONE_GROUP[z])).forEach(g => { if (!g || g === m) return; help[g].push({ id: e.exId, name: ex.name, date: w.date, n }); add(days_[g], w.date, "h", n); });
   }); });
-  MAP_GROUPS.forEach(m => log[m].sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+  MAP_GROUPS.forEach(m => [log[m], help[m]].forEach(l => l.sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : 0)));
   const since = k => k ? Math.round((parseKey(today) - parseKey(k)) / 864e5) : null, daysSince = m => since(last[m]);
   const main = ["Chest", "Back", "Shoulders", "Legs", "Biceps", "Triceps"];
   const neglected = S.workouts.length ? main.filter(m => sets[m] === 0) : [];
-  return { sets, last, lastSets, zones, log, since, daysSince, neglected };
+  return { sets, last, lastSets, zones, days: days_, log, help, from, since, daysSince, neglected };
 }
 const dayAgo = k => { const d = Math.round((parseKey(dkey()) - parseKey(k)) / 864e5), t = parseKey(k); return d === 0 ? "today" : d === 1 ? "yesterday" : d < 7 ? DAYNAMES[t.getDay()] : `${t.getDate()} ${MONTHS[t.getMonth()].slice(0, 3)}`; };
 // what was counted for one muscle, so it can be checked against the history
 function muscleSheet(m) {
-  return openSheet(() => { const st = muscleStats(7), from = addDays(dkey(), -6), all = st.log[m] || [], week = all.filter(x => x.date >= from), list = week.length ? week : all.filter(x => x.date === st.last[m]);
+  const rows = l => `<div class="sec"><div class="group">${l.map(x => row({ t: esc(x.name), s: cap(dayAgo(x.date)), v: `${x.n} set${x.n === 1 ? "" : "s"}`, chev: 1, a: "muscleEx", d: { id: x.id } })).join("")}</div></div>`;
+  return openSheet(() => { const st = muscleStats(7), all = st.log[m] || [], week = all.filter(x => x.date >= st.from), helped = (st.help[m] || []).filter(x => x.date >= st.from), list = week.length || helped.length ? week : all.filter(x => x.date === st.last[m]);
     return `<div class="grab"></div><div class="sheethead"><span style="width:60px"></span><div class="ttl">${esc(m)}</div><button class="navbtn bold" data-a="closeSheet">Done</button></div>
-    ${list.length ? `<div class="sechead"><span>${week.length ? "Last 7 days" : "Last time"}</span></div><div class="sec"><div class="group">${list.map(x => row({ t: esc(x.name), s: cap(dayAgo(x.date)), v: `${x.n} set${x.n === 1 ? "" : "s"}`, chev: 1, a: "muscleEx", d: { id: x.id } })).join("")}</div>${list.some(x => EX(x.id).custom) ? `<div class="secfoot">Wrong muscle on one of your own exercises? Tap it to change it.</div>` : ""}</div>` : `<div class="empty">Not trained yet.</div>`}`; }, { cls: "half" });
+    ${!week.length && helped.length ? `<div class="secfoot">You didn't train ${esc(m.toLowerCase())} directly in the last 7 days, but the exercises below used ${/s$/.test(m) ? "them" : "it"} too. Feeling that a little is normal.</div>` : ""}
+    ${list.length ? `<div class="sechead"><span>${week.length ? "Trained · last 7 days" : "Last time"}</span></div>${rows(list)}` : ""}
+    ${helped.length ? `<div class="sechead"><span>Also used by</span></div>${rows(helped)}` : ""}
+    ${!list.length && !helped.length ? `<div class="empty">Not trained yet.</div>` : [...list, ...helped].some(x => EX(x.id).custom) ? `<div class="secfoot">Wrong muscle on one of your own exercises? Tap it to change it.</div>` : ""}`; }, { cls: "half" });
 }
 function heat(n) { if (!n) return "var(--fill)"; const a = Math.min(1, .3 + n / 16 * .7); return `rgba(255,69,58,${a.toFixed(2)})`; }
 function bodySVG(sets) {
@@ -3127,19 +3138,25 @@ function mapBand(mode, sets, daysSince, n = 9) {
   const ds = daysSince == null ? 7 : daysSince;
   return Math.min(4, (ds <= 1 ? 1 : ds <= 2 ? 2 : ds <= 4 ? 3 : 4) + (n <= 3 ? 1 : 0));
 }
+// colour from all days of the week: the day that still weighs most wins. Helping sets weigh half and never give red by themselves.
+function loadBand(mode, days, from) {
+  const L = Object.entries(days || {}).filter(([k]) => k >= from); if (!L.length) return 0;
+  if (mode === "volume") return mapBand(mode, L.reduce((a, [, d]) => a + d.n + d.h / 2, 0));
+  return Math.min(...L.map(([k, d]) => { const ds = Math.round((parseKey(dkey()) - parseKey(k)) / 864e5), w = d.n + d.h / 2, light = w >= 4 ? 0 : w >= 2 ? 1 : 2; return Math.min(4, (ds <= 1 ? 1 : ds <= 2 ? 2 : ds <= 4 ? 3 : 4) + (d.n ? Math.min(1, light) : Math.max(1, light))); }));
+}
 let mapMode = "recovery", mapSel = "Chest";
 function isaacMap(m) {
-  const band = g => mapBand(mapMode, m.sets[g] || 0, m.daysSince(g), m.lastSets[g]), zband = z => { const q = m.zones[z]; return q ? mapBand(mapMode, q.sets, m.since(q.last), q.n) : 0; };
+  const band = g => loadBand(mapMode, m.days[g], m.from), zband = z => loadBand(mapMode, m.zones[z], m.from);
   const fig = side => `<figure class="mmfig"><svg viewBox="0 0 380 744" preserveAspectRatio="xMidYMid meet">${armorImage(0, side)}${Object.entries(ANATOMY[side].parts).map(([z, d]) => { const g = ZONE_GROUP[z]; if (!g) return ""; const b = zband(z); return `<path class="mz${g === mapSel ? " chosen" : ""}" data-a="mapZone" data-k="${g}" d="${d}" style="fill:${b ? MAP_PALETTE[b] : "transparent"}"/>`; }).join("")}</svg><figcaption>${side}</figcaption></figure>`;
   const legend = MAP_LABELS[mapMode].map((l, i) => `<span><i style="background:${i ? MAP_PALETTE[i] : "#6b7280"}"></i>${l}</span>`).join("");
   const sel = mapSel, sets = m.sets[sel] || 0, b = band(sel), state = MAP_LABELS[mapMode][b];
-  const lastEx = sets ? [...new Set(m.log[sel].filter(x => x.date === m.last[sel]).map(x => x.name))] : [];
-  const detail = sets ? `${state} \u00b7 ${sets} set${sets === 1 ? "" : "s"} in 7 days<br>${cap(dayAgo(m.last[sel]))}: ${esc(lastEx.slice(0, 2).join(", "))}${lastEx.length > 2 ? ` +${lastEx.length - 2}` : ""}` : "No sets in the last 7 days.";
+  const names = l => { const d = l[0].date, n = [...new Set(l.filter(x => x.date === d).map(x => x.name))]; return `${cap(dayAgo(d))}: ${esc(n.slice(0, 2).join(", "))}${n.length > 2 ? ` +${n.length - 2}` : ""}`; }, helped = m.help[sel].filter(x => x.date >= m.from);
+  const detail = !b ? "No sets in the last 7 days." : sets ? `${state} \u00b7 ${sets} set${sets === 1 ? "" : "s"} in 7 days<br>${names(m.log[sel])}${helped.length && helped[0].date > m.last[sel] ? `<br>Also used ${names(helped).replace(/^./, c => c.toLowerCase())}` : ""}` : `${state} \u00b7 not trained directly<br>Used ${names(helped).replace(/^./, c => c.toLowerCase())}`;
   return `<div class="sec"><div class="card mmcard">
     <div class="seg mmtoggle">${[["recovery", "Recovery estimate"], ["volume", "Volume"]].map(([k, l]) => `<button class="${mapMode === k ? "on" : ""}" data-a="mapMode" data-k="${k}">${l}</button>`).join("")}</div>
     <div class="mmbodies">${fig("front")}${fig("back")}</div>
     <div class="legend mmlegend">${legend}</div>
-    <button class="row mmsel" data-a="mapPick"><div class="grow"><div class="t">${esc(sel)}</div><div class="s">${detail}</div></div>${IC.down2}</button>
+    <button class="row mmsel" data-a="muscleLog" data-k="${sel}"><div class="grow"><div class="t">${esc(sel)}</div><div class="s">${detail}</div></div>${IC.chev || "›"}</button>
   </div></div>`;
 }
 SCR.muscles = () => {
@@ -3148,7 +3165,7 @@ SCR.muscles = () => {
   h += isaacMap(m);
   if (m.neglected.length) h += `<div class="sec"><div class="coach orange"><span class="cicon">${IC.spark}</span><div class="cbody"><b>Needs some love</b><br>${m.neglected.map(x => { const d = m.daysSince(x); return `${x}: ${d == null ? "not trained yet" : `nothing for ${d} days`}`; }).join("<br>")}</div></div></div>`;
   else if (S.workouts.length) h += `<div class="sec"><div class="coach green"><span class="cicon">${IC.spark}</span><div class="cbody"><b>Nicely balanced</b><br>Every main muscle group got work in the last week.</div></div></div>`;
-  h += `<div class="sechead"><span>Sets in the last 7 days</span><span>aim 10–20</span></div><div class="sec"><div class="group">${MAP_GROUPS.map(x => { const n = m.sets[x], d = m.daysSince(x); return row({ lead: `<span class="ico" style="background:${MUSCLE_COLOR[x]}">${IC.dumbbell.replace('viewBox="0 0 28 26"', 'viewBox="0 0 28 26" width="18" height="18"')}</span>`, t: x, s: d == null ? "never trained" : `last trained ${dayAgo(m.last[x])}`, v: `${n} set${n === 1 ? "" : "s"}`, chev: 1, a: "muscleLog", d: { k: x } }); }).join("")}</div><div class="secfoot">Each exercise counts for its main muscle only, without warm-up sets. About 10–20 hard sets per muscle per week is a good range for growth.</div></div>`;
+  h += `<div class="sechead"><span>Sets in the last 7 days</span><span>aim 10–20</span></div><div class="sec"><div class="group">${MAP_GROUPS.map(x => { const n = m.sets[x], d = m.daysSince(x); return row({ lead: `<span class="ico" style="background:${MUSCLE_COLOR[x]}">${IC.dumbbell.replace('viewBox="0 0 28 26"', 'viewBox="0 0 28 26" width="18" height="18"')}</span>`, t: x, s: (d == null ? "never trained" : `last trained ${dayAgo(m.last[x])}`) + (m.help[x].length && m.help[x][0].date >= m.from && !(m.last[x] >= m.help[x][0].date) ? ` · used ${dayAgo(m.help[x][0].date)}` : ""), v: `${n} set${n === 1 ? "" : "s"}`, chev: 1, a: "muscleLog", d: { k: x } }); }).join("")}</div><div class="secfoot">Sets count for the main muscle, without warm-ups. Muscles that help get a lighter colour. About 10–20 hard sets per muscle per week is a good range for growth.</div></div>`;
   return h;
 };
 
@@ -3473,31 +3490,33 @@ function exZones(e) {
   const n = (e.name || "").toLowerCase(), has = r => r.test(n);
   if (isCardioEx(e)) return [[], []];
   switch (e.muscle) {
-    case "Chest": return [["chest"], has(/fly|flye|crossover|pec deck|butterfly/) ? ["delts-front"] : ["delts-front", "triceps"]];
+    case "Chest": return [["chest"], has(/push.?up/) ? ["delts-front", "triceps", "abs"] : has(/fly|flye|crossover|pec deck|butterfly/) ? ["delts-front"] : ["delts-front", "triceps"]];
     case "Back":
-      if (has(/shrug/)) return [["traps"], ["upper-back"]];
-      if (has(/deadlift|rack pull|good morning/)) return [["erectors", "upper-back"], ["traps", "glutes", "hamstrings"]];
+      if (has(/shrug/)) return [["traps"], ["upper-back", "forearms"]];
+      if (has(/deadlift|rack pull|good morning/)) return [["erectors", "upper-back"], ["traps", "lats", "glutes", "hamstrings", "quads", "forearms"]];
       if (has(/extension|hyper|superman/)) return [["erectors"], ["glutes", "hamstrings"]];
-      if (has(/row/)) return [["upper-back", "lats", "traps"], ["biceps", "delts-rear"]];
-      return [["lats", "upper-back"], has(/pullover|straight.?arm/) ? ["triceps"] : ["traps", "biceps", "delts-rear"]];
+      if (has(/row/)) return [["upper-back", "lats", "traps"], ["biceps", "delts-rear", "forearms"]];
+      return [["lats", "upper-back"], has(/pullover|straight.?arm/) ? ["triceps", "chest"] : ["traps", "biceps", "delts-rear", "forearms"]];
     case "Shoulders":
       if (has(/rear|reverse|face pull/)) return [["delts-rear"], ["upper-back", "traps"]];
-      if (has(/lateral|side raise|upright/)) return [["delts-side"], ["delts-front", "traps"]];
+      if (has(/upright/)) return [["delts-side"], ["delts-front", "traps", "biceps", "forearms"]];
+      if (has(/lateral|side raise/)) return [["delts-side"], ["delts-front", "traps"]];
       if (has(/shrug/)) return [["traps"], []];
       if (has(/front raise/)) return [["delts-front"], ["delts-side"]];
       return [["delts-front", "delts-side"], ["triceps", "traps"]];
     case "Biceps": return [["biceps"], ["forearms"]];
     case "Triceps": return [["triceps"], has(/dip|close.?grip/) ? ["chest", "delts-front"] : []];
     case "Forearms": return [["forearms"], []];
-    case "Core": return has(/twist|oblique|side|rotation|woodchop/) ? [["obliques", "abs"], ["serratus"]] : [["abs"], ["obliques"]];
-    case "Glutes": return has(/abduct/) ? [["glutes", "abductors"], []] : [["glutes"], ["hamstrings"]];
+    case "Core": return has(/twist|oblique|side|rotation|woodchop/) ? [["obliques", "abs"], []] : [["abs"], ["obliques"]];
+    case "Glutes": return has(/abduct/) ? [["glutes", "abductors"], []] : [["glutes"], has(/thrust|bridge/) ? ["hamstrings", "quads"] : ["hamstrings"]];
     case "Legs":
       if (has(/calf|calves/)) return [["calves"], []];
       if (has(/adduct/)) return [["adductors"], []];
       if (has(/abduct/)) return [["abductors", "glutes"], []];
-      if (has(/leg curl|hamstring|nordic|romanian|rdl|stiff|good morning/)) return [["hamstrings"], ["glutes", "erectors"]];
+      if (has(/leg curl|nordic/)) return [["hamstrings"], ["calves"]];
+      if (has(/hamstring|romanian|rdl|stiff|good morning/)) return [["hamstrings"], ["glutes", "erectors", "forearms"]];
       if (has(/extension/)) return [["quads"], []];
-      return [["quads"], ["glutes", "hamstrings", "adductors"]];
+      return [["quads"], ["glutes", "hamstrings", "adductors", ...(has(/squat|lunge/) && !has(/hack/) ? ["erectors"] : [])]];
   }
   return [["chest", "lats", "quads"], ["glutes", "hamstrings", "abs", "delts-front", "delts-rear"]];
 }
