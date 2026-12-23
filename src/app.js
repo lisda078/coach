@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = "3.2.10";
+const APP_VERSION = "3.3.0";
 /* ============ helpers ============ */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -1610,6 +1610,10 @@ const NUTRI = [["kcal100", "Calories", "kcal"], ["p100", "Protein", "g"], ["c100
 const LABEL_PROMPT2 = `This photo shows a food or drink package — usually its nutrition table. Read the values PER 100 g (or PER 100 ml for drinks). If only per-portion values are printed, convert to per 100 using the portion size. Reply with JSON only, no other text:
 {"name":"product name if printed, else null","brand":"brand if printed, else null","unit":"g or ml","per100":{"kcal":0,"protein":0,"carbs":0,"sugars":0,"fat":0,"saturates":0,"fibre":0,"salt":0},"serving":"portion size as printed, e.g. 30 g or 250 ml, or null","pack":"net quantity as printed, e.g. 500 ml, or null"}
 Use null for anything not printed. kcal must be kilocalories (convert from kJ ÷ 4.184 if only kJ is printed).`;
+const ESTIMATE_PROMPT = hint => `You are a nutrition expert. ${hint}
+Give your best ESTIMATE of the typical nutrition PER 100 g (or PER 100 ml if it is a drink). Reply with JSON only, no other text:
+{"name":"short food name","brand":"brand if known, else null","unit":"g or ml","per100":{"kcal":0,"protein":0,"carbs":0,"sugars":0,"fat":0,"saturates":0,"fibre":0,"salt":0},"serving":"typical portion like 30 g or 250 ml, or null","confidence":"high|medium|low"}
+kcal in kilocalories. Estimate from typical values for this kind of food; approximating is fine.`;
 function pickPhoto(cb) { const inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*"; inp.onchange = () => { const f = inp.files && inp.files[0]; if (f) cb(f); }; inp.click(); }
 function productEditor(pre = {}, opt = {}) {
   const st = { f: { unit: "g", ...pre }, opt, busy: "" };
@@ -1622,6 +1626,7 @@ function productEditor(pre = {}, opt = {}) {
       ${f.barcode ? `<div class="muted" style="font-size:13px;margin-top:4px">▮▯▮ ${esc(f.barcode)}${opt.found ? " · found in Open Food Facts" : ""}</div>` : ""}</div></div>`;
     const labelDone = !!f.label;
     h += `<div class="sec"><button class="labelbtn ${labelDone ? "done" : ""}" data-a="pfLabel" ${st.busy ? "disabled" : ""}>${st.busy ? `<div class="spinner" style="width:22px;height:22px;margin:0"></div> ${esc(st.busy)}` : labelDone ? `${foodThumb({ photo: f.label }, 40)}<span><b>Nutrition table read ✓</b><br><small>Tap to photograph it again</small></span>` : `${IC.camera}<span><b>Photograph the nutrition table</b><br><small>Coach reads every value — you just check them</small></span>`}</button></div>`;
+    h += `<div class="sec" style="display:flex;gap:8px"><button class="btn small gray" style="flex:1;white-space:nowrap" data-a="pfDescribe"${st.busy ? " disabled" : ""}>✨ Describe to AI</button><button class="btn small gray" style="flex:1;white-space:nowrap" data-a="pfEstimate"${st.busy ? " disabled" : ""}>📷 Estimate from photo</button></div><div class="secfoot">No nutrition label? Let the AI estimate the calories and macros from a description or a photo of the food.</div>`;
     h += `<div class="seg">${[["g", "Food (per 100 g)"], ["ml", "Drink (per 100 ml)"]].map(([k, l]) => `<button class="${u === k ? "on" : ""}" data-a="pfUnit" data-k="${k}">${l}</button>`).join("")}</div>`;
     h += `<div class="sechead"><span>Nutrition per 100 ${u}</span></div><div class="sec"><div class="group">${NUTRI.map(([k, l, un]) => row({ t: l.startsWith("  ") ? `<span class="muted" style="padding-left:14px">${esc(l.trim())}</span>` : esc(l), tail: inp(k, "–") + `<span class="v" style="margin-left:6px;width:30px">${un}</span>` })).join("")}</div>
       ${f.kcal100 > 0 && (+f.p100 || 0) * 4 + (+f.c100 || 0) * 4 + (+f.f100 || 0) * 9 > f.kcal100 * 1.35 ? `<div class="secfoot" style="color:var(--orange)">⚠︎ The macros add up to more calories than listed — double-check the numbers.</div>` : ""}</div>`;
@@ -1629,6 +1634,22 @@ function productEditor(pre = {}, opt = {}) {
     return h;
   });
   sh.st = st; return sh;
+}
+async function pfEstimateRun(sh, img, text) {
+  sh.st.busy = img ? "Estimating from the photo\u2026" : "Estimating\u2026"; sh.refresh();
+  try {
+    const hint = img ? "Look at this photo of a food or drink and identify what it is." : `The food is: "${String(text).replace(/"/g, "'")}".`;
+    const o = img ? await analyzeFood(img, ESTIMATE_PROMPT(hint)) : await analyzeText(ESTIMATE_PROMPT(hint));
+    const p = o.per100 || o, f = sh.st.f;
+    const map = { kcal100: p.kcal ?? p.kcal100, p100: p.protein ?? p.protein100, c100: p.carbs ?? p.carbs100, sugar100: p.sugars, f100: p.fat ?? p.fat100, sat100: p.saturates, fibre100: p.fibre ?? p.fiber, salt100: p.salt };
+    let n = 0; Object.entries(map).forEach(([k, v]) => { const x = num(String(v ?? "")); if (v != null && !isNaN(x)) { f[k] = r1(x); n++; } });
+    if (o.name && !String(f.name || "").trim()) f.name = String(o.name).slice(0, 50);
+    if (o.brand && !String(f.brand || "").trim()) f.brand = String(o.brand).slice(0, 30);
+    if (/ml/i.test(o.unit || "")) f.unit = "ml"; else if (/^g/i.test(o.unit || "")) f.unit = "g";
+    const sv = parseQty(o.serving); if (sv && !f.serving) f.serving = Math.round(sv.v);
+    f.src = "estimate"; sh.st.busy = ""; sh.refresh();
+    toast(n ? `Estimated ${n} values${o.confidence === "low" ? " (rough \u2014 double-check)" : ""} \u2014 check them, then Save` : "Couldn't estimate \u2014 try a clearer photo or description");
+  } catch (e) { sh.st.busy = ""; sh.refresh(); alertBox({ title: "Couldn't estimate", msg: e.message === "NOKEY" ? "This needs your AI key (Settings \u2014 the same key the meal scan uses). You can still type the values in." : esc(e.message) }); }
 }
 // keep typed values when the editor re-renders
 document.addEventListener("input", e => { const el = e.target.closest && e.target.closest("[data-pf]"); if (!el) return; const sh = topSheet(); if (sh && sh.st && sh.st.f) sh.st.f[el.dataset.pf] = el.value; });
@@ -2419,6 +2440,8 @@ const A = {
     m.name = String(m.name || "").trim().slice(0, 40); if (!m.name) { toast("Give the meal a name"); return; } if (!m.items.length) { toast("Add at least one ingredient"); return; } m.servings = Math.max(1, +m.servings || 1); const L = S.savedMeals = S.savedMeals || [], i = L.findIndex(x => x.id === m.id); if (i >= 0) L[i] = m; else { m.order = L.length; L.push(m); } save(); closeSheet(sh); myTab = "meals"; rerender(); toast(`${m.name} saved`); },
   pfUnit: d => { const sh = topSheet(); sh.st.f.unit = d.k; sh.refresh(); },
   async pfPhoto() { const sh = topSheet(), F = sh.st.f; const k = await actionSheet("Product picture", [{ t: "Take a photo" }, { t: "Choose an emoji" }, ...(F.photo || F.emoji ? [{ t: "Use the automatic emoji", d: true }] : [])]); if (k === 1) { const e = await pickEmoji(foodEmoji(F)); if (e) { F.emoji = e; if (F.photo) { fpDel(F.photo); delete F.photo; } sh.refresh(); } return; } if (k === 2) { if (F.photo) fpDel(F.photo); delete F.photo; delete F.emoji; F.img = ""; sh.refresh(); return; } if (k !== 0) return; pickPhoto(async file => { try { const img = await fileToJpeg(file, 900); const old = sh.st.f.photo; sh.st.f.photo = await fpPut(img.blob); if (old) fpDel(old); sh.refresh(); } catch (e) { toast("Couldn't use that photo"); } }); },
+  async pfDescribe() { const sh = topSheet(); const v = await ask("Describe the food", String(sh.st.f.name || "").trim(), { mode: "text", msg: "Type what it is (e.g. \u201chomemade chicken curry\u201d or \u201cmedium banana\u201d). The AI estimates the calories and macros." }); if (v == null || !v.trim()) return; pfEstimateRun(sh, null, v.trim()); },
+  pfEstimate: () => { const sh = topSheet(); pickPhoto(async file => { try { pfEstimateRun(sh, await fileToJpeg(file, 1600)); } catch (e) { toast("Couldn't use that photo"); } }); },
   pfLabel: () => { const sh = topSheet(); pickPhoto(async file => {
     sh.st.busy = "Reading the label…"; sh.refresh();
     try {
