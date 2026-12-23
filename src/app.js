@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = "3.9.1";
+const APP_VERSION = "3.10.0";
 /* ============ helpers ============ */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -92,7 +92,7 @@ function setSecret(k, v) { const s = secrets(); s[k] = v; try { localStorage.set
 function save() { S.savedAt = Date.now(); try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) { } cloudQueue(); badgeTick(); widgetQueue(); }
 let wgTimer = null, wgLast = "";
 let _bt = 0;
-function badgeTick() { clearTimeout(_bt); _bt = setTimeout(() => { try { if (S.active) return; const fresh = checkBadges(); if (fresh.length) { const b = BADGES.find(x => x[0] === fresh[0]); toast(`${b[1]} Badge unlocked: ${b[2]}${fresh.length > 1 ? ` (+${fresh.length - 1})` : ""}`); if (navigator.vibrate) navigator.vibrate(30); } } catch (e) { } }, 1200); }
+function badgeTick() { clearTimeout(_bt); _bt = setTimeout(() => { try { if (S.active) return; const fresh = checkBadges(); if (fresh.length) { const b = BADGES.find(x => x[0] === fresh[0]); toast(`${b[1]} Badge unlocked: ${b[2]}${fresh.length > 1 ? ` (+${fresh.length - 1})` : ""}`); if (navigator.vibrate) navigator.vibrate(30); setTimeout(rankCheck, 2500); } } catch (e) { } }, 1200); }
 
 /* ---- optional cloud copy (when running inside Claude) ---- */
 let DB = null, UIDV = null, pushTimer = null; const lastPushed = {};
@@ -1069,7 +1069,7 @@ SCR.foodHome = () => {
 let sumDay = dkey();
 SCR.sumHome = () => {
   const g = S.settings, d = dayData(sumDay), now = new Date();
-  let h = nav("Summary", { left: verChip(), right: watchBtn() + syncBtn() + `<button class="navbtn pfbtn" data-a="openBadges" aria-label="Profile"><span class="pfav">${esc(((S.settings.name || "Me").trim()[0] || "M").toUpperCase())}</span></button><button class="navbtn" data-a="openSettings" aria-label="Settings">${IC.gear}</button>` });
+  let h = nav("Summary", { left: verChip(), right: watchBtn() + syncBtn() + `<button class="navbtn pfbtn" data-a="openBadges" aria-label="Profile">${helmet()}</button><button class="navbtn" data-a="openSettings" aria-label="Settings">${IC.gear}</button>` });
   h += `<div class="large">Summary</div><div class="subhead">${fmtDay(sumDay)}${d.watch ? " · ⌚ watch data" : ""}</div>`;
   const sel = parseKey(sumDay), monday = addDays(sumDay, -((sel.getDay() + 6) % 7));
   h += "<!--b:watchwarn-->" + watchCard() + "<!--b:backup-->" + syncCard();
@@ -1401,7 +1401,7 @@ function readiness() {
   return { ...h, base, low: why.length > 0, why };
 }
 function readinessCard() {
-  if (S.active || heroOn()) return ""; const k = dkey(); // the EasySport card carries this note itself
+  if (S.active || heroOn()) return ""; const k = dkey(); // the next-workout card carries this note itself
   if (S.lightDay === k) return `<div class="sec"><div class="coach orange"><span class="cicon">${IC.bolt}</span><div class="cbody"><b>Lighter day on</b><br>Working weights are about 10% lower today, and the coach won't count it against your progress.<div class="cact"><button data-a="lightOff">Train normally</button></div></div></div></div>`;
   const r = readiness(); if (!r || !r.low || S.readyOk === k || S.workouts.some(w => w.date === k)) return "";
   return `<div class="sec"><div class="coach orange"><span class="cicon">${IC.bolt}</span><div class="cbody"><b>Recovery looks low today</b><br>${esc(r.why.join(" and ").replace(/^./, c => c.toUpperCase()))}. A lighter session (about −10%) keeps the habit without digging a hole.<div class="cact"><button data-a="lightOn">Lighter today</button><button class="ghost" data-a="readyOk">I feel fine</button></div></div></div></div>`;
@@ -2633,7 +2633,10 @@ const A = {
   },
   async shareRoutine() { const r = S.routines.find(x => x.id === cur().id); if (!r || !r.items.length) { toast("Add exercises first"); return; } const url = routineLink(r); try { if (navigator.share) { await navigator.share({ title: `${r.name} — Coach routine`, text: `My “${r.name}” routine for the Coach app:`, url }); return; } } catch (e) { if (e && e.name === "AbortError") return; } try { await navigator.clipboard.writeText(url); toast("Link copied — send it to your training partner"); } catch (e) { await ask("Copy this link", url, { mode: "url" }); } },
   openMuscles: () => push("muscles"),
-  openBadges: () => push("profile"),
+  openBadges: () => { rankSel = null; rankSide = "front"; push("profile"); },
+  rankPick: d => { rankSel = +d.n; rankRedraw(); },
+  rankTurn: () => { rankSide = rankSide === "front" ? "back" : "front"; rankRedraw(); },
+  rankWear: d => { const n = +d.n; if (n > rankTop()) return; if (n === rankTop()) delete S.settings.armor; else S.settings.armor = n; save(); rerender(); },
   async setName() { const v = await ask("Your name", S.settings.name || "", { mode: "text", ph: "Name" }); if (v == null) return; S.settings.name = v.trim(); save(); rerender(); },
   badgeInfo: d => { const b = BADGES.find(x => x[0] === d.id); if (!b) return; const [v, goal] = b[4](statsAll()), on = (S.badges || []).includes(b[0]), when = S.badgeAt?.[b[0]] ? new Date(S.badgeAt[b[0]]).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : "", prog = goal % 1 ? `${r1(v)} / ${goal}` : `${Math.floor(Math.min(v, goal)).toLocaleString("en-GB")} / ${goal.toLocaleString("en-GB")}`; alertBox({ title: `${b[1]} ${b[2]}`, msg: `${esc(b[3])}<br><br>${on ? `Unlocked${when ? " on " + when : ""} ✓` : `Progress: <b>${prog}</b>`}` }); },
   plateOpen: d => d.e != null && S.active ? loadSheet(+d.e) : plateSheet(+d.w),
@@ -3097,7 +3100,7 @@ function mapBand(mode, sets, daysSince) {
 let mapMode = "recovery", mapSel = "Chest";
 function isaacMap(m) {
   const band = g => mapBand(mapMode, m.sets[g] || 0, m.daysSince(g));
-  const fig = side => `<figure class="mmfig"><svg viewBox="0 0 380 744" preserveAspectRatio="xMidYMid meet"><image width="380" height="744" href="${ISAAC_IMG[side]}"/>${Object.entries(ANATOMY[side].parts).map(([z, d]) => { const g = ZONE_GROUP[z]; if (!g) return ""; const b = band(g); return `<path class="mz${g === mapSel ? " chosen" : ""}" data-a="mapZone" data-k="${g}" d="${d}" style="fill:${b ? MAP_PALETTE[b] : "transparent"}"/>`; }).join("")}</svg><figcaption>${side}</figcaption></figure>`;
+  const fig = side => `<figure class="mmfig"><svg viewBox="0 0 380 744" preserveAspectRatio="xMidYMid meet">${armorImage(0, side)}${Object.entries(ANATOMY[side].parts).map(([z, d]) => { const g = ZONE_GROUP[z]; if (!g) return ""; const b = band(g); return `<path class="mz${g === mapSel ? " chosen" : ""}" data-a="mapZone" data-k="${g}" d="${d}" style="fill:${b ? MAP_PALETTE[b] : "transparent"}"/>`; }).join("")}</svg><figcaption>${side}</figcaption></figure>`;
   const legend = MAP_LABELS[mapMode].map((l, i) => `<span><i style="background:${i ? MAP_PALETTE[i] : "#6b7280"}"></i>${l}</span>`).join("");
   const sel = mapSel, sets = m.sets[sel] || 0, ds = m.daysSince(sel), b = band(sel), state = MAP_LABELS[mapMode][b];
   const last = sets ? (ds === 0 ? "today" : ds === 1 ? "yesterday" : ds == null ? "" : ds + " days ago") : "";
@@ -3257,10 +3260,29 @@ function checkBadges() {
 }
 const PLEVELS = ["Rookie", "Regular", "Athlete", "Grinder", "Beast", "Machine", "Titan", "Legend"];
 function levelInfo() { const n = (S.badges || []).length, per = 8, lv = Math.min(PLEVELS.length - 1, Math.floor(n / per)); return { lv: lv + 1, name: PLEVELS[lv], into: n - lv * per, per, n }; }
+// the armour worn: your highest rank, unless you picked an earlier one
+const rankTop = () => levelInfo().lv - 1;
+const wornArmor = () => { const w = S.settings.armor; return w == null ? rankTop() : Math.min(w, rankTop()); };
+const rankRedraw = () => { const x = $(".rkrow"), left = x ? x.scrollLeft : 0; rerender(); const y = $(".rkrow"); if (y) y.scrollLeft = left; };
+const helmet = () => `<svg class="helmet" viewBox="138 6 104 104" aria-hidden="true">${armorImage(wornArmor(), "front")}</svg>`;
+let rankSel = null, rankSide = "front";
+function rankStage(fresh) { // fresh: the "new rank" sheet always shows the rank just reached
+  const top = rankTop(), worn = wornArmor(), n = fresh ? top : rankSel ?? worn, need = n * levelInfo().per - levelInfo().n;
+  const act = n > top ? `<div class="rkneed">${need} more badge${need === 1 ? "" : "s"}</div>` : n !== worn ? `<button class="btn small" data-a="rankWear" data-n="${n}">Wear</button>` : `<div class="rkneed">Wearing</div>`;
+  return `<button class="rkfig ${n > top ? "locked" : ""}" data-a="rankTurn" aria-label="Turn the mannequin around"><svg viewBox="0 0 380 744" aria-hidden="true">${armorImage(n, rankSide)}</svg></button><div class="rkname">${PLEVELS[n]} · ${ARMORS[n].name}</div>${act}`;
+}
+const rankRow = () => { const top = rankTop(), worn = wornArmor(), n = rankSel ?? worn, per = levelInfo().per; return `<div class="rkrow">${PLEVELS.map((nm, i) => `<button class="rk ${i === n ? "on" : ""} ${i > top ? "locked" : ""}" data-a="rankPick" data-n="${i}"><svg viewBox="0 0 380 744" aria-hidden="true">${armorImage(i, "front", 1)}</svg><b>${nm}</b><small>${i > top ? `🔒 ${i * per}` : i === worn ? "✓" : "Unlocked"}</small></button>`).join("")}</div>`; };
+// a new rank: say so once, with the new armour
+function rankCheck() {
+  const lv = levelInfo().lv; if (S.rankSeen == null) { S.rankSeen = lv; save(); return; }
+  if (lv <= S.rankSeen) return; S.rankSeen = lv; delete S.settings.armor; rankSel = null; rankSide = "front"; save(); rerender(); confetti();
+  openSheet(() => `<div class="grab"></div><div class="sheethead"><span style="width:60px"></span><div class="ttl">New rank</div><button class="navbtn bold" data-a="closeSheet">Done</button></div><div class="rkstage">${rankStage(1)}</div>`);
+}
 SCR.profile = () => {
   const st = statsAll(), have = new Set(S.badges || []), L = levelInfo(), name = (S.settings.name || "You").trim();
   let h = nav("Profile", { back: "Back" });
-  h += `<div class="profhead"><div class="avatar" data-a="setName">${esc(name.slice(0, 1).toUpperCase())}</div><div class="pname">${esc(name)}</div><div class="plevel">Level ${L.lv} · ${L.name}</div><div class="pbar"><i style="width:${Math.round(L.into / L.per * 100)}%"></i></div><div class="psub">${have.size} of ${BADGES.length} badges${L.lv < PLEVELS.length ? ` · ${L.per - L.into} more to ${PLEVELS[L.lv]}` : ""}</div></div>`;
+  h += `<div class="profhead"><div class="rkstage">${rankStage()}</div><div class="pname" data-a="setName">${esc(name)}</div><div class="plevel">Level ${L.lv} · ${L.name}</div><div class="pbar"><i style="width:${Math.min(100, Math.round(L.into / L.per * 100))}%"></i></div><div class="psub">${have.size} of ${BADGES.length} badges${L.lv < PLEVELS.length ? ` · ${L.per - L.into} more to ${PLEVELS[L.lv]}` : ""}</div></div>`;
+  h += `<div class="sechead"><span>Ranks</span></div>${rankRow()}`;
   h += `<div class="sec grid2">${[["🏋️", st.n, "workouts"], ["🧱", st.totalKg >= 1000 ? r1(st.totalKg / 1000) + " t" : fmtN(st.totalKg) + " kg", "lifted"], ["🍽️", st.foodDays, "days of food logged"], ["📅", st.streak, "week streak (best)"]].map(([i, v, l]) => `<div class="tile"><div class="tl">${i}</div><div><div class="tv">${v}</div><div class="ts">${l}</div></div></div>`).join("")}</div>`;
   const recent = [...have].sort((a, b) => (S.badgeAt?.[b] || 0) - (S.badgeAt?.[a] || 0)).slice(0, 6);
   if (recent.length) h += `<div class="sechead"><span>Latest</span></div><div class="sec"><div class="latest">${recent.map(id => { const b = BADGES.find(x => x[0] === id); return b ? `<div class="lb"><span>${b[1]}</span><small>${esc(b[2])}</small></div>` : ""; }).join("")}</div></div>`;
@@ -3275,7 +3297,7 @@ SCR.badges = SCR.profile;
 function celebrate(fresh, extra) {
   if (!fresh.length && !extra) return;
   confetti();
-  if (fresh.length) { const b = BADGES.find(x => x[0] === fresh[0]); setTimeout(() => alertBox({ title: `${b[1]} Badge unlocked`, msg: `<b>${esc(b[2])}</b> — ${esc(b[3])}${fresh.length > 1 ? `<br>+${fresh.length - 1} more` : ""}` }), 500); }
+  if (fresh.length) { const b = BADGES.find(x => x[0] === fresh[0]); setTimeout(() => alertBox({ title: `${b[1]} Badge unlocked`, msg: `<b>${esc(b[2])}</b> — ${esc(b[3])}${fresh.length > 1 ? `<br>+${fresh.length - 1} more` : ""}` }).then(rankCheck), 500); }
 }
 function confetti() {
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -3427,7 +3449,7 @@ function weekChips() {
   const { slots, next, nDone } = planWeek(); if (!slots.length) return "";
   return `<div class="sec"><div class="weekdots">${slots.map(s => `<span class="${s.done ? "done" : s.r === next ? "next" : ""}">${s.done ? IC.check : ""}${esc(s.r.name)}</span>`).join("")}</div><div class="secfoot" style="padding-top:6px">${nDone} of ${slots.length} done this week · resets Monday</div></div>`;
 }
-/* ============ next-session card with the mannequin (EasySport skin) ============ */
+/* ============ next-session card with the mannequin (every skin) ============ */
 // which armour plates an exercise lights up: [main muscles, helpers]
 const isCardioEx = e => exKind(e) === "cardio" || e.muscle === "Cardio";
 function exZones(e) {
@@ -3491,10 +3513,12 @@ function figureFor(items, flip) {
 function mannequin(f) {
   const parts = ANATOMY[f.side].parts;
   const paint = Object.keys(parts).map(z => { const c = f.main[z] ? "m" : f.help.has(z) ? "h" : ""; return c ? `<path class="${c}" d="${parts[z]}"/>` : ""; }).join("");
-  return `<svg class="${f.head ? "head" : ""}" viewBox="${f.view}" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><image width="380" height="744" href="${ISAAC_IMG[f.side]}"/>${paint}</svg>`;
+  // on a coloured armour the trained muscles keep the plain grey picture underneath, so red and orange always read the same
+  const n = wornArmor(), id = "mq" + uid(), under = n ? `<clipPath id="${id}">${paint}</clipPath><image width="380" height="744" clip-path="url(#${id})" href="${ISAAC_IMG[f.side]}"/>` : "";
+  return `<svg class="${f.head ? "head" : ""} arm${n}" viewBox="${f.view}" preserveAspectRatio="xMidYMax meet" aria-hidden="true">${armorImage(n, f.side)}${under}${paint}</svg>`;
 }
 let heroFlip = "";
-const heroOn = () => (S.settings.skin || "classic") === "easysport" && !S.active && !layHidden("gym", "plancard") && !!planWeek().next;
+const heroOn = () => !S.active && !layHidden("gym", "plancard") && !!planWeek().next;
 function heroNote() {
   if (layHidden("gym", "readiness")) return "";
   const k = dkey(), box = (t, b) => `<div class="hnote"><span>${t}</span><div>${b}</div></div>`;
@@ -3517,14 +3541,8 @@ function planCard() {
   if (S.active) return "";
   const { slots, next, todayW, restToday } = planWeek(); if (!slots.length) return "";
   if (heroOn()) return heroCard({ next, todayW, restToday });
-  let h = `<div class="sec">`;
-  const ups = next ? dueUps(next) : 0, meta = next ? `${next.items.length} exercises · ~${estMin(next)} min, done ~${hhmm(Date.now() + estMin(next) * 60000)}${ups ? ` · ${ups} weight increase${ups > 1 ? "s" : ""} waiting` : ""}` : "";
-  const startBtn = next ? `<div class="cact"><button data-a="startRoutine" data-id="${next.id}">Start ${esc(next.name)}</button></div>` : "";
-  if (!next) h += `<div class="coach green"><span class="cicon">${IC.check}</span><div class="cbody"><b>Week complete ✓</b><br>All ${slots.length} sessions done. Rest up — Monday starts again with ${esc(slots[0].r.name)}.</div></div>`;
-  else if (todayW.length) h += `<div class="coach green"><span class="cicon">${IC.check}</span><div class="cbody"><b>Today: ${esc(todayW[todayW.length - 1].name)} — done ✓</b><br>Next up: ${esc(next.name)}. Rest up and eat well.</div></div>`;
-  else if (restToday) h += `<div class="coach blue"><span class="cicon">${IC.play}</span><div class="cbody"><b>Rest day · next up: ${esc(next.name)}</b><br>${meta}. Feel like training? Go for it.${startBtn}</div></div>`;
-  else h += `<div class="coach blue"><span class="cicon">${IC.play}</span><div class="cbody"><b>Up next: ${esc(next.name)}</b><br>${meta}${startBtn}</div></div>`;
-  return h + `</div>`;
+  if (next) return "";
+  return `<div class="sec"><div class="coach green"><span class="cicon">${IC.check}</span><div class="cbody"><b>Week complete ✓</b><br>All ${slots.length} sessions done. Rest up — Monday starts again with ${esc(slots[0].r.name)}.</div></div></div>`;
 }
 const dueUps = r => r.items.filter(id => S.prog[id] && S.prog[id].ready).length;
 
@@ -4395,7 +4413,7 @@ function boot() {
   if (!S.settings.menusV1) { menus(); (S.savedMeals || []).forEach(m => { if (!m.menu) m.menu = /no gym|rest/i.test(m.name) ? "rest" : "gym"; }); S.settings.menusV1 = 1; save(); }
   if (!S.settings.mealsV2) { const mv = { "Greek yogurt bowl": "morning", "Pre-training oats": "pretrain" }; (S.savedMeals || []).forEach(m => { if (mv[m.name] && m.slot === "snack") { m.slot = mv[m.name]; Object.values(S.meals).forEach(L => L.forEach(i => { if (i.mealId === m.id && i.meal === "snack") i.meal = m.slot; })); } }); S.settings.mealsV2 = 1; save(); }
   try { Object.keys(S.portions || {}).forEach(k => { S.portions[k] = cleanPortions(S.portions[k].filter(p => !(p.g === 100 && /^1 serving/.test(p.label)))); if (!S.portions[k].length) delete S.portions[k]; }); save(); } catch (e) { } addEventListener("online", refreshSync); addEventListener("offline", refreshSync); applyTheme(); try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme); } catch (e) { }
-  try { gumFood(); rerender(); } catch (e) { }
+  try { gumFood(); rankCheck(); rerender(); } catch (e) { }
   checkUpdate(); document.addEventListener("visibilitychange", () => { if (!document.hidden) { checkUpdate(); gumSync(); } }); gumSync();
   registerSW(); setTimeout(autoBackup, 3000);
   getSample();

@@ -7,3 +7,7 @@ Live: https://lisda078.github.io/coach/
 `src/` holds the source; `python3 build.py` rebuilds `index.html` and bumps the service-worker cache version.
 
 Every release raises `APP_VERSION` in `src/app.js` (shown at the top of Summary); the build stops if it was not raised.
+
+One app, many skins: features are built once in `src/app.js` and use the shared CSS variables (`--card`, `--text`, `--blue`, `--ink`…). A skin only changes variables and shapes under `:root[data-skin="…"]`, so a new feature shows up in every skin, Classic included. Never test for one skin in the code to show a feature.
+
+`src/armor.js` paints the mannequin's rank armours on the phone from the two pictures in `src/figures.js`.
