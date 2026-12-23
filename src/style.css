@@ -665,3 +665,6 @@ body:not(.in-sheet) .rest{bottom:calc(66px + var(--safe-b))}
 .hnote button{background:var(--blue);color:var(--ink);font-weight:600;font-size:15px;height:36px;padding:0 14px;border-radius:11px}
 .hnote button.ghost{background:var(--card2);color:var(--text)}
 .hlink{display:block;margin:12px auto -4px;padding:6px 14px;font-size:15px;font-weight:600;color:var(--text)}
+.tx{display:flex;gap:7px;min-width:0}
+.tx .ell{min-width:0}
+.tx b{flex:none;color:var(--blue);font-weight:700}

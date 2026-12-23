@@ -1023,6 +1023,12 @@ SCR.workout = ({ id }) => {
 /* ---- Food ---- */
 let foodDay = dkey();
 const MEALS = [["breakfast", "Breakfast"], ["morning", "Morning snack"], ["lunch", "Lunch"], ["pretrain", "Pre-training"], ["dinner", "Dinner"], ["snack", "Snacks"]];
+// the same food logged more than once in a meal is one line with ×2, ×3… and the total; swiping or tapping it changes the last one
+function foodGroups(list) {
+  const by = new Map();
+  list.forEach(i => { const k = JSON.stringify([i.name, i.piece ? 0 : +i.grams, i.kcal100, i.p100, i.c100, i.f100, i.unit, i.mealId, i.parts]), n = i.piece ? Math.max(1, Math.round(i.grams / i.piece)) : 1, g = by.get(k); if (g) { g.n += n; g.grams += +i.grams || 0; g.id = i.id; } else by.set(k, { ...i, grams: +i.grams || 0, n }); });
+  return [...by.values()].map(g => ({ ...g, title: g.n > 1 ? `<span class="tx"><span class="ell">${esc(g.name)}</span><b>×${g.n}</b></span>` : esc(g.name) }));
+}
 const mealNow = () => { const d = new Date(), h = d.getHours() + d.getMinutes() / 60; return h < 9.5 ? "breakfast" : h < 11.5 ? "morning" : h < 14.5 ? "lunch" : h < 18 ? "pretrain" : h < 22 ? "dinner" : "snack"; };
 SCR.foodHome = () => {
   const items = S.meals[foodDay] || [], t = dayFood(foodDay), g = S.settings;
@@ -1047,7 +1053,7 @@ SCR.foodHome = () => {
     const list = items.filter(i => i.meal === k);
     const kc = list.reduce((a, i) => a + i.kcal100 * (+i.grams || 0) / 100, 0);
     h += `<div class="sechead"><span>${label}</span><span style="display:flex;align-items:center;gap:10px">${list.length ? fmtN(kc) + " kcal" : ""}<button class="mealmore" data-a="mealMenu" data-meal="${k}" aria-label="Copy options">•••</button></span></div><div class="sec"><div class="group">`;
-    h += list.map(i => i.mealId || i.parts ? row({ t: esc(i.name), lead: foodThumb((() => { const sm = (S.savedMeals || []).find(m => m.id === i.mealId); return sm ? { photo: sm.photo || i.photo, emoji: mealEmoji(sm), name: i.name } : { photo: i.photo, emoji: (i.parts || []).map(foodEmoji).find(Boolean), name: i.name }; })(), 36), s: `${esc((i.parts || []).map(p => p.name.split(",")[0]).join(", ")).slice(0, 80)} · P ${Math.round(i.p100 * i.grams / 100)} · C ${Math.round(i.c100 * i.grams / 100)} · F ${Math.round(i.f100 * i.grams / 100)}`, v: fmtN(i.kcal100 * i.grams / 100), a: "editFood", d: { id: i.id }, sdel: "delFood" }) : row({ t: esc(i.name), lead: foodThumb((() => { const db = S.customFoods.find(x => x.name === i.name); return db ? db : i; })(), 36), s: `${i.piece ? r1(i.grams / i.piece) + "×" : fmtN(i.grams) + " " + unitOf(i)} · P ${Math.round(i.p100 * i.grams / 100)} · C ${Math.round(i.c100 * i.grams / 100)} · F ${Math.round(i.f100 * i.grams / 100)}`, v: fmtN(i.kcal100 * i.grams / 100), a: "editFood", d: { id: i.id }, sdel: "delFood" })).join("");
+    h += foodGroups(list).map(i => i.mealId || i.parts ? row({ t: i.title, lead: foodThumb((() => { const sm = (S.savedMeals || []).find(m => m.id === i.mealId); return sm ? { photo: sm.photo || i.photo, emoji: mealEmoji(sm), name: i.name } : { photo: i.photo, emoji: (i.parts || []).map(foodEmoji).find(Boolean), name: i.name }; })(), 36), s: `${esc((i.parts || []).map(p => p.name.split(",")[0]).join(", ")).slice(0, 80)} · P ${Math.round(i.p100 * i.grams / 100)} · C ${Math.round(i.c100 * i.grams / 100)} · F ${Math.round(i.f100 * i.grams / 100)}`, v: fmtN(i.kcal100 * i.grams / 100), a: "editFood", d: { id: i.id }, sdel: "delFood" }) : row({ t: i.title, lead: foodThumb((() => { const db = S.customFoods.find(x => x.name === i.name); return db ? db : i; })(), 36), s: `${i.piece ? r1(i.grams) : fmtN(i.grams)} ${unitOf(i)} · P ${Math.round(i.p100 * i.grams / 100)} · C ${Math.round(i.c100 * i.grams / 100)} · F ${Math.round(i.f100 * i.grams / 100)}`, v: fmtN(i.kcal100 * i.grams / 100), a: "editFood", d: { id: i.id }, sdel: "delFood" })).join("");
     // suggestions vanish once anything is logged for that meal
     const hid = (S.sugHide || {})[foodDay] || [];
     const sug = list.some(i => !i.piece) || isCheatDay(foodDay) || hid.includes("slot:" + k) ? [] : routineMeals().filter(m => menuOf(m) === dayMenu(foodDay).id && m.slot === k && !mealLoggedOn(m, foodDay) && !hid.includes(m.id));
@@ -2317,8 +2323,7 @@ async function gumSync() {
     // remember what was counted, so a file that couldn't be removed is never counted twice
     const seen = S.gumSeen = S.gumSeen || [], fresh = found.filter(f => !seen.includes(f));
     fresh.forEach(f => {
-      const day = f.match(GUM_FILE)[1], L = S.meals[day] = S.meals[day] || [], e = L.find(i => i.meal === "snack" && i.piece && i.name === GUM.name);
-      if (e) e.grams = r1((+e.grams || 0) + GUM_G); else L.push({ id: uid(), meal: "snack", ...GUM, grams: GUM_G, piece: GUM_G });
+      const day = f.match(GUM_FILE)[1]; (S.meals[day] = S.meals[day] || []).push({ id: uid(), meal: "snack", ...GUM, grams: GUM_G, piece: GUM_G });
       seen.push(f);
     });
     if (fresh.length) { S.gumSeen = seen.slice(-200); save(); rerender(); toast(fresh.length === 1 ? "Gum added to snacks" : `${fresh.length} gums added to snacks`); }
