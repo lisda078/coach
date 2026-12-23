@@ -612,7 +612,7 @@ body:not(.in-sheet) .rest{bottom:calc(66px + var(--safe-b))}
 </style></head><body>
 <div id="app"><div class="views"><div class="view" id="v-gym"></div><div class="view hidden" id="v-food"></div><div class="view hidden" id="v-sum"></div></div>
 <nav class="tabbar"><button class="on" data-t="gym"><svg viewBox="0 0 28 26" fill="currentColor"><rect x="1" y="9" width="3" height="8" rx="1.2"/><rect x="4.5" y="5.5" width="4" height="15" rx="1.6"/><rect x="8.5" y="11.5" width="11" height="3" rx="1"/><rect x="19.5" y="5.5" width="4" height="15" rx="1.6"/><rect x="24" y="9" width="3" height="8" rx="1.2"/></svg>Gym</button><button data-t="food"><svg viewBox="0 0 28 26" fill="currentColor"><path d="M8 2c.6 0 1 .4 1 1v6c0 .6.4 1 1 1V3c0-.6.4-1 1-1s1 .4 1 1v7c.6 0 1-.4 1-1V3c0-.6.4-1 1-1s1 .4 1 1v6.5c0 2-1.4 3.6-3.3 4l.3 9.5c0 .9-.7 1.5-1.5 1.5S9.5 24 9.5 23.1l.3-9.6C8 13 6.8 11.4 6.8 9.5V3c0-.6.6-1 1.2-1z"/><path d="M20.5 2C22.6 2 24 5.4 24 9.4c0 2.4-1 4-2.3 4.7l.3 9c0 .9-.7 1.5-1.5 1.5s-1.5-.6-1.5-1.5L19.3 2.8c0-.5.6-.8 1.2-.8z"/></svg>Food</button><button data-t="sum"><svg viewBox="0 0 28 26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="14" cy="13" r="10.5"/><circle cx="14" cy="13" r="6.2"/><circle cx="14" cy="13" r="2" fill="currentColor"/></svg>Summary</button></nav></div>
-<script>const BUILD = "1797954140";
+<script>const BUILD = "1798007609";
 // Built-in exercise library (works offline). The full 800+ library with photos loads on top when online.
 // [name, muscle group, equipment, free-exercise-db id (for photos), cue1|cue2|cue3, default increment kg]
 const BUILTIN = [
@@ -720,7 +720,7 @@ const FOODS = [
 ];
 
 "use strict";
-const APP_VERSION = "3.2.9";
+const APP_VERSION = "3.2.10";
 /* ============ helpers ============ */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -3005,9 +3005,13 @@ async function syncGist(manual, force) {
       // steps2 / active2 = "last 1 day" in Shortcuts, i.e. yesterday + today. Zepp often sends yesterday's steps to Health late,
       // so every run also tops up yesterday with what was missing (yesterday = total − today)
       const two = k => { const m = String(txt).match(new RegExp("(?:^|[;\\s\"])" + k + "\\s*[=:]\\s*\"?([\\d.,]+)", "i")); return m ? num(m[1]) : null; };
-      const s2 = two("steps2"), a2 = two("active2"), yd = addDays(day, -1), yh = S.health[yd] || {};
-      if (s2 != null && d.steps != null && s2 - d.steps > (yh.steps || 0)) { S.health[yd] = { ...yh, steps: Math.round(s2 - d.steps), src: "watch", at: Date.now() }; }
-      if (a2 != null && d.active != null && a2 - d.active > ((S.health[yd] || {}).active || 0)) { S.health[yd] = { ...S.health[yd], active: Math.round(a2 - d.active), src: "watch", at: Date.now() }; }
+      const s2 = two("steps2"), a2 = two("active2"), ys = two("ysteps"), ya = two("yactive"), yd = addDays(day, -1), yh = S.health[yd] || {};
+      // yesterday's totals: prefer an EXPLICIT calendar-yesterday value (ysteps/yactive) if the Shortcut sends it;
+      // otherwise fall back to the old "last-24h minus today" estimate. Both only ever raise yesterday (max-guarded).
+      const ySteps = ys != null ? ys : (s2 != null && d.steps != null ? s2 - d.steps : null);
+      const yActive = ya != null ? ya : (a2 != null && d.active != null ? a2 - d.active : null);
+      if (ySteps != null && ySteps > (yh.steps || 0)) S.health[yd] = { ...yh, steps: Math.round(ySteps), src: "watch", at: Date.now() };
+      if (yActive != null && yActive > ((S.health[yd] || {}).active || 0)) S.health[yd] = { ...(S.health[yd] || {}), active: Math.round(yActive), src: "watch", at: Date.now() };
       if (day < addDays(dkey(), -21)) old.push(fn);
       // tidy up: files from older Shortcut versions (no date, or another date format) are read once, then removed
       else if (/^health/i.test(fn) && !/^health-\d{4}-\d{2}-\d{2}\.txt$/.test(fn)) old.push(fn);

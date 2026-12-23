@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = "3.2.9";
+const APP_VERSION = "3.2.10";
 /* ============ helpers ============ */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -2284,9 +2284,13 @@ async function syncGist(manual, force) {
       // steps2 / active2 = "last 1 day" in Shortcuts, i.e. yesterday + today. Zepp often sends yesterday's steps to Health late,
       // so every run also tops up yesterday with what was missing (yesterday = total − today)
       const two = k => { const m = String(txt).match(new RegExp("(?:^|[;\\s\"])" + k + "\\s*[=:]\\s*\"?([\\d.,]+)", "i")); return m ? num(m[1]) : null; };
-      const s2 = two("steps2"), a2 = two("active2"), yd = addDays(day, -1), yh = S.health[yd] || {};
-      if (s2 != null && d.steps != null && s2 - d.steps > (yh.steps || 0)) { S.health[yd] = { ...yh, steps: Math.round(s2 - d.steps), src: "watch", at: Date.now() }; }
-      if (a2 != null && d.active != null && a2 - d.active > ((S.health[yd] || {}).active || 0)) { S.health[yd] = { ...S.health[yd], active: Math.round(a2 - d.active), src: "watch", at: Date.now() }; }
+      const s2 = two("steps2"), a2 = two("active2"), ys = two("ysteps"), ya = two("yactive"), yd = addDays(day, -1), yh = S.health[yd] || {};
+      // yesterday's totals: prefer an EXPLICIT calendar-yesterday value (ysteps/yactive) if the Shortcut sends it;
+      // otherwise fall back to the old "last-24h minus today" estimate. Both only ever raise yesterday (max-guarded).
+      const ySteps = ys != null ? ys : (s2 != null && d.steps != null ? s2 - d.steps : null);
+      const yActive = ya != null ? ya : (a2 != null && d.active != null ? a2 - d.active : null);
+      if (ySteps != null && ySteps > (yh.steps || 0)) S.health[yd] = { ...yh, steps: Math.round(ySteps), src: "watch", at: Date.now() };
+      if (yActive != null && yActive > ((S.health[yd] || {}).active || 0)) S.health[yd] = { ...(S.health[yd] || {}), active: Math.round(yActive), src: "watch", at: Date.now() };
       if (day < addDays(dkey(), -21)) old.push(fn);
       // tidy up: files from older Shortcut versions (no date, or another date format) are read once, then removed
       else if (/^health/i.test(fn) && !/^health-\d{4}-\d{2}-\d{2}\.txt$/.test(fn)) old.push(fn);
