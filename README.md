@@ -25,3 +25,6 @@ A fourth value in a `SKINS` line is the level that unlocks it (Galaxy: 8, Legend
 
 ### Muscle map
 `exZones` (app.js) gives each exercise its main and helping parts; `muscleStats` counts them per day and `loadBand` turns that into a colour (helping sets weigh half, never red). `NAME_MUSCLE` guesses the main muscle of imported exercises.
+
+### Logos
+`icon.png` is the Home Screen logo (one for everyone, raise `?v=` in build.py when it changes). `src/loaders.js` holds the loading logo of each skin: a new skin needs a line there.

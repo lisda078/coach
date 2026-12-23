@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = "3.18.0";
+const APP_VERSION = "3.19.0";
 /* ============ helpers ============ */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -434,7 +434,7 @@ async function doRefresh() {
 }
 function pullRefresh() {
   const TH = 72; let st = null, busy = false;
-  const ind = document.createElement("div"); ind.className = "ptr"; ind.innerHTML = `<img src="icon.png" alt="">`; document.body.appendChild(ind);
+  const ind = document.createElement("div"); ind.className = "ptr"; document.body.appendChild(ind);
   const scr = v => v.querySelector(".screen");
   const set = (v, d, anim) => { const s = scr(v); if (!s) return; d = Math.round(d); const tr = anim ? "transform .3s cubic-bezier(.2,.8,.2,1)" : "none"; s.style.transition = tr; ind.style.transition = anim ? "transform .3s cubic-bezier(.2,.8,.2,1), opacity .3s" : "none"; s.style.transform = d ? `translateY(${d}px)` : ""; const p = Math.min(1, d / TH); ind.style.opacity = d > 4 ? Math.min(1, p * 1.4) : 0; ind.style.transform = `translate(-50%, ${d * .5}px) scale(${.5 + p * .5}) rotate(${p * 270}deg)`; };
   document.addEventListener("touchstart", e => {
@@ -445,7 +445,7 @@ function pullRefresh() {
   }, { passive: true });
   document.addEventListener("touchmove", e => {
     if (!st) return; const t = e.touches[0], dy = t.clientY - st.y, dx = Math.abs(t.clientX - st.x);
-    if (!st.on) { if (dx > 10 && dx > dy) { st = null; return; } if (dy < -2 || st.v.scrollTop > 0) { st = null; return; } if (dy > 8) { st.on = true; ind.classList.remove("spin"); } else return; }
+    if (!st.on) { if (dx > 10 && dx > dy) { st = null; return; } if (dy < -2 || st.v.scrollTop > 0) { st = null; return; } if (dy > 8) { st.on = true; ind.innerHTML = loadLogo(); ind.classList.remove("spin"); } else return; }
     e.preventDefault(); st.d = Math.max(0, dy - 8) * .5; if (st.d > 140) st.d = 140 + (st.d - 140) * .2;
     const was = st.ready; st.ready = st.d >= TH; if (st.ready && !was && navigator.vibrate) navigator.vibrate(10);
     set(st.v, st.d);
@@ -2929,7 +2929,7 @@ const A = {
     try { const dl = window.claude && window.claude.use ? await Promise.race([window.claude.use("downloads"), new Promise(r => setTimeout(() => r(null), 3000))]) : null; if (dl) { await dl.save({ filename: fn, data: txt }); } else exportFile(txt, fn); } catch (e) { exportFile(txt, fn); }
     if (friend) alertBox({ title: "Share a copy", msg: "Send your friend that file and the app link:<br><br><b>lisda078.github.io/coach</b><br><br>They open the link, then Settings → Import backup → pick the file." }); else toast("Backup exported");
   },
-  importData: () => { const inp = document.createElement("input"); inp.type = "file"; inp.accept = "application/json,.json"; inp.onchange = async () => { try { const o = JSON.parse(await inp.files[0].text()); if (!o.v) throw 0; if (!(await confirmBox("Replace all data with this backup?", "", "Replace"))) return; const d0 = defaults(); const sec = o._secrets, fpPics = o._fpPics, bodyPics = o._bodyPics; delete o._secrets; delete o._fpPics; delete o._bodyPics; S = { ...d0, ...o, settings: { ...d0.settings, ...o.settings } }; if (sec && typeof sec === "object") { try { localStorage.setItem(LS_SECRET, JSON.stringify(sec)); } catch (e) {} } await idbLoad(fpOp, fpPics); await idbLoad(photoOp, bodyPics); fpURL.clear(); addCustomToLib(); save(); rerender(); toast(sec ? "Backup restored — photos & tokens included" : "Backup restored"); } catch (e) { alertBox({ title: "That file isn't a Coach backup" }); } }; inp.click(); },
+  importData: () => { const inp = document.createElement("input"); inp.type = "file"; inp.accept = "application/json,.json"; inp.onchange = async () => { try { const o = JSON.parse(await inp.files[0].text()); if (!o.v) throw 0; if (!(await confirmBox("Replace all data with this backup?", "", "Replace"))) return; const d0 = defaults(); const sec = o._secrets, fpPics = o._fpPics, bodyPics = o._bodyPics; delete o._secrets; delete o._fpPics; delete o._bodyPics; S = { ...d0, ...o, settings: { ...d0.settings, ...o.settings } }; if (sec && typeof sec === "object") { try { localStorage.setItem(LS_SECRET, JSON.stringify(sec)); } catch (e) {} } await idbLoad(fpOp, fpPics); await idbLoad(photoOp, bodyPics); fpURL.clear(); addCustomToLib(); fixMuscles(); save(); applyTheme(); applyTabs(); rerender(); toast(sec ? "Backup restored — photos & tokens included" : "Backup restored"); } catch (e) { alertBox({ title: "That file isn't a Coach backup" }); } }; inp.click(); },
   async resetAll() { if (await confirmBox("Delete all data?", "Workouts, food, settings — everything. This can't be undone.", "Delete everything")) { S = defaults(); stBlock = false; await stOp("readwrite", s => s.clear()).catch(() => { }); stLastDay = dkey(); save(); await stFlush(); location.reload(); } },
   customSave: () => {
     const sh = topSheet(), f = sh.el; const name = $("#cxName", f).value.trim(); if (!name) { toast("Give it a name"); return; }
@@ -2983,7 +2983,7 @@ function startDemo() {
 
 function eqSet(a, b) { return a.size === b.size && [...a].every(x => b.has(x)); }
 async function buildExport(sel) {
-  const d = defaults(), out = { v: 1 };
+  const d = defaults(), out = EXPORT_CATS.every(([k]) => sel.has(k)) ? { ...S } : { v: 1 }; // everything ticked = really everything, also what no line below names
   let st = { ...d.settings, ...(S.settings || {}) };
   if (!sel.has("tok")) st = { ...st, gistId: "", lastSync: 0, lastBackup: 0, lastExport: 0, name: "" };
   out.settings = (sel.has("set") || sel.has("tok")) ? st : { ...d.settings };
@@ -2993,7 +2993,7 @@ async function buildExport(sel) {
     for (const [id, p] of Object.entries(S.prog || {})) prog[id] = sel.has("hist") ? { ...p } : { sets: p.sets, min: p.min, max: p.max, inc: p.inc, rest: p.rest, kind: p.kind, wMode: p.wMode, plates: p.plates, weight: null, topHits: 0 };
     out.prog = prog;
   }
-  if (sel.has("food")) { out.customFoods = S.customFoods || []; out.savedMeals = S.savedMeals || []; out.recentFoods = S.recentFoods || []; }
+  if (sel.has("food")) { out.customFoods = S.customFoods || []; out.savedMeals = S.savedMeals || []; out.recentFoods = S.recentFoods || []; if (S.menus) out.menus = S.menus; if (S.portions) out.portions = S.portions; }
   if (sel.has("hist")) { out.workouts = S.workouts || []; out.active = S.active || null; out.deload = S.deload || {}; out.badges = S.badges || []; out.levelUps = S.levelUps || 0; out.reportSeen = S.reportSeen || ""; }
   if (sel.has("logs")) { out.meals = S.meals || {}; out.health = S.health || {}; out.body = S.body || {}; out.water = S.water || {}; out.measure = S.measure || {}; out.shop = S.shop || d.shop; }
   if (sel.has("tok")) out._secrets = secrets();
