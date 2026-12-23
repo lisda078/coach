@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = "3.12.1";
+const APP_VERSION = "3.13.0";
 /* ============ helpers ============ */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -83,13 +83,13 @@ function defaults() {
   };
 }
 function loadState() {
-  try { const s = JSON.parse(localStorage.getItem(LS)); if (s && s.v) { const d = defaults(); return { ...d, ...s, settings: { ...d.settings, ...(s.settings || {}) } }; } } catch (e) { }
+  try { const s = JSON.parse(localStorage.getItem(LS)); if (s && s.v) { stLoaded = s.savedAt || 1; const d = defaults(); return { ...d, ...s, settings: { ...d.settings, ...(s.settings || {}) } }; } } catch (e) { }
   return defaults();
 }
 let S = loadState();
 function secrets() { try { return JSON.parse(localStorage.getItem(LS_SECRET)) || {}; } catch (e) { return {}; } }
 function setSecret(k, v) { const s = secrets(); s[k] = v; try { localStorage.setItem(LS_SECRET, JSON.stringify(s)); } catch (e) { } }
-function save() { S.savedAt = Date.now(); try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) { } cloudQueue(); badgeTick(); widgetQueue(); }
+function save() { S.savedAt = Date.now(); stSaveSmall(); cloudQueue(); badgeTick(); widgetQueue(); }
 let wgTimer = null, wgLast = "";
 let _bt = 0;
 function badgeTick() { clearTimeout(_bt); _bt = setTimeout(() => { try { if (S.active) return; const fresh = checkBadges(); if (fresh.length) { const b = BADGES.find(x => x[0] === fresh[0]); toast(`${b[1]} Badge unlocked: ${b[2]}${fresh.length > 1 ? ` (+${fresh.length - 1})` : ""}`); if (navigator.vibrate) navigator.vibrate(30); setTimeout(rankCheck, 2500); } } catch (e) { } }, 1200); }
@@ -1194,7 +1194,7 @@ SCR.settings = () => {
   h += `<div class="sechead"><span>Backup to GitHub</span></div><div class="sec"><div class="group">
    ${row({ t: "Automatic backup", tail: `<div class="seg" style="margin:0;width:110px">${[[true, "On"], [false, "Off"]].map(([v, l]) => `<button class="${!!g.autoBackup === v ? "on" : ""}" data-a="setAuto" data-v="${v ? 1 : 0}">${l}</button>`).join("")}</div>` })}
    ${row({ t: "Back up now", s: g.lastBackup ? "Last backup " + new Date(g.lastBackup).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "No backup yet", a: "backupNow", cls: "link" })}
-   ${row({ t: "Restore from GitHub", a: "restoreNow", cls: "link" })}
+   ${row({ t: "Restore a backup", s: "Go back to one of the last 7 days", a: "restoreNow", cls: "link" })}
   </div><div class="secfoot">Saves everything to your private Gist (same Gist ID and token as the watch sync). It runs after every workout and whenever you open the app, at most every 6 hours — iPhone web apps can't run while they're closed.</div></div>`;
   h += widgetSection();
   h += `<div class="sechead"><span>Data</span></div><div class="sec"><div class="group">
@@ -1415,6 +1415,7 @@ const ago = ms => { const m = Math.round((Date.now() - ms) / 60000); return m < 
 function syncState() {
   const g = S.settings, gist = !!((g.gistId || "").trim() && (secrets().gistToken || "").trim());
   const last = Math.max(g.lastBackup || 0, g.lastExport || 0);
+  if (stBad()) return { lvl: "bad", short: "Not saved", text: "Your phone refused to save the last changes. Free up some space and back up now." };
   if (navigator.onLine === false) return { lvl: "off", short: "Offline", text: "Offline — everything is saved on this phone and backs up when you're back online." };
   if (g.backupErr && g.backupErr.at > (g.lastBackup || 0)) return { lvl: "bad", short: "Backup failed", text: `Last backup failed ${ago(g.backupErr.at)} (${g.backupErr.msg}).` };
   if (!last) return { lvl: "bad", short: "Not backed up", text: gist ? "Your Gist is set up, but nothing has been backed up yet." : "If this phone is lost or Safari data is cleared, your workout and food history is gone. Set up the GitHub backup or export a file." };
@@ -2657,7 +2658,8 @@ const A = {
       S.settings.gistId = j.id; S.settings.lastSync = 0; save(); rerender(); toast("Private Gist created ✓");
     } catch (e) { alertBox({ title: "Couldn't create the Gist", msg: esc(e.message) + ". Check that the token has the “gist” permission." }); }
   },
-  restoreNow: () => restoreGist(),
+  restoreNow: () => restoreSheet(),
+  restorePick,
   async widgetOn() {
     const tok = (secrets().gistToken || "").trim(); if (!tok) { toast("Paste your GitHub token first"); return; }
     if (!(await confirmBox("Turn on widget data?", "Coach will put today's workout progress, calories, protein and steps in an unlisted Gist. Anyone with its link can read them.", "Turn on"))) return;
@@ -2859,6 +2861,7 @@ const A = {
       "#app h " + Math.round(app.height) + " (top " + Math.round(app.top) + ")",
       "tab h " + Math.round(tb.height) + " · tab ends " + Math.round(tb.bottom),
       "GAP below tab " + Math.round(screen.height - tb.bottom),
+      "storage " + (stBad() ? "FAILED" : (stSmall ? "both" : "database only")) + " · " + r1(JSON.stringify(S).length / 1048576) + " MB" + (stBig === false ? " · database off" : ""),
       "mode " + (navigator.standalone ? "home-screen" : "browser"),
       "bg " + getComputedStyle(document.body).backgroundColor,
       "theme " + (document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "auto-dark" : "auto-light")) + " · statusbar " + (document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]') || {}).content
@@ -2920,7 +2923,7 @@ const A = {
     if (friend) alertBox({ title: "Share a copy", msg: "Send your friend that file and the app link:<br><br><b>lisda078.github.io/coach</b><br><br>They open the link, then Settings → Import backup → pick the file." }); else toast("Backup exported");
   },
   importData: () => { const inp = document.createElement("input"); inp.type = "file"; inp.accept = "application/json,.json"; inp.onchange = async () => { try { const o = JSON.parse(await inp.files[0].text()); if (!o.v) throw 0; if (!(await confirmBox("Replace all data with this backup?", "", "Replace"))) return; const d0 = defaults(); const sec = o._secrets, fpPics = o._fpPics, bodyPics = o._bodyPics; delete o._secrets; delete o._fpPics; delete o._bodyPics; S = { ...d0, ...o, settings: { ...d0.settings, ...o.settings } }; if (sec && typeof sec === "object") { try { localStorage.setItem(LS_SECRET, JSON.stringify(sec)); } catch (e) {} } await idbLoad(fpOp, fpPics); await idbLoad(photoOp, bodyPics); fpURL.clear(); addCustomToLib(); save(); rerender(); toast(sec ? "Backup restored — photos & tokens included" : "Backup restored"); } catch (e) { alertBox({ title: "That file isn't a Coach backup" }); } }; inp.click(); },
-  async resetAll() { if (await confirmBox("Delete all data?", "Workouts, food, settings — everything. This can't be undone.", "Delete everything")) { S = defaults(); save(); location.reload(); } },
+  async resetAll() { if (await confirmBox("Delete all data?", "Workouts, food, settings — everything. This can't be undone.", "Delete everything")) { S = defaults(); stBlock = false; await stOp("readwrite", s => s.clear()).catch(() => { }); stLastDay = dkey(); save(); await stFlush(); location.reload(); } },
   customSave: () => {
     const sh = topSheet(), f = sh.el; const name = $("#cxName", f).value.trim(); if (!name) { toast("Give it a name"); return; }
     const muscle = $("#cxMuscle", f).value, equipment = $("#cxEquip", f).value, kind = $("#cxKind", f).value, cues = $("#cxCues", f).value.split("\n").map(s => s.trim()).filter(Boolean);
@@ -3372,20 +3375,6 @@ async function backupGist(manual) {
   } catch (e) { S.settings.backupErr = { at: Date.now(), msg: String(e.message || e) }; save(); refreshSync(); if (manual) alertBox({ title: "Backup failed", msg: esc(e.message) + ". Check your Gist ID and token (it needs the gist permission)." }); return false; }
 }
 function autoBackup() { if (S.settings.autoBackup && Date.now() - (S.settings.lastBackup || 0) > 6 * 3600e3) backupGist(false); }
-async function restoreGist() {
-  const id = (S.settings.gistId || "").trim(), tok = (secrets().gistToken || "").trim();
-  if (!id) { toast("Add your Gist ID first"); return; }
-  try {
-    const hdr = { Accept: "application/vnd.github+json" }; if (tok) hdr.Authorization = "Bearer " + tok;
-    const r = await fetch("https://api.github.com/gists/" + encodeURIComponent(id), { headers: hdr, cache: "no-store" }); if (!r.ok) throw new Error("GitHub said " + r.status);
-    const f = (await r.json()).files["coach-backup.json"]; if (!f) throw new Error("No backup in this Gist yet");
-    const txt = f.truncated ? await (await fetch(f.raw_url)).text() : f.content; const o = JSON.parse(txt);
-    const when = o.savedAt ? new Date(o.savedAt).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "unknown date";
-    if (!(await confirmBox("Restore this backup?", `From ${esc(when)} · ${(o.workouts || []).length} workouts. It replaces what's on this phone now.`, "Restore"))) return;
-    const d0 = defaults(); const keep = S.settings; S = { ...d0, ...o, settings: { ...d0.settings, ...o.settings, gistId: keep.gistId } }; addCustomToLib(); save(); rerender(); toast("Backup restored");
-  } catch (e) { alertBox({ title: "Restore failed", msg: esc(e.message) }); }
-}
-
 /* ============ Home Screen widget ============ */
 // The widget can't read this phone's storage, so today's totals (and nothing else) go to a small Gist of their own.
 function widgetData() {
@@ -4439,7 +4428,7 @@ addEventListener("resize", setAppH);
 addEventListener("orientationchange", () => { setAppH(); [60, 200, 500].forEach(ms => setTimeout(setAppH, ms)); });
 if (window.visualViewport) visualViewport.addEventListener("resize", setAppH);
 
-boot();
+stStart(boot);
 
 // rest bar sits above the tab bar on the main screens, at the bottom inside sheets
 function syncBarPos() { document.body.classList.toggle("in-sheet", sheets.length > 0); }

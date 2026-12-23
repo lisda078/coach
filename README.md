@@ -11,3 +11,5 @@ Every release raises `APP_VERSION` in `src/app.js` (shown at the top of Summary)
 One app, many skins: features are built once in `src/app.js` and use the shared CSS variables (`--card`, `--text`, `--blue`, `--ink`…). A skin only changes variables and shapes under `:root[data-skin="…"]` in `src/skins.css` (plus one line in `SKINS` and `SKIN_DEF`), so a new feature shows up in every skin, Classic included. Never test for one skin in the code to show a feature.
 
 `src/armor.js` paints the mannequin's rank armours on the phone from the two pictures in `src/figures.js`.
+
+`src/store.js` saves the data twice on the phone (browser storage and a database), keeps the last 7 days, and restores an earlier day from the phone or from the Gist history.
