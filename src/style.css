@@ -5,6 +5,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   --fill:rgba(118,118,128,.12); --blue:#007aff; --green:#34c759; --red:#ff3b30; --orange:#ff9500;
   --pink:#ff2d55; --purple:#af52de; --teal:#30b0c7; --yellow:#ffcc00; --indigo:#5856d6;
   --bar:rgba(249,249,249,.86); --sheet:rgba(255,255,255,.95); --shadow:0 1px 0 rgba(0,0,0,.04);
+  --c1:#ff2d55; --c2:#ff9500; --c3:#5856d6; --r2:#a6ff00; --r3:#00d4ff; --l2:#86d100; --l3:#00b8e6; --water:#30b0c7;
   --r:12px; --safe-b:env(safe-area-inset-bottom,0px); --safe-t:env(safe-area-inset-top,0px);
 }
 :root[data-theme="dark"]{color-scheme:dark; --bg:#17171a; --card:#242428; --card2:#313136; --text:#fff; --sub:#8e8e93; --sep:rgba(84,84,88,.6);
@@ -475,7 +476,7 @@ ol.steps li+li{margin-top:6px}
 .feel .pill.on{color:#fff}
 .glasses{display:flex;gap:5px;margin-top:10px;flex-wrap:wrap}
 .glasses span{width:18px;height:24px;border-radius:3px 3px 6px 6px;background:var(--fill)}
-.glasses span.on{background:#30b0c7}
+.glasses span.on{background:var(--water)}
 .mbar{display:grid;grid-template-columns:84px minmax(0,1fr) 28px;align-items:center;gap:8px;font-size:14px;padding:4px 0}
 .mbar div{height:8px;background:var(--fill);border-radius:4px;overflow:hidden}
 .mbar i{display:block;height:100%;border-radius:4px}
@@ -595,7 +596,7 @@ body:not(.in-sheet) .rest{bottom:calc(66px + var(--safe-b))}
 [data-drag]{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .grip{color:var(--sub);font-size:20px;padding:0 10px 0 0;touch-action:none}
 
-.wlink{background:none;border:0;padding:0;font:inherit;font-weight:600;color:#30b0c7;display:flex;gap:8px;align-items:baseline}
+.wlink{background:none;border:0;padding:0;font:inherit;font-weight:600;color:var(--water);display:flex;gap:8px;align-items:baseline}
 .wlink span{font-weight:500;font-size:13px;color:var(--blue)}
 .wtime{width:50px;color:var(--sub);font-variant-numeric:tabular-nums;font-size:15px}
 
@@ -617,35 +618,6 @@ body:not(.in-sheet) .rest{bottom:calc(66px + var(--safe-b))}
 .mmsel{margin-top:8px;width:100%;text-align:left;display:flex;align-items:center;gap:8px}
 .mmsel svg{width:18px;height:18px;flex:0 0 auto;color:var(--sub)}
 .mmsel .grow{flex:1;min-width:0}
-
-/* ===== EasySport skin (navy + lime, bordered cards) ===== */
-:root[data-skin="easysport"]{
-  color-scheme:dark;
-  --bg:#0B0D10; --card:#15181D; --card2:#1D2128; --text:#F5F7FA; --sub:#9aa3b0;
-  --sep:#2A2F38; --ink:#0B0D10; --fill:color-mix(in srgb,var(--blue) 12%,transparent);
-  --red:#FF4655; --pink:#FF4655; --orange:#FFA33C; --teal:#7DB4FF; --purple:#C084FC; --indigo:#7DB4FF; --yellow:#E3BC4A;
-  --bar:rgba(11,13,16,.9); --sheet:rgba(21,24,29,.98); --shadow:none;
-}
-/* dark ink on filled lime accents so text stays readable */
-:root[data-skin="easysport"] .btn:not(.gray):not(.red),
-:root[data-skin="easysport"] .weekdots span.next,
-:root[data-skin="easysport"] .pill.on,
-:root[data-skin="easysport"] .chips .pill.on,
-:root[data-skin="easysport"] .fpill.on,
-:root[data-skin="easysport"] .labelbtn:not(.done),
-:root[data-skin="easysport"] .addchip{ color:var(--ink) !important; }
-:root[data-skin="easysport"] .chk{ color:#0B0D10 !important; }
-:root[data-skin="easysport"] .btn svg{ color:inherit }
-:root[data-skin="easysport"] .chk svg{ color:#0B0D10 }
-:root[data-skin="easysport"] .btn.green{ background:var(--blue) }
-/* bordered, rounded cards (the EasySport look) */
-:root[data-skin="easysport"] .sec>.group,
-:root[data-skin="easysport"] .sec>.card,
-:root[data-skin="easysport"] .card{ border:1px solid var(--sep); border-radius:16px }
-:root[data-skin="easysport"] .seg{ border:1px solid var(--sep); border-radius:12px }
-:root[data-skin="easysport"] .seg button.on{ background:var(--blue)!important; color:var(--ink)!important; box-shadow:none }
-:root[data-skin="easysport"] .tabbar{ border-top:1px solid var(--sep); background:var(--bar) }
-:root[data-skin="easysport"] .nav.scrolled{ border-bottom:1px solid var(--sep) }
 
 /* next-session card: mannequin zoomed on the muscles of that day */
 .hero{position:relative;overflow:hidden;border:1px solid var(--sep);border-radius:20px;padding:16px;background:radial-gradient(120% 90% at 100% 0,color-mix(in srgb,var(--blue) 20%,transparent),transparent 62%),var(--card)}
@@ -685,3 +657,4 @@ body:not(.in-sheet) .rest{bottom:calc(66px + var(--safe-b))}
 .rk.locked svg{opacity:.4}
 .rk b{font-size:13px;font-weight:600}
 .rk small{font-size:12px;color:var(--sub)}
+.skdot{width:26px;height:26px;border-radius:50%;flex:none;border:1px solid var(--sep)}

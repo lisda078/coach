@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = "3.10.0";
+const APP_VERSION = "3.11.0";
 /* ============ helpers ============ */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -674,9 +674,9 @@ function lineChart(pts, color, unit = "kg") {
   const d = pts.map((p, i) => `${i ? "L" : "M"}${X(i).toFixed(1)},${Y(p.y).toFixed(1)}`).join("");
   const area = d + `L${X(pts.length - 1)},${H - pb}L${X(0)},${H - pb}Z`;
   const ticks = [lo + (hi - lo) * .15, (lo + hi) / 2, hi - (hi - lo) * .15];
-  return `<svg class="chart" viewBox="0 0 ${W} ${H}"><defs><linearGradient id="g${color.slice(1)}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${color}" stop-opacity=".28"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></linearGradient></defs>
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}"><defs><linearGradient id="g${color.replace(/\W/g, "")}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${color}" stop-opacity=".28"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></linearGradient></defs>
   ${ticks.map(t => `<line x1="${pl}" x2="${W - pr}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--sep)" stroke-dasharray="3 3"/><text x="${pl - 6}" y="${Y(t) + 4}" text-anchor="end" font-size="10" fill="var(--sub)">${Math.round(t * 10) / 10}</text>`).join("")}
-  <path d="${area}" fill="url(#g${color.slice(1)})"/><path d="${d}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="${area}" fill="url(#g${color.replace(/\W/g, "")})"/><path d="${d}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
   ${pts.map((p, i) => `<circle cx="${X(i)}" cy="${Y(p.y)}" r="3" fill="var(--card)" stroke="${color}" stroke-width="2"/>`).join("")}
   <text x="${pl}" y="${H - 5}" font-size="10" fill="var(--sub)">${esc(pts[0].x)}</text><text x="${W - pr}" y="${H - 5}" font-size="10" fill="var(--sub)" text-anchor="end">${esc(pts[pts.length - 1].x)}</text></svg>`;
 }
@@ -689,9 +689,9 @@ function ring(cx, r, w, frac, color) {
 }
 function rings3(a, b, c, size = 130) {
   const cx = size / 2, w = size * .11;
-  return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">${ring(cx, cx - w / 2 - 1, w, a, "#ff2d55")}${ring(cx, cx - w * 1.6 - 1, w, b, "#a6ff00")}${ring(cx, cx - w * 2.7 - 1, w, c, "#00d4ff")}</svg>`;
+  return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">${ring(cx, cx - w / 2 - 1, w, a, "var(--c1)")}${ring(cx, cx - w * 1.6 - 1, w, b, "var(--r2)")}${ring(cx, cx - w * 2.7 - 1, w, c, "var(--r3)")}</svg>`;
 }
-function miniRing(frac, color = "#ff2d55") { return `<svg width="30" height="30" viewBox="0 0 30 30">${ring(15, 12, 5, frac, color)}</svg>`; }
+function miniRing(frac, color = "var(--c1)") { return `<svg width="30" height="30" viewBox="0 0 30 30">${ring(15, 12, 5, frac, color)}</svg>`; }
 
 /* ============ day data ============ */
 function dayFood(k) {
@@ -862,8 +862,8 @@ SCR.recap = ({ year }) => {
   </div></div>`;
   // weekday + month charts
   const bars = (vals, labels, color) => { const mx = Math.max(1, ...vals), W = 340, H = 120, bw = W / vals.length; return `<svg class="chart" viewBox="0 0 ${W} ${H}">${vals.map((v, i) => { const bh = v / mx * (H - 34); return `<rect x="${i * bw + bw * .2}" y="${H - 18 - bh}" width="${bw * .6}" height="${Math.max(bh, 1)}" rx="3" fill="${color}"/>${v ? `<text x="${i * bw + bw / 2}" y="${H - 22 - bh}" text-anchor="middle" font-size="10" fill="var(--sub)">${v}</text>` : ""}<text x="${i * bw + bw / 2}" y="${H - 4}" text-anchor="middle" font-size="10" fill="var(--sub)">${labels[i]}</text>`; }).join("")}</svg>`; };
-  h += `<div class="sechead"><span>Gym days per month</span></div><div class="sec"><div class="card">${bars(mo, MONTHS.map(m => m[0]), "#ff9500")}</div></div>`;
-  h += `<div class="sechead"><span>Gym days per weekday</span></div><div class="sec"><div class="card">${bars([1, 2, 3, 4, 5, 6, 0].map(i => wd[i]), ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"], "#5856d6")}</div></div>`;
+  h += `<div class="sechead"><span>Gym days per month</span></div><div class="sec"><div class="card">${bars(mo, MONTHS.map(m => m[0]), "var(--c2)")}</div></div>`;
+  h += `<div class="sechead"><span>Gym days per weekday</span></div><div class="sec"><div class="card">${bars([1, 2, 3, 4, 5, 6, 0].map(i => wd[i]), ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"], "var(--c3)")}</div></div>`;
   h += `<div class="sechead"><span>Most trained exercises</span></div><div class="sec"><div class="group">${topEx.map(([id, n]) => `<button class="row ind" data-a="openEx" data-id="${esc(id)}">${thumb(EX(id))}<div class="grow"><div class="t ell">${esc(EX(id).name)}</div><div class="s">${n} sessions · heaviest ${fmtKg(heaviest[id] || 0)} kg</div></div>${IC.chev}</button>`).join("")}</div></div>`;
   return h;
 };
@@ -984,7 +984,7 @@ SCR.ex = ({ id }) => {
     const pts = hist.slice(-12).map(x => ({ x: fmtDay(x.date).replace(/^\w+ /, ""), y: r1(x.e1rm) }));
     const best = hist.reduce((a, x) => x.e1rm > a.e1rm ? x : a, hist[0]);
     const heaviest = hist.reduce((a, x) => x.best > a.best ? x : a, hist[0]);
-    h += `<div class="sechead"><span>Progress · estimated 1-rep max</span></div><div class="sec"><div class="card">${lineChart(pts, "#5856d6")}</div></div>`;
+    h += `<div class="sechead"><span>Progress · estimated 1-rep max</span></div><div class="sec"><div class="card">${lineChart(pts, "var(--c3)")}</div></div>`;
     h += `<div class="sec grid2"><div class="tile"><div class="tl" style="color:var(--yellow)">${IC.trophy}Heaviest</div><div class="tv">${fmtKg(heaviest.best)}<small>kg</small></div></div><div class="tile"><div class="tl" style="color:var(--indigo)">${IC.bolt}Est. 1RM</div><div class="tv">${fmtKg(r1(best.e1rm))}<small>kg</small></div></div></div>`;
   }
   const how = e.instructions && e.instructions.length ? e.instructions : e.cues;
@@ -1037,9 +1037,9 @@ SCR.foodHome = () => {
   h += "<!--b:nudge-->"; if (foodDay === dkey()) h += mealNudge();
   h += `<!--b:day--><div class="daynav"><button data-a="foodDay" data-d="-1">${IC.prev}</button><div class="dl">${fmtDay(foodDay)}</div><button data-a="foodDay" data-d="1" ${foodDay >= addDays(dkey(), 1) ? 'style="opacity:.3;pointer-events:none"' : ""}>${IC.next}</button></div>`;
   const kcalPct = G.cheat ? 1 : t.kcal / G.kcal;
-  h += `<!--b:calories--><div class="sec" data-tour="foodring"><div class="card"><div style="display:flex;align-items:center;gap:16px"><svg width="104" height="104" viewBox="0 0 104 104">${ring(52, 44, 12, kcalPct, "#ff2d55")}<text x="52" y="50" text-anchor="middle" font-size="22" font-weight="700" fill="var(--text)">${fmtN(t.kcal)}</text><text x="52" y="67" text-anchor="middle" font-size="11" fill="var(--sub)">kcal eaten</text></svg>
+  h += `<!--b:calories--><div class="sec" data-tour="foodring"><div class="card"><div style="display:flex;align-items:center;gap:16px"><svg width="104" height="104" viewBox="0 0 104 104">${ring(52, 44, 12, kcalPct, "var(--c1)")}<text x="52" y="50" text-anchor="middle" font-size="22" font-weight="700" fill="var(--text)">${fmtN(t.kcal)}</text><text x="52" y="67" text-anchor="middle" font-size="11" fill="var(--sub)">kcal eaten</text></svg>
    ${G.cheat ? `<div style="flex:1"><div class="muted" style="font-size:13px;font-weight:600">CHEAT DAY</div><div style="font-size:30px;font-weight:700">🍕 Enjoy</div><div class="muted" style="font-size:13px">No calorie goal today · back on plan tomorrow</div></div>` : `<div style="flex:1"><div class="muted" style="font-size:13px;font-weight:600">${left >= 0 ? "LEFT TODAY" : "OVER GOAL"}</div><div style="font-size:30px;font-weight:700;color:${left >= 0 ? "var(--text)" : "var(--orange)"}">${fmtN(Math.abs(left))}<small style="font-size:15px;color:var(--sub)"> kcal</small></div><div class="muted" style="font-size:13px">Goal ${fmtN(G.kcal)} kcal${G.rest && G.drop ? ` · rest day −${G.drop}` : ""}</div></div>`}</div>
-   <div class="macro">${[["Protein", t.p, G.protein, "#ff2d55"], ["Carbs", t.c, G.carbs, "#ff9500"], ["Fat", t.f, G.fat, "#5856d6"]].map(([n, v, goal, c]) => `<div><div class="ml"><span>${n}</span><span>${Math.round(v)}/${goal} g</span></div><div class="mb"><i style="width:${Math.min(100, v / goal * 100)}%;background:${c}"></i></div></div>`).join("")}</div></div></div>`;
+   <div class="macro">${[["Protein", t.p, G.protein, "var(--c1)"], ["Carbs", t.c, G.carbs, "var(--c2)"], ["Fat", t.f, G.fat, "var(--c3)"]].map(([n, v, goal, c]) => `<div><div class="ml"><span>${n}</span><span>${Math.round(v)}/${goal} g</span></div><div class="mb"><i style="width:${Math.min(100, v / goal * 100)}%;background:${c}"></i></div></div>`).join("")}</div></div></div>`;
   h += "<!--b:water-->" + waterCard(foodDay);
   h += `<!--b:addfood--><div class="sec"><div class="group">${row({ ico: "plus", bg: "var(--red)", t: "Add food", s: "Search, scan or pick a recent food", chev: 1, a: "addFood", d: { meal: "" } })}</div></div><!--b:myfoods--><div class="sec"><div class="group">${row({ ico: "book", bg: "var(--indigo)", t: "My foods & meals", s: `${S.customFoods.length} food${S.customFoods.length === 1 ? "" : "s"} · ${(S.savedMeals || []).length} meal${(S.savedMeals || []).length === 1 ? "" : "s"}`, a: "openMyFoods", chev: 1 })}</div></div>`;
   h += `<!--b:shop--><div class="sec"><div class="group">${row({ ico: "list", bg: "var(--green)", t: "Shopping list", s: (() => { const n = shopItems().length; return n ? `${n} item${n > 1 ? "s" : ""} for this week` : "Build it from your saved meals"; })(), chev: 1, a: "openShop" })}</div></div>`;
@@ -1079,9 +1079,9 @@ SCR.sumHome = () => {
   h += `<!--b:week--><div class="weekstrip daystrip" data-tour="week">${stripDays.map(k => { const dd = dayFood(k), dt = parseKey(k); return `<button class="${k === sumDay ? "on" : ""}${dt.getDay() === 1 ? " mon" : ""}" data-a="sumDay" data-k="${k}"><span class="wd">${"SMTWTFS"[dt.getDay()]}</span>${miniRing(dd.kcal / g.kcalGoal)}<span style="font-size:11px;color:var(--sub)">${dt.getDate() === 1 ? MONTHS[dt.getMonth()] : dt.getDate()}</span></button>`; }).join("")}</div>`;
   const GD = goalsFor(sumDay);
   h += `<!--b:rings--><div class="sec" data-tour="rings"><div class="card" style="padding:0"><div class="ringbox">${rings3(d.food.kcal / GD.kcal, d.active / g.activeGoal, (d.steps || 0) / g.stepGoal)}
-   <div class="ringlegend"><div><div class="rl1" style="color:#ff2d55">Eaten</div><div class="rl2">${fmtN(d.food.kcal)}<small>/${fmtN(GD.kcal)} kcal</small></div></div>
-   <div><div class="rl1" style="color:#86d100">Active burn</div><div class="rl2">${fmtN(d.active)}<small>/${fmtN(g.activeGoal)} kcal</small></div></div>
-   <div><div class="rl1" style="color:#00b8e6">Steps</div><div class="rl2">${d.steps == null ? "–" : fmtN(d.steps)}<small>/${fmtN(g.stepGoal)}</small></div></div></div></div></div></div>`;
+   <div class="ringlegend"><div><div class="rl1" style="color:var(--c1)">Eaten</div><div class="rl2">${fmtN(d.food.kcal)}<small>/${fmtN(GD.kcal)} kcal</small></div></div>
+   <div><div class="rl1" style="color:var(--l2)">Active burn</div><div class="rl2">${fmtN(d.active)}<small>/${fmtN(g.activeGoal)} kcal</small></div></div>
+   <div><div class="rl1" style="color:var(--l3)">Steps</div><div class="rl2">${d.steps == null ? "–" : fmtN(d.steps)}<small>/${fmtN(g.stepGoal)}</small></div></div></div></div></div></div>`;
   h += "<!--b:report-->" + reportCard();
   const v = verdict(d);
   h += "<!--b:verdict-->"; if (v) h += `<div class="sec"><div class="coach ${v.cls}"><span class="cicon">${IC.spark}</span><div class="cbody"><b>${esc(v.t)}</b><br>${esc(v.m)}</div></div></div>`;
@@ -1091,9 +1091,9 @@ SCR.sumHome = () => {
    <!--t:burned--><div class="tile" data-a="burnedInfo" style="cursor:pointer"><div class="tl" style="color:var(--orange)">${IC.flame}Burned</div><div><div class="tv">${fmtN(d.burned)}<small>kcal</small></div><div class="ts">${fmtN(d.resting)} resting + ${fmtN(d.active)} active${d.watch ? "" : " (est.)"}</div></div></div>
    <!--t:balance--><div class="tile"><div class="tl" style="color:${v ? (v.cls === "green" ? "var(--green)" : "var(--orange)") : "var(--sub)"}">${IC.scale}Balance</div><div><div class="tv">${d.logged ? (bal > 0 ? "+" : "") + fmtN(bal) : "–"}<small>kcal</small></div><div class="ts">${d.logged ? (bal >= 0 ? "surplus" : "deficit") : "no food logged"}</div></div></div>
    <!--t:steps--><div class="tile"><div class="tl" style="color:var(--teal)">${IC.walk}Steps</div><div><div class="tv">${d.steps == null ? "–" : fmtN(d.steps)}</div><div class="ts">${d.steps == null ? "no watch data yet" : Math.round(d.steps / g.stepGoal * 100) + "% of goal"}</div></div></div>
-   <!--t:sleep--><div class="tile" data-a="sleepInfo" style="cursor:pointer"><div class="tl" style="color:#5e5ce6">🌙 Sleep</div><div><div class="tv">${d.h && d.h.sleep != null ? `${Math.floor(d.h.sleep)}<small>h</small> ${Math.round((d.h.sleep % 1) * 60)}<small>min</small>` : "–"}</div><div class="ts">${d.h && d.h.sleep != null ? (d.h.deep != null || d.h.rem != null ? `deep ${fmtHm(d.h.deep)} · REM ${fmtHm(d.h.rem)}` : sleepWord(d.h.sleep)) : "no sleep data yet"}</div></div></div>
+   <!--t:sleep--><div class="tile" data-a="sleepInfo" style="cursor:pointer"><div class="tl" style="color:var(--indigo)">🌙 Sleep</div><div><div class="tv">${d.h && d.h.sleep != null ? `${Math.floor(d.h.sleep)}<small>h</small> ${Math.round((d.h.sleep % 1) * 60)}<small>min</small>` : "–"}</div><div class="ts">${d.h && d.h.sleep != null ? (d.h.deep != null || d.h.rem != null ? `deep ${fmtHm(d.h.deep)} · REM ${fmtHm(d.h.rem)}` : sleepWord(d.h.sleep)) : "no sleep data yet"}</div></div></div>
    <!--t:training--><div class="tile"><div class="tl" style="color:var(--blue)">${IC.dumbbell.replace('viewBox="0 0 28 26"', 'viewBox="0 0 28 26" width="16" height="16"')}Training</div><div><div class="tv">${Math.round(d.trainMin)}<small>min</small></div><div class="ts">${d.ws.length ? `${d.ws.length} workout · ~${d.trainKcal} kcal` : "rest day"}</div></div></div>
-   <!--t:water--><div class="tile"><div class="tl" style="color:#30b0c7">💧 Water</div><div><div class="tv">${r1(waterTotal(sumDay) / 1000)}<small>/${r1((g.waterGoal || 2500) / 1000)} L</small></div><div class="ts">${((S.water || {})[sumDay] || 0) >= (g.waterGoal || 2500) ? "goal reached ✓" : "log it on the Food tab"}</div></div></div>
+   <!--t:water--><div class="tile"><div class="tl" style="color:var(--water)">💧 Water</div><div><div class="tv">${r1(waterTotal(sumDay) / 1000)}<small>/${r1((g.waterGoal || 2500) / 1000)} L</small></div><div class="ts">${((S.water || {})[sumDay] || 0) >= (g.waterGoal || 2500) ? "goal reached ✓" : "log it on the Food tab"}</div></div></div>
    <!--t:weight--><div class="tile"><div class="tl" style="color:var(--green)">${IC.scale}Weight</div><div><div class="tv">${(() => { const b = Object.entries(S.body).sort().pop(); return b ? fmtKg(b[1]) : "–"; })()}<small>kg</small></div><div class="ts">${Object.keys(S.body).length ? "latest entry" : "tap Log weight below"}</div></div></div>
    <!--t:protein--><div class="tile"><div class="tl" style="color:var(--purple)">${IC.bolt}Protein</div><div><div class="tv">${Math.round(d.food.p)}<small>/${GD.protein} g</small></div><div class="ts">${d.food.p >= g.proteinGoal ? "goal reached ✓" : Math.round(g.proteinGoal - d.food.p) + " g to go"}</div></div></div><!--t:_end--></div>`, "t");
   // week chart
@@ -1128,16 +1128,16 @@ function weekChart(days) {
   const mx = Math.max(S.settings.kcalGoal, ...days.map(d => Math.max(d.food.kcal, d.logged || d.watch ? d.burned : 0))) * 1.1;
   const bw = (W - pl - pr) / 7, Y = v => pt + (1 - v / mx) * (H - pt - pb);
   let s = `<svg class="chart" viewBox="0 0 ${W} ${H}">`;
-  s += `<line x1="${pl}" x2="${W - pr}" y1="${Y(S.settings.kcalGoal)}" y2="${Y(S.settings.kcalGoal)}" stroke="#ff2d55" stroke-opacity=".5" stroke-dasharray="4 4"/>`;
+  s += `<line x1="${pl}" x2="${W - pr}" y1="${Y(S.settings.kcalGoal)}" y2="${Y(S.settings.kcalGoal)}" stroke="var(--c1)" stroke-opacity=".5" stroke-dasharray="4 4"/>`;
   days.forEach((d, i) => {
     const x = pl + i * bw, w = bw * .3, today = d.k === dkey();
-    if (d.logged) s += `<rect x="${x + bw * .17}" y="${Y(d.food.kcal)}" width="${w}" height="${H - pb - Y(d.food.kcal)}" rx="3" fill="#ff2d55"/>`;
-    if (d.logged || d.watch || d.ws.length) s += `<rect x="${x + bw * .53}" y="${Y(d.burned)}" width="${w}" height="${H - pb - Y(d.burned)}" rx="3" fill="#ff9500"/>`;
+    if (d.logged) s += `<rect x="${x + bw * .17}" y="${Y(d.food.kcal)}" width="${w}" height="${H - pb - Y(d.food.kcal)}" rx="3" fill="var(--c1)"/>`;
+    if (d.logged || d.watch || d.ws.length) s += `<rect x="${x + bw * .53}" y="${Y(d.burned)}" width="${w}" height="${H - pb - Y(d.burned)}" rx="3" fill="var(--c2)"/>`;
     const v = verdict(d);
-    if (v) s += `<circle cx="${x + bw / 2}" cy="${H - pb + 6}" r="2.5" fill="${v.cls === "green" ? "#34c759" : "#ff9500"}"/>`;
+    if (v) s += `<circle cx="${x + bw / 2}" cy="${H - pb + 6}" r="2.5" fill="${v.cls === "green" ? "var(--green)" : "var(--c2)"}"/>`;
     s += `<text x="${x + bw / 2}" y="${H - 4}" text-anchor="middle" font-size="11" font-weight="${today ? 700 : 500}" fill="${today ? "var(--blue)" : "var(--sub)"}">${DAYS[parseKey(d.k).getDay()]}</text>`;
   });
-  return s + `</svg><div class="legend"><span><i style="background:#ff2d55"></i>Eaten</span><span><i style="background:#ff9500"></i>Burned</span><span><i style="background:#34c759;border-radius:50%"></i>On target</span><span style="color:#ff2d55">- - goal</span></div>`;
+  return s + `</svg><div class="legend"><span><i style="background:var(--c1)"></i>Eaten</span><span><i style="background:var(--c2)"></i>Burned</span><span><i style="background:var(--green);border-radius:50%"></i>On target</span><span style="color:var(--c1)">- - goal</span></div>`;
 }
 
 /* ---- Settings ---- */
@@ -1146,9 +1146,9 @@ SCR.settings = () => {
   const inp = (k, v, mode = "decimal", unit = "") => `<input class="inl" data-c="setting" data-k="${k}" inputmode="${mode}" value="${esc(v)}">${unit ? `<span class="v" style="margin-left:-6px">${unit}</span>` : ""}`;
   let h = nav("Settings", { back: tab === "sum" ? tabName("sum") : "Back" }) + `<div class="large">Settings</div>`;
   const th = g.theme || "auto", np = canNotify() ? Notification.permission : "unsupported";
-  h += `<div class="sechead"><span>Appearance</span></div><div class="seg">${[["auto", "Automatic"], ["light", "Light"], ["dark", "Dark"]].map(([k, l]) => `<button class="${th === k ? "on" : ""}" data-a="setTheme" data-k="${k}">${l}</button>`).join("")}</div>
+  h += `${skinDef() ? "" : `<div class="sechead"><span>Appearance</span></div><div class="seg">${[["auto", "Automatic"], ["light", "Light"], ["dark", "Dark"]].map(([k, l]) => `<button class="${th === k ? "on" : ""}" data-a="setTheme" data-k="${k}">${l}</button>`).join("")}</div>`}
    ${colourSection(g)}
-   <div class="sechead"><span>Skin</span></div><div class="sec"><div class="group">${row({ t: "App skin", s: (SKINS.find(x => x[0] === (g.skin || "classic")) || SKINS[0])[1], a: "skinSheet", chev: true })}</div><div class="secfoot">Switch the whole look \u2014 your workouts, food and settings stay the same.</div></div>`;
+   <div class="sechead"><span>Skin</span></div><div class="sec"><div class="group">${row({ t: "App skin", s: (SKINS.find(x => x[0] === skinId()) || SKINS[0])[1], a: "skinSheet", chev: true })}</div><div class="secfoot">Switch the whole look \u2014 your workouts, food and settings stay the same.</div></div>`;
   { const ord = tabOrder(), vis = ord.filter(tabShown).length;
     h += `<div class="sechead"><span>Tab bar</span></div><div class="sec"><div class="group">${ord.map((k, i) => `<div class="row ${tabShown(k) ? "" : "dimrow"}" data-drag="tab" data-di="${i}"><span class="grip" data-grip>≡</span><div class="grow"><input class="inl" style="text-align:left;width:100%;color:var(--text)" data-c="tabName" data-k="${k}" value="${esc(tabName(k))}" placeholder="${esc(TABS.find(x => x[0] === k)[1])}" maxlength="14"></div>${sw(tabShown(k), "tabToggle", { k }, tabShown(k) && vis <= 1)}</div>`).join("")}</div><div class="secfoot">Tap a name to rename it, hold ≡ and drag to reorder. At least one tab stays on. If you hide Summary, Settings moves to a ⚙︎ button at the top of your first tab.</div></div>`; }
   h += `<div class="sechead"><span>Rest timer</span></div><div class="sec"><div class="group">${row({ t: "Adapt rest to effort", s: "+30 s after a failure set or 0 reps left, −15 s with 3+ left", tail: `<button class="switch ${g.smartRest !== false ? "on" : ""}" data-a="toggleSmartRest"><i></i></button>` })}${row({ t: "Apply recommended rest times", s: "3:00 heavy · 2:00 compound · 1:15 isolation · 1:00 core", a: "reapplyRest", cls: "link" })}</div><div class="secfoot">Drop sets start straight away with no rest. You can still change any exercise's rest in its template.</div></div>`;
@@ -1328,49 +1328,50 @@ function applyTabs() {
 const gearBtn = () => tabShown("sum") ? "" : syncBtn() + `<button class="navbtn" data-a="openSettings" aria-label="Settings">${IC.gear}</button>`;
 
 /* ---- Appearance: light / dark / auto + accent colour ---- */
-const SKINS = [["classic", "Classic", "The original iOS look"], ["easysport", "EasySport", "Navy, bordered cards, your colour"]];
+const SKINS = [["classic", "Classic", "The original iOS look"], ["easysport", "EasySport", "Navy, bordered cards"], ["carbon", "Carbon", "Black carbon, racing style"], ["glass", "Glass", "See-through cards"], ["stealth", "Stealth", "Pure black and white"], ["retro", "Retro LCD", "Old calculator screen"], ["track", "Track", "Light and sporty"], ["neon", "Neon", "Dark with a glow"]];
+// a skin is only this line plus its block in skins.css: its own accent, whether it is dark, and the page colour
+const SKIN_DEF = { easysport: { accent: "#C4F042", dark: 1, bg: "#0B0D10" }, carbon: { accent: "#ff6a1a", dark: 1, bg: "#0b0c0e" }, glass: { accent: "#7cc7ff", dark: 1, bg: "#164a63" }, stealth: { accent: "#ffffff", dark: 1, bg: "#000000" }, retro: { accent: "#1c2a12", dark: 0, bg: "#a9b68a" }, track: { accent: "#e2391b", ink: "#fff", dark: 0, bg: "#f1f3f5" }, neon: { accent: "#ff3df0", dark: 1, bg: "#0a0618" } };
+const skinId = () => SKIN_DEF[S.settings.skin] ? S.settings.skin : "classic", skinDef = () => SKIN_DEF[S.settings.skin];
 const ACCENTS = [["blue", "#007aff", "#0a84ff"], ["indigo", "#5856d6", "#5e5ce6"], ["purple", "#af52de", "#bf5af2"], ["pink", "#ff2d55", "#ff375f"], ["red", "#ff3b30", "#ff453a"], ["orange", "#ff9500", "#ff9f0a"], ["green", "#28a745", "#30d158"], ["teal", "#30b0c7", "#40c8e0"], ["graphite", "#636366", "#8e8e93"], ["sky", "#32ade6", "#64d2ff"], ["navy", "#1c4fd8", "#4d7cff"], ["mint", "#00c7be", "#63e6e2"], ["lime", "#65b20a", "#8fd629"], ["forest", "#1f7a4d", "#34a86b"], ["yellow", "#d4a300", "#ffd60a"], ["gold", "#b8860b", "#e0b040"], ["coral", "#ff6f61", "#ff8a7a"], ["rose", "#e0457b", "#ff6b9a"], ["magenta", "#d02cc6", "#e95de0"], ["lavender", "#8e7cc3", "#b4a4ef"], ["brown", "#a2845e", "#ac8e68"]];
-// EasySport keeps its own colours (its lime until you pick another), so switching skins never mixes them up
-const ES_LIME = ["easysport", "#C4F042", "#C4F042"], isES = () => S.settings.skin === "easysport";
-const colCfg = () => isES() ? (S.settings.esColor = S.settings.esColor || {}) : S.settings;
-const accents = () => isES() ? [ES_LIME, ...ACCENTS.filter(x => x[0] !== "lime")] : ACCENTS;
+// every skin keeps its own colours (its default until you pick another), so switching never mixes them up
+(() => { const g = S.settings; if (g.esColor) { const fix = k => k === "easysport" ? "default" : k, c = g.esColor; c.accent = fix(c.accent); Object.keys(c.tabAccent || {}).forEach(k => c.tabAccent[k] = fix(c.tabAccent[k])); (g.skinColor = g.skinColor || {}).easysport = c; delete g.esColor; } })();
+const colCfg = () => { const g = S.settings; if (!skinDef()) return g; const all = g.skinColor = g.skinColor || {}; return all[skinId()] = all[skinId()] || {}; };
+const accents = () => { const d = skinDef(); return d ? [["default", d.accent, d.accent], ...ACCENTS] : ACCENTS; };
 const accentOf = k => accents().find(x => x[0] === k) || accents()[0];
-const accentName = k => { k = accentOf(k)[0]; return k === "easysport" ? "Default" : cap(k); };
+const accentName = k => { k = accentOf(k)[0]; return cap(k); };
 const tabAccent = t => { const c = colCfg(); return accentOf((c.colorMode === "page" && (c.tabAccent || {})[t]) || c.accent); };
 // dark or white text on a colour, whichever reads better
 const inkOn = hex => { const [R, G, B] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4), L = .2126 * R + .7152 * G + .0722 * B; return (L + .05) / .0537 >= 1.05 / (L + .05) ? "#0B0D10" : "#fff"; };
-const accentPal = (cur, act, t) => { const dk = isES() || isDark(), k = accentOf(cur)[0]; return `<div class="accents sm">${accents().map(([a, l, d]) => `<button class="${k === a ? "on" : ""}" style="background:${dk ? d : l}" data-a="${act}" ${t ? `data-t="${t}"` : ""} data-k="${a}" aria-label="${accentName(a)}"></button>`).join("")}</div>`; };
+const accentPal = (cur, act, t) => { const dk = isDark(), k = accentOf(cur)[0]; return `<div class="accents sm">${accents().map(([a, l, d]) => `<button class="${k === a ? "on" : ""}" style="background:${dk ? d : l}" data-a="${act}" ${t ? `data-t="${t}"` : ""} data-k="${a}" aria-label="${accentName(a)}"></button>`).join("")}</div>`; };
 function skinSheet() {
   const sh = openSheet(() => {
-    const cur = S.settings.skin || "classic", hidden = S.settings.skinsHidden || [];
+    const cur = skinId(), hidden = S.settings.skinsHidden || [];
     const list = SKINS.filter(x => !hidden.includes(x[0]));
     return `<div class="grab"></div><div class="sheethead"><button class="navbtn bold" data-a="closeSheet">Done</button><div class="ttl">Skins</div><span style="width:60px"></span></div>
     <div class="muted" style="font-size:15px;margin:0 16px 12px">Switch the whole look. Your workouts, food and settings stay exactly the same.</div>
-    <div class="sec"><div class="group">${list.map(([id, name, desc]) => `<div class="row"><button class="grow" data-a="pickSkin" data-k="${id}" style="display:flex;align-items:center;gap:11px;text-align:left;min-width:0"><span class="chk" style="flex:none;${cur === id ? "background:var(--blue);color:#fff" : "opacity:0"}">${IC.check}</span><div class="grow"><div class="t">${esc(name)}</div><div class="s">${esc(desc)}${id === "classic" ? " \u00b7 your original" : ""}</div></div></button>${id !== "classic" && id !== cur ? `<button data-a="delSkin" data-k="${id}" aria-label="Delete ${esc(name)}" style="background:none;border:0;color:var(--sub);padding:8px;flex:none">${IC.trash}</button>` : ""}</div>${id === "easysport" && id === cur ? accentPal(tabAccent(tab)[0], "skinColor") : ""}`).join("")}</div><div class="secfoot">Tap to switch. Classic and the skin in use can't be deleted.</div></div>`;
+    <div class="sec"><div class="group">${list.map(([id, name, desc]) => `<div class="row"><button class="grow" data-a="pickSkin" data-k="${id}" style="display:flex;align-items:center;gap:11px;text-align:left;min-width:0"><span class="chk" style="flex:none;${cur === id ? "background:var(--blue);color:var(--ink,#fff)" : "opacity:0"}">${IC.check}</span><div class="grow"><div class="t">${esc(name)}</div><div class="s">${esc(desc)}${id === "classic" ? " \u00b7 your original" : ""}</div></div><span class="skdot" style="background:linear-gradient(135deg,${SKIN_DEF[id] ? `${SKIN_DEF[id].bg} 50%,${SKIN_DEF[id].accent} 50%` : "#f2f2f7 50%,#007aff 50%"})"></span></button>${id !== "classic" && id !== cur ? `<button data-a="delSkin" data-k="${id}" aria-label="Delete ${esc(name)}" style="background:none;border:0;color:var(--sub);padding:8px;flex:none">${IC.trash}</button>` : ""}</div>${id === cur ? accentPal(tabAccent(tab)[0], "skinColor") : ""}`).join("")}</div><div class="secfoot">Tap to switch. Classic and the skin in use can't be deleted.</div></div>`;
   });
   return sh;
 }
-function isDark() { const m = S.settings.theme || "auto"; return m === "dark" || (m === "auto" && window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches); }
+function isDark() { const sk = skinDef(); if (sk) return !!sk.dark; const m = S.settings.theme || "auto"; return m === "dark" || (m === "auto" && window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches); }
 function applyTheme() {
   const root = document.documentElement, m = S.settings.theme || "auto";
   if (m === "auto") root.removeAttribute("data-theme"); else root.setAttribute("data-theme", m);
-  const ac = tabAccent(tab), dark = isDark();
-  if (ac[0] === "blue") root.style.removeProperty("--blue"); else root.style.setProperty("--blue", dark ? ac[2] : ac[1]);
-  const skin = S.settings.skin || "classic";
-  if (skin === "classic") root.removeAttribute("data-skin"); else root.setAttribute("data-skin", skin);
-  if (skin === "easysport") { root.style.setProperty("--blue", ac[2]); root.style.setProperty("--ink", inkOn(ac[2])); root.style.setProperty("--green", ac[0] === "easysport" ? ac[2] : "#30d158"); } else ["--green", "--ink"].forEach(v => root.style.removeProperty(v));
+  const ac = tabAccent(tab), dark = isDark(), sk = skinDef(), col = dark ? ac[2] : ac[1], put = (k, v) => v ? root.style.setProperty(k, v) : root.style.removeProperty(k);
+  put("--blue", ac[0] === "blue" && !sk ? "" : col); put("--ink", sk ? (ac[0] === "default" && sk.ink) || inkOn(col) : ""); put("--green", skinId() === "easysport" && ac[0] === "default" ? col : "");
+  if (sk) root.setAttribute("data-skin", skinId()); else root.removeAttribute("data-skin");
   $$('meta[name="theme-color"]').forEach(x => x.remove());
-  const mt = document.createElement("meta"); mt.name = "theme-color"; mt.content = skin === "easysport" ? "#0B0D10" : (dark ? "#17171a" : "#f2f2f7"); document.head.appendChild(mt);
+  const mt = document.createElement("meta"); mt.name = "theme-color"; mt.content = sk ? sk.bg : (dark ? "#17171a" : "#f2f2f7"); document.head.appendChild(mt);
 }
 
 let colOpen = "";
 function colourSection(g) {
-  const c = colCfg(), mode = c.colorMode === "page" ? "page" : "one", dk = isES() || isDark();
+  const c = colCfg(), mode = c.colorMode === "page" ? "page" : "one", dk = isDark();
   const line = (key, label, cur, act, t) => `<div class="pagecol"><button class="row colrow" data-a="colOpen" data-k="${key}"><div class="grow"><div class="t">${esc(label)}</div></div><span class="v">${accentName(cur)}</span><span class="dot1" style="background:${accentOf(cur)[dk ? 2 : 1]}"></span><span class="cv ${colOpen === key ? "open" : ""}">${IC.chev}</span></button>${colOpen === key ? accentPal(cur, act, t) : ""}</div>`;
   let h = `<div class="sechead"><span>Colour</span></div><div class="seg seg2"><button class="${mode === "one" ? "on" : ""}" data-a="colMode" data-k="one">One for all</button><button class="${mode === "page" ? "on" : ""}" data-a="colMode" data-k="page">Per page</button></div><div class="sec"><div class="group">`;
   if (mode === "one") h += line("all", "All pages", c.accent, "setAccent");
   else h += tabOrder().map(k => line("t-" + k, tabName(k), (c.tabAccent || {})[k] || c.accent, "setTabAccent", k)).join("");
-  return h + `</div><div class="secfoot">Tap to change. Automatic follows your iPhone's light/dark setting.</div></div>`;
+  return h + `</div><div class="secfoot">Tap to change.${skinDef() ? "" : " Automatic follows your iPhone's light/dark setting."}</div></div>`;
 }
 /* ---- Calendar reminders (.ics) — the only way to get lock-screen alerts without a server ---- */
 function planICS() {
