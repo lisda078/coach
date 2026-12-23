@@ -806,10 +806,83 @@ body:not(.in-sheet) .rest{bottom:calc(66px + var(--safe-b))}
 :root[data-skin="neon"] :is(.coach,.scanbtn){background:linear-gradient(90deg,#7a1fd1,#1667c9);border-radius:14px}
 :root[data-skin="retro"] .ffig svg{filter:grayscale(1) sepia(1) hue-rotate(35deg) saturate(1.1) contrast(1.2)}
 :root[data-skin="track"] .hero .hfig .arm6 .m{fill:#fff;opacity:.78}
+
+/* ================= MOTION (see motion.js) ================= */
+@keyframes breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.014,1.009)}}
+@keyframes sheen{0%,62%{transform:translateX(0)}88%,100%{transform:translateX(780px)}}
+@keyframes glow{0%,100%{opacity:.06}50%{opacity:.5}}
+@keyframes twinkle{0%,100%{opacity:0}50%{opacity:1}}
+.alive{animation:breathe 4.4s ease-in-out infinite;transform-origin:50% 100%}
+.sheenbox{pointer-events:none}
+.sheen{animation:sheen 7s ease-in-out infinite}
+.hfig svg .visorglow,.visorglow{animation:glow 3.4s ease-in-out infinite;mix-blend-mode:screen!important;stroke:none!important}
+.star{fill:#fff;animation:twinkle 3s ease-in-out infinite}
+.hfig,.rkfig{perspective:700px}
+
+.burst{position:fixed;z-index:96;pointer-events:none}
+.burst i{position:absolute;width:9px;height:9px;margin:-4px;border-radius:50%;background:#ffc93c}
+.burst i:nth-child(3n){background:#fff1b8}.burst i:nth-child(4n){background:#ff9f1a}
+.kgfly{position:fixed;z-index:96;pointer-events:none;display:flex;align-items:baseline;white-space:pre;padding:6px 13px;border-radius:17px;background:var(--green);color:var(--ok,#fff);font-weight:700;font-size:16px;font-variant-numeric:tabular-nums;box-shadow:0 6px 20px rgba(0,0,0,.28);opacity:0}
+.kgfly.rec{background:#ffc93c;color:#2a1a00}.kgfly b{margin-right:8px}
+
+.rring{position:relative;width:260px;height:260px;display:grid;place-items:center;flex:none}
+.rring svg{position:absolute;inset:0;width:100%;height:100%}
+.rring circle{fill:none;stroke-width:12}
+.rring .bg{stroke:var(--fill)}
+.rring .fg{stroke:var(--blue);stroke-linecap:round;transition:stroke-dashoffset 1s linear}
+.rring .frest{font-size:68px}
+@keyframes hot{0%,100%{transform:scale(1)}30%{transform:scale(1.05)}}
+.rring.hot{animation:hot 1s ease-out infinite}.rring.hot .fg{stroke:var(--orange)}
+.rest.hot .rt{animation:hot 1s ease-out infinite;transform-origin:0 50%;color:var(--orange)}
+@media (max-height:740px){.rring{width:190px;height:190px}.rring .frest{font-size:52px}}
+
+.tiredrow{display:flex;justify-content:center;gap:18px;padding:4px 0 12px}
+.tiredrow svg{height:190px;width:98px}
+@keyframes tired{0%,100%{opacity:calc(var(--t)*.55)}50%{opacity:var(--t)}}
+.tired{fill:#ff7a2e;opacity:var(--t);animation:tired 3s ease-in-out infinite}
+
+@keyframes plate{0%{opacity:0;transform:translateY(-26px)}60%{opacity:1}100%{opacity:1;transform:none}}
+@keyframes spark{0%,45%{opacity:0}60%{opacity:.95}100%{opacity:0}}
+@keyframes show{from{opacity:0}to{opacity:1}}
+@keyframes popname{0%{opacity:0;transform:scale(.7)}60%{opacity:1;transform:scale(1.12)}100%{opacity:1;transform:none}}
+.rkshow{height:min(56vh,460px);width:min(80vw,330px)}
+.plate{animation:plate .42s cubic-bezier(.2,.9,.3,1) both}
+.spark{fill:#fff;animation:spark .62s ease-out both}
+.whole{animation:show .5s ease-out both}
+.rkpop{font-size:24px;animation:popname .5s ease-out both}
+
+.fin{position:fixed;inset:0;z-index:80;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:8px;padding:calc(18px + var(--safe-t)) 20px calc(14px + var(--safe-b));animation:fade .25s}
+.fin.out{animation:fadeout .26s forwards}
+.fintop{text-align:center}.fin .hname{margin:6px 0 0;font-size:30px}
+.fin .finfig{position:relative;right:auto;top:auto;bottom:auto;width:100%;flex:1;min-height:0;padding:0;display:flex;justify-content:center;background:radial-gradient(closest-side,color-mix(in srgb,var(--blue) 20%,transparent),transparent);-webkit-mask-image:none;mask-image:none}
+.fin .finfig svg{position:relative;inset:auto;height:100%;width:50%}
+.finstats{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 26px;min-height:62px}
+.finstats div{text-align:center}.finstats b{display:block;font-size:30px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}.finstats span{font-size:14px;color:var(--sub)}
+.finbtns{width:100%;max-width:360px}
+@keyframes lit{0%{opacity:0;filter:brightness(2.4)}100%{filter:none}}
+.fin.mv .lit{animation:lit .5s ease-out backwards}
+@keyframes rise{from{opacity:0;transform:translateY(22px)}}
+.fin.mv .finstats div,.fin.mv .finbtns{animation:rise .5s cubic-bezier(.2,.9,.3,1) backwards}
+
+/* moving backgrounds */
+:root:is([data-skin="glass"],[data-skin="neon"],[data-skin="carbon"]) #app::before{content:"";position:absolute;z-index:-1;pointer-events:none}
+:root[data-skin="glass"] body{background:#1d5a6c}
+:root[data-skin="glass"] #app::before{inset:0 -30%;background:linear-gradient(#1d5a6c 0,#1d5a6c 8px,transparent 190px),radial-gradient(56% 50% at 24% 0,#1c7f82,transparent),radial-gradient(56% 60% at 81% 30%,#2b57a8,transparent),radial-gradient(56% 60% at 19% 90%,#0e6b63,transparent),#0f2b44;animation:drift 46s ease-in-out infinite}
+@keyframes drift{0%,100%{transform:translateX(-14%)}50%{transform:translateX(14%)}}
+:root:is([data-skin="neon"],[data-skin="carbon"]) .view:not(.swiping){background:transparent}
+:root[data-skin="neon"] #app::before{inset:-34px 0 0;background:linear-gradient(rgba(41,231,255,.08) 1px,transparent 1px) 0 0/100% 34px,linear-gradient(90deg,rgba(41,231,255,.08) 1px,transparent 1px) 0 0/34px 100%,#0a0618;animation:grid 5s linear infinite}
+@keyframes grid{to{transform:translateY(34px)}}
+:root[data-skin="carbon"] #app::before{inset:0;background:linear-gradient(#0b0c0e 0,transparent 60px),repeating-linear-gradient(45deg,#0e0f12 0 3px,#090a0c 3px 6px)}
+:root[data-skin="carbon"] #app::after{content:"";position:absolute;z-index:-1;top:60px;bottom:0;left:-60%;width:50%;pointer-events:none;background:linear-gradient(100deg,transparent,color-mix(in srgb,var(--blue) 13%,transparent),transparent);transform:translateX(0);animation:streak 11s ease-in-out infinite}
+@keyframes streak{0%,55%{transform:translateX(0)}85%,100%{transform:translateX(460%)}}
+
+/* off: Settings → Animations, or Reduce Motion on the iPhone */
+:root.still *,:root.still *::before,:root.still *::after{animation-duration:.01s!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:.01s!important}
+:root.still #app::before{animation:none!important;transform:none}:root.still #app::after{display:none}
 </style></head><body>
 <div id="app"><div class="views"><div class="view" id="v-gym"></div><div class="view hidden" id="v-food"></div><div class="view hidden" id="v-sum"></div></div>
 <nav class="tabbar"><button class="on" data-t="gym"><svg viewBox="0 0 28 26" fill="currentColor"><rect x="1" y="9" width="3" height="8" rx="1.2"/><rect x="4.5" y="5.5" width="4" height="15" rx="1.6"/><rect x="8.5" y="11.5" width="11" height="3" rx="1"/><rect x="19.5" y="5.5" width="4" height="15" rx="1.6"/><rect x="24" y="9" width="3" height="8" rx="1.2"/></svg>Gym</button><button data-t="food"><svg viewBox="0 0 28 26" fill="currentColor"><path d="M8 2c.6 0 1 .4 1 1v6c0 .6.4 1 1 1V3c0-.6.4-1 1-1s1 .4 1 1v7c.6 0 1-.4 1-1V3c0-.6.4-1 1-1s1 .4 1 1v6.5c0 2-1.4 3.6-3.3 4l.3 9.5c0 .9-.7 1.5-1.5 1.5S9.5 24 9.5 23.1l.3-9.6C8 13 6.8 11.4 6.8 9.5V3c0-.6.6-1 1.2-1z"/><path d="M20.5 2C22.6 2 24 5.4 24 9.4c0 2.4-1 4-2.3 4.7l.3 9c0 .9-.7 1.5-1.5 1.5s-1.5-.6-1.5-1.5L19.3 2.8c0-.5.6-.8 1.2-.8z"/></svg>Food</button><button data-t="sum"><svg viewBox="0 0 28 26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="14" cy="13" r="10.5"/><circle cx="14" cy="13" r="6.2"/><circle cx="14" cy="13" r="2" fill="currentColor"/></svg>Summary</button></nav></div>
-<script>const BUILD = "1798032811";
+<script>const BUILD = "1798037096";
 // Built-in exercise library (works offline). The full 800+ library with photos loads on top when online.
 // [name, muscle group, equipment, free-exercise-db id (for photos), cue1|cue2|cue3, default increment kg]
 const BUILTIN = [
@@ -1057,7 +1130,7 @@ const stParse = txt => { const o = JSON.parse(txt); if (!o || !o.v) throw new Er
 // before the app starts: normally the small copy is up to date and there is nothing to wait for
 function stStart(boot) {
   let mark = 0; try { mark = +localStorage.getItem(ST_MARK) || 0; } catch (e) { }
-  const go = () => { stReady = true; if (stDirty) stSaveSmall(); boot(); };
+  const go = () => { stReady = true; if (stDirty) stSaveSmall(); boot(); enterFx(view()); };
   if (stLoaded && stLoaded >= mark) { go(); return; }
   let done = false; const once = () => { if (!done) { done = true; go(); } };
   const lost = () => { if (done) return; if (mark) { stBlock = true; setTimeout(() => alertBox({ title: "Couldn't open your data", msg: "It's still on this phone. Close Coach completely and open it again before you log anything." }), 600); } once(); };
@@ -1110,8 +1183,110 @@ async function restorePick(d) {
   } catch (e) { alertBox({ title: "Restore failed", msg: esc(e.message) }); }
 }
 
+/* ============ motion ============
+   Everything that moves lives here and in motion.css. All of it stops with Settings → Animations off, or with the iPhone's Reduce Motion. */
+const motionOK = () => S.settings.motion !== false && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+const animOf = (el, k, o) => { try { return el && el.animate ? el.animate(k, { easing: "cubic-bezier(.2,.8,.2,1)", ...o }) : null; } catch (e) { return null; } };
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+/* the living mannequin: light over the armour, a glowing visor, twinkling stars on Galaxy (breathing is in motion.css) */
+const SHEEN = ["#fff", "#cfe6ff", "#f4ffd0", "#ffffff", "#e9f2c8", "#e8fbff", "#fff3c0", "#f0d8ff"];
+const STARS = { front: [[150, 172], [226, 190], [120, 420], [262, 400], [190, 250], [96, 176], [284, 172], [132, 600], [250, 610], [190, 30], [206, 330], [140, 370]], back: [[160, 180], [222, 210], [126, 420], [258, 440], [190, 280], [98, 176], [282, 176], [128, 570], [254, 580], [190, 36], [170, 350], [214, 360]] };
+function aliveSVG(n, side) {
+  if (!motionOK()) return "";
+  const id = "al" + uid(), vis = ARMORS[n].visor ? ARMORS[n].visor[0] : "#9fb4c8";
+  return `<defs><linearGradient id="${id}g" x1="0" x2="1"><stop offset="0" stop-color="${SHEEN[n]}" stop-opacity="0"/><stop offset=".5" stop-color="${SHEEN[n]}" stop-opacity="${n === 6 ? .95 : n === 5 ? .9 : .6}"/><stop offset="1" stop-color="${SHEEN[n]}" stop-opacity="0"/></linearGradient><mask id="${id}m" maskUnits="userSpaceOnUse" x="0" y="0" width="380" height="744"><image width="380" height="744" href="${ISAAC_IMG[side]}"/></mask></defs>
+    <g mask="url(#${id}m)" class="sheenbox"><g transform="skewX(-16)"><rect class="sheen" x="-150" y="0" width="150" height="744" fill="url(#${id}g)"/></g></g>${side === "front" ? `<path class="visorglow" d="${VISOR}" fill="${vis}"/>` : ""}${n === 7 ? STARS[side].map(([x, y], i) => `<circle class="star" cx="${x}" cy="${y}" r="${i % 3 ? 1.6 : 2.4}" style="animation-delay:${(i * .41) % 3}s"/>`).join("") : ""}`;
+}
+/* turn around: half a turn, change the side, the other half */
+async function turnFig(sel, change) {
+  const el = $$(sel).pop(); if (!el || !motionOK()) { change(); return; }
+  const a = animOf(el, [{ transform: "perspective(700px) rotateY(0)" }, { transform: "perspective(700px) rotateY(90deg)" }], { duration: 170, easing: "ease-in", fill: "forwards" }); if (a) await a.finished.catch(() => { });
+  change(); animOf($$(sel).pop(), [{ transform: "perspective(700px) rotateY(-90deg)" }, { transform: "perspective(700px) rotateY(0)" }], { duration: 260, easing: "ease-out" });
+}
+
+/* a page opens: numbers count up, rings and bars fill */
+function countUp(node, ms = 650) {
+  const txt = node.nodeValue, m = txt.match(/^(\s*[-−]?)(\d[\d  ]*(?:\.\d+)?)(\s*)$/); if (!m) return;
+  const to = parseFloat(m[2].replace(/[  ]/g, "")), dec = (m[2].split(".")[1] || "").length; if (!(to > 0)) return;
+  const t0 = performance.now(), put = v => { node.nodeValue = m[1] + (dec ? v.toFixed(dec) : fmtN(v)) + m[3]; };
+  (function f(t) { if (!node.isConnected) return; const k = Math.min(1, (t - t0) / ms), e = 1 - (1 - k) ** 3; if (k < 1) { put(to * e); requestAnimationFrame(f); } else node.nodeValue = txt; })(t0);
+}
+function enterFx(root) {
+  if (!root || !motionOK()) return;
+  root.querySelectorAll(".tv,.rl2").forEach(el => [...el.childNodes].forEach(n => { if (n.nodeType === 3 && n.nodeValue.trim()) countUp(n); }));
+  root.querySelectorAll("circle[stroke-dasharray]").forEach((c, i) => { const v = c.getAttribute("stroke-dasharray"), all = v.split(/[ ,]+/)[1]; if (all && !/^0(\s|$)/.test(v)) animOf(c, [{ strokeDasharray: `0px ${all}px` }, { strokeDasharray: `${parseFloat(v)}px ${all}px` }], { duration: 800, delay: i < 8 ? i * 25 : 0, fill: "backwards" }); });
+  root.querySelectorAll(".mb i,.pbar i,.mbar i,.stbar i").forEach(b => { b.style.transformOrigin = "0 50%"; animOf(b, [{ transform: "scaleX(0)" }, { transform: "none" }], { duration: 700 }); });
+  root.querySelectorAll(".glasses span.on").forEach((g, i) => animOf(g, [{ transform: "scaleY(0)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 300, delay: i * 35, fill: "backwards" }));
+}
+
+/* a set is done: the tick pops, the row lights up, the kilos count up; a record gets a gold burst */
+function setIsRecord(ae, s) {
+  const e1 = x => (+x.w || 0) * (1 + (+x.r || 0) / 30), h = history(ae.exId); if (!h.length || !(e1(s) > 0) || s.wu) return false;
+  return e1(s) > Math.max(...h.map(x => x.e1rm), ...ae.sets.filter(x => x !== s && x.done && !x.wu).map(e1)) + .01;
+}
+function burst(x, y) {
+  const b = document.createElement("div"); b.className = "burst"; b.style.left = x + "px"; b.style.top = y + "px"; document.body.appendChild(b);
+  for (let i = 0; i < 16; i++) { const p = document.createElement("i"), a = i / 16 * 6.283, d = 60 + (i % 3) * 26; b.appendChild(p); animOf(p, [{ transform: "translate(0,0) scale(1)", opacity: 1 }, { transform: `translate(${Math.cos(a) * d}px,${Math.sin(a) * d}px) scale(.2)`, opacity: 0 }], { duration: 800 + (i % 4) * 90, fill: "forwards" }); }
+  setTimeout(() => b.remove(), 1300);
+}
+function setFx(ei, si) {
+  const ae = S.active && S.active.exercises[ei], s = ae && ae.sets[si]; if (!s || !s.done || !motionOK()) return;
+  const rec = setIsRecord(ae, s), kg = s.wu || kindOf(ae.exId) === "cardio" || kindOf(ae.exId) === "time" ? 0 : loadOf(ae.exId, s.w) * (+s.r || 0);
+  const btn = focusOn ? $("#fRestT") || $("#focus .fdone") : document.querySelector(`.sheet [data-a="toggleSet"][data-e="${ei}"][data-s="${si}"]`); if (!btn) return;
+  const tr = btn.closest("tr"), r = btn.getBoundingClientRect(), x = focusOn ? innerWidth / 2 : r.left + r.width / 2, y = focusOn ? innerHeight * .2 : r.top + r.height / 2;
+  if (!focusOn) { animOf(btn, [{ transform: "scale(.5)" }, { transform: "scale(1.35)", offset: .45 }, { transform: "scale(1)" }], { duration: 420 }); if (tr) tr.querySelectorAll("td").forEach(td => animOf(td, [{ boxShadow: `inset 0 0 0 60px ${rec ? "rgba(255,200,60,.55)" : "color-mix(in srgb,var(--green) 45%,transparent)"}` }, { boxShadow: "inset 0 0 0 60px transparent" }], { duration: 700, easing: "ease-out" })); }
+  if (rec) burst(x, y);
+  if (kg > 0 || rec) {
+    const f = document.createElement("div"); f.className = "kgfly" + (rec ? " rec" : ""); f.innerHTML = `${rec ? "<b>Record</b>" : ""}${kg > 0 ? `<span>+</span><span> </span><span> kg</span>` : ""}`; f.style.top = y - 26 + "px"; document.body.appendChild(f); const n = kg > 0 && f.querySelectorAll("span")[1].firstChild; if (n) n.nodeValue = fmtN(kg);
+    f.style.left = Math.min(x, innerWidth - f.offsetWidth / 2 - 12) + "px"; if (n) countUp(n, 450);
+    animOf(f, [{ transform: "translate(-50%,0) scale(.7)", opacity: 0 }, { transform: "translate(-50%,-26px) scale(1)", opacity: 1, offset: .25 }, { transform: "translate(-50%,-40px) scale(1)", opacity: 1, offset: .75 }, { transform: "translate(-50%,-70px) scale(.95)", opacity: 0 }], { duration: rec ? 1900 : 1200, fill: "forwards" }); setTimeout(() => f.remove(), rec ? 1950 : 1250);
+  }
+}
+
+/* rest ring in the full-screen workout */
+const RING = 2 * Math.PI * 118;
+const restRing = left => `<div class="rring" id="fRing"><svg viewBox="0 0 260 260" aria-hidden="true"><circle cx="130" cy="130" r="118" class="bg"/><circle cx="130" cy="130" r="118" class="fg" id="fRestBar" stroke-dasharray="${RING}" stroke-dashoffset="${RING * (1 - Math.min(1, left / 1000 / rest.total))}" transform="rotate(-90 130 130)"/></svg><div class="frest" id="fRestT">${fmtDur(left + 999)}</div></div>`;
+function restRingTick(left) {
+  const c = $("#fRestBar"); if (c) c.style.strokeDashoffset = RING * (1 - Math.max(0, Math.min(1, left / 1000 / rest.total)));
+  const hot = left > 0 && left <= 5000; [$("#fRing"), $("#rest")].forEach(el => el && el.classList.toggle("hot", hot && motionOK()));
+}
+
+/* tired muscles on the rest-day card: what you trained in the last three days, fading as it recovers */
+function tiredFig() {
+  const last = {}, now = Date.now(); S.workouts.forEach(w => { if (now - w.start > 72 * 36e5) return; w.exercises.forEach(e => { if (e.sets.some(s => s.done && !s.wu)) exZones(EX(e.exId))[0].forEach(z => last[z] = Math.max(last[z] || 0, w.start)); }); });
+  if (!Object.keys(last).length) return "";
+  const n = wornArmor(), fig = side => `<svg viewBox="0 0 380 744" aria-hidden="true">${armorImage(n, side)}${Object.entries(ANATOMY[side].parts).map(([z, d]) => last[z] ? `<path class="tired" d="${d}" style="--t:${(.25 + .6 * Math.max(0, 1 - (now - last[z]) / (72 * 36e5))).toFixed(2)}"/>` : "").join("")}</svg>`;
+  return `<div class="tiredrow">${fig("front")}${fig("back")}</div>`;
+}
+
+/* a new rank: the armour goes on plate by plate */
+async function rankShow(from, to) {
+  const got = i => ARMORS[i].plate ? (armorSrc(i, "front"), armorJob[`${i}-front-l`]) : null;
+  await Promise.race([Promise.all([got(from), got(to)]), wait(2500)]).catch(() => { });
+  const order = ["calves", "shins", "quads", "adductors", "abductors", "abs", "obliques", "serratus", "forearms", "biceps", "triceps", "chest", "delts-front", "delts-side", "traps"], P = ANATOMY.front.parts, id = "rs" + uid(), show = motionOK();
+  const zs = order.filter(z => P[z]);
+  const sh = openSheet(() => `<div class="grab"></div><div class="sheethead"><span style="width:60px"></span><div class="ttl">New rank</div><button class="navbtn bold" data-a="closeSheet">Done</button></div><div class="rkstage"><div class="rkfig rkshow"><svg viewBox="0 0 380 744" aria-hidden="true">${show ? armorImage(from, "front") + `<defs>${zs.map((z, i) => `<clipPath id="${id}${i}"><path d="${P[z]}"/></clipPath>`).join("")}</defs>` + zs.map((z, i) => `<g class="plate" style="animation-delay:${.35 + i * .11}s"><image width="380" height="744" clip-path="url(#${id}${i})" href="${armorSrc(to, "front")}"/><path class="spark" d="${P[z]}" style="animation-delay:${.35 + i * .11}s"/></g>`).join("") + `<g class="whole" style="animation-delay:${.6 + zs.length * .11}s">${armorImage(to, "front")}${aliveSVG(to, "front")}</g>` : armorImage(to, "front")}</svg></div><div class="rkname rkpop" style="animation-delay:${show ? .7 + zs.length * .11 : 0}s">${PLEVELS[to]} · ${ARMORS[to].name}</div></div>`);
+  sh.refresh = () => { }; // a page refresh must not start it again
+  setTimeout(() => { if (sh.wrap.isConnected) confetti(); }, show ? 900 + zs.length * 110 : 100);
+}
+
+/* the end of a workout: everything you trained lights up, then the numbers come in one by one */
+function finishShow(w, after) {
+  const main = {}, help = new Set(); w.exercises.forEach(e => { const [a, b] = exZones(EX(e.exId)); a.forEach(z => main[z] = 1); b.forEach(z => help.add(z)); });
+  const n = wornArmor(), mv = motionOK(); let k = 0;
+  const fig = side => `<svg class="${n ? "worn" : ""} arm${n}" viewBox="12 6 356 734" aria-hidden="true">${armorImage(n, side)}${aliveSVG(n, side)}${Object.entries(ANATOMY[side].parts).map(([z, d]) => main[z] || help.has(z) ? `<path class="${main[z] ? "m" : "h"} lit" d="${d}" style="animation-delay:${(.35 + .09 * k++).toFixed(2)}s"/>` : "").join("")}</svg>`;
+  const figs = Object.keys(main).length ? `<div class="hfig finfig">${fig("front")}${fig("back")}</div>` : "", t0 = mv ? .5 + Math.min(k, 14) * .09 : 0;
+  const sets = w.exercises.reduce((a, e) => a + e.sets.filter(s => !s.wu).length, 0), kg = Math.round(wVol(w)), st = [[Math.round((w.end - w.start) / 60000), "min"], ...(kg ? [[kg, "kg lifted"]] : []), [sets, "sets"], ...(w.prs ? [[w.prs, w.prs > 1 ? "records 🏆" : "record 🏆"]] : [])];
+  const el = document.createElement("div"); el.className = "fin" + (mv ? " mv" : ""); el.innerHTML = `<div class="fintop"><div class="hkick">Workout done</div><div class="hname">${esc(w.name)}</div></div>${figs}<div class="finstats">${st.map(([v, l], i) => `<div style="animation-delay:${(t0 + i * .28).toFixed(2)}s"><b>${fmtN(v)}</b><span>${l}</span></div>`).join("")}</div><div class="finbtns" style="animation-delay:${(t0 + st.length * .28).toFixed(2)}s"><button class="btn" data-f="share">Share</button><button class="hlink" data-f="done">Done</button></div>`;
+  document.body.appendChild(el);
+  if (mv) st.forEach((x, i) => { const b = el.querySelectorAll(".finstats b")[i]; setTimeout(() => { if (b.firstChild) countUp(b.firstChild, 600); }, (t0 + i * .28) * 1000); });
+  if (w.prs) setTimeout(() => { if (el.isConnected) confetti(); }, (t0 + st.length * .28) * 1000);
+  el.addEventListener("click", e => { const b = e.target.closest("[data-f]"); if (!b) return; el.classList.add("out"); setTimeout(() => el.remove(), 260); after(b.dataset.f === "share"); });
+}
+
 "use strict";
-const APP_VERSION = "3.14.0";
+const APP_VERSION = "3.15.0";
 /* ============ helpers ============ */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -1204,7 +1379,7 @@ function setSecret(k, v) { const s = secrets(); s[k] = v; try { localStorage.set
 function save() { S.savedAt = Date.now(); stSaveSmall(); cloudQueue(); badgeTick(); widgetQueue(); }
 let wgTimer = null, wgLast = "";
 let _bt = 0;
-function badgeTick() { clearTimeout(_bt); _bt = setTimeout(() => { try { if (S.active) return; const fresh = checkBadges(); if (fresh.length) { const b = BADGES.find(x => x[0] === fresh[0]); toast(`${b[1]} Badge unlocked: ${b[2]}${fresh.length > 1 ? ` (+${fresh.length - 1})` : ""}`); if (navigator.vibrate) navigator.vibrate(30); setTimeout(rankCheck, 2500); } } catch (e) { } }, 1200); }
+function badgeTick() { clearTimeout(_bt); _bt = setTimeout(() => { try { if (S.active || $(".fin")) return; const fresh = checkBadges(); if (fresh.length) { const b = BADGES.find(x => x[0] === fresh[0]); toast(`${b[1]} Badge unlocked: ${b[2]}${fresh.length > 1 ? ` (+${fresh.length - 1})` : ""}`); if (navigator.vibrate) navigator.vibrate(30); setTimeout(rankCheck, 2500); } } catch (e) { } }, 1200); }
 
 /* ---- optional cloud copy (when running inside Claude) ---- */
 let DB = null, UIDV = null, pushTimer = null; const lastPushed = {};
@@ -1496,11 +1671,11 @@ function placeStrip(v) {
   el.addEventListener("scroll", () => { stripPos = el.scrollLeft; }, { passive: true });
 }
 function rerender() { const v = view(); const st = v.scrollTop; render(); v.scrollTop = st; sheets.forEach(s => s.refresh && s.refresh()); }
-function push(r, p = {}) { stacks[tab].push({ r, ...p }); render("push"); view().scrollTop = 0; }
+function push(r, p = {}) { stacks[tab].push({ r, ...p }); render("push"); enterFx(view()); view().scrollTop = 0; }
 function pop() { if (stacks[tab].length > 1) { stacks[tab].pop(); render("pop"); view().scrollTop = 0; } }
 function switchTab(t) {
   if (t === tab) { if (stacks[t].length > 1) { stacks[t] = [stacks[t][0]]; render("pop"); } view().scrollTo({ top: 0, behavior: "smooth" }); return; }
-  tab = t; applyTheme(); $$(".view").forEach(v => v.classList.toggle("hidden", v.id !== "v-" + t)); $$(".tabbar button").forEach(b => b.classList.toggle("on", b.dataset.t === t)); render(); document.body.classList.toggle("scrolled", (view().scrollTop || 0) > 8);
+  tab = t; applyTheme(); $$(".view").forEach(v => v.classList.toggle("hidden", v.id !== "v-" + t)); $$(".tabbar button").forEach(b => b.classList.toggle("on", b.dataset.t === t)); render(); enterFx(view()); document.body.classList.toggle("scrolled", (view().scrollTop || 0) > 8);
   if (t === "sum") syncGist(false);
   if (t === "food") gumSync();
 }
@@ -2260,6 +2435,7 @@ SCR.settings = () => {
   const th = g.theme || "auto", np = canNotify() ? Notification.permission : "unsupported";
   h += `${skinDef() ? "" : `<div class="sechead"><span>Appearance</span></div><div class="seg">${[["auto", "Automatic"], ["light", "Light"], ["dark", "Dark"]].map(([k, l]) => `<button class="${th === k ? "on" : ""}" data-a="setTheme" data-k="${k}">${l}</button>`).join("")}</div>`}
    ${colourSection(g)}
+   <div class="sec"><div class="group">${row({ t: "Animations", tail: `<button class="switch ${g.motion !== false ? "on" : ""}" data-a="toggleMotion" aria-label="Animations"><i></i></button>` })}</div></div>
    <div class="sechead"><span>Skin</span></div><div class="sec"><div class="group">${row({ t: "App skin", s: (SKINS.find(x => x[0] === skinId()) || SKINS[0])[1], a: "skinSheet", chev: true })}</div><div class="secfoot">Switch the whole look \u2014 your workouts, food and settings stay the same.</div></div>`;
   { const ord = tabOrder(), vis = ord.filter(tabShown).length;
     h += `<div class="sechead"><span>Tab bar</span></div><div class="sec"><div class="group">${ord.map((k, i) => `<div class="row ${tabShown(k) ? "" : "dimrow"}" data-drag="tab" data-di="${i}"><span class="grip" data-grip>≡</span><div class="grow"><input class="inl" style="text-align:left;width:100%;color:var(--text)" data-c="tabName" data-k="${k}" value="${esc(tabName(k))}" placeholder="${esc(TABS.find(x => x[0] === k)[1])}" maxlength="14"></div>${sw(tabShown(k), "tabToggle", { k }, tabShown(k) && vis <= 1)}</div>`).join("")}</div><div class="secfoot">Tap a name to rename it, hold ≡ and drag to reorder. At least one tab stays on. If you hide Summary, Settings moves to a ⚙︎ button at the top of your first tab.</div></div>`; }
@@ -2472,6 +2648,7 @@ function applyTheme() {
   if (m === "auto") root.removeAttribute("data-theme"); else root.setAttribute("data-theme", m);
   const ac = tabAccent(tab), dark = isDark(), sk = skinDef(), col = dark ? ac[2] : ac[1], put = (k, v) => v ? root.style.setProperty(k, v) : root.style.removeProperty(k);
   put("--blue", ac[0] === "blue" && !sk ? "" : col); put("--ink", sk ? (ac[0] === "default" && sk.ink) || inkOn(col) : ""); put("--green", skinId() === "easysport" && ac[0] === "default" ? col : "");
+  root.classList.toggle("still", !motionOK());
   if (sk) root.setAttribute("data-skin", skinId()); else root.removeAttribute("data-skin");
   $$('meta[name="theme-color"]').forEach(x => x.remove());
   const mt = document.createElement("meta"); mt.name = "theme-color"; mt.content = sk ? sk.bg : (dark ? "#17171a" : "#f2f2f7"); document.head.appendChild(mt);
@@ -2929,7 +3106,7 @@ function recoveryCard(day) {
   const notReady = nextMus.filter(m => !/cardio/i.test(m) && last[m] && now - last[m] < 48 * 36e5);
   const top = next ? `<div class="rnext"><b>Next: ${esc(next.name)}</b><span>${notReady.length ? `${esc(notReady.join(", "))} still recovering → tomorrow` : "all its muscles are ready"}</span></div>` : "";
   const chips = groups.map(([m, ts]) => `<span class="rchip"><i style="background:var(--${col(ts)})"></i>${esc(m)}<em>${ago(ts)}</em></span>`).join("");
-  return `<div class="sechead"><span>Rest day · recovery</span></div><div class="sec"><div class="group rcard">${top}<div class="rchips">${chips}</div></div></div>`;
+  return `<div class="sechead"><span>Rest day · recovery</span></div><div class="sec"><div class="group rcard">${top}${tiredFig()}<div class="rchips">${chips}</div></div></div>`;
 }
 
 /* ---- recap: each exercise compared with the previous time you did it ---- */
@@ -3094,7 +3271,7 @@ function focusHTML() {
   let h = `<div class="fhead"><div style="display:flex"><button class="navbtn" data-a="focusClose">${IC.xmark}</button><button class="navbtn" data-a="cycleSound" aria-label="Sound">${soundIcon()}</button></div><div class="ttl" data-elapsed>${fmtDur(Date.now() - a.start)}</div><span data-eta class="feta"></span></div>`;
   if (rest) {
     const left = Math.max(0, rest.end - Date.now()), c = focusCur();
-    return h + `<div class="fbody"><div class="flabel">REST</div><div class="frest" id="fRestT">${fmtDur(left + 999)}</div><div class="fbar"><i id="fRestBar" style="width:${left / 1000 / rest.total * 100}%"></i></div>
+    return h + `<div class="fbody"><div class="flabel">REST</div>${restRing(left)}
       <div class="frow"><button class="fpill" data-a="restAdj" data-d="-15">−15 s</button><button class="fpill" data-a="restAdj" data-d="15">+15 s</button></div>
       ${rest.set && !rest.set.wu ? `<div class="fprev" style="margin-top:6px">Reps left in the tank?</div><div class="frow">${[0, 1, 2, 3, 4].map(v => `<button class="fpill rir ${rest.set.rir === v ? "on" : ""}" data-a="focusRir" data-v="${v}">${v === 4 ? "4+" : v}</button>`).join("")}</div>` : ""}
       ${c ? `<div class="fnext">Next: <b>${esc(EX(c.ae.exId).name)}</b><br>${c.s.wu ? "Warm-up · " : ""}${c.s.w !== "" ? esc(LD(c.ae.exId, c.s.w)) + " × " : ""}${esc(c.s.r || c.s.ph || "")}${miniPlates(c.ae.exId, +(c.s.w || c.s.phW))}</div>` : ""}
@@ -3181,13 +3358,13 @@ function tick() {
   keepAwake();
   $$("[data-elapsed]").forEach(el => { if (S.active) el.textContent = el.closest(".coach") ? `${fmtDur(Date.now() - S.active.start)}` : fmtDur(Date.now() - S.active.start); });
   if (S.active) { const et = etaText(); $$("[data-eta]").forEach(x => { const t = x.classList.contains("feta") ? etaText(true) : et; if (x.textContent !== t) x.textContent = t; }); }
-  if (focusOn) { if (!S.active) focusClose(); else if (rest || $("#fRestT") || focusTickAll) { const t = $("#fRestT"); if (rest && t) { const left = rest.end - Date.now(); t.textContent = fmtDur(Math.max(0, left) + 999); const b = $("#fRestBar"); if (b) b.style.width = Math.max(0, left / 1000 / rest.total * 100) + "%"; } else focusRender(); } }
+  if (focusOn) { if (!S.active) focusClose(); else if (rest || $("#fRestT") || focusTickAll) { const t = $("#fRestT"); if (rest && t) { const left = rest.end - Date.now(); t.textContent = fmtDur(Math.max(0, left) + 999); restRingTick(left); } else focusRender(); } }
   if (rest) {
     const left = rest.end - Date.now();
     const sl = Math.ceil(left / 1000);
     if (!S.settings.silent && left > 0) { if (S.settings.voice && sl === 10 && !rest.cue[10] && rest.total > 20) { rest.cue[10] = 1; speak("10 seconds."); } if (sl <= 3 && !rest.cue[sl]) { rest.cue[sl] = 1; tone(660, .15); } }
     if (left <= 0) { const late = -left > 4000; stopRest(); if (document.hidden) notify("Rest over 💪", nextSetText() || "Time for your next set."); toast(late ? `Rest ended ${fmtDur(-left)} ago — next set! 💪` : "Rest over — next set! 💪"); try { navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch (e) { } if (S.settings.voice) { tone(990, .25); setTimeout(() => speak(nextSetText()), 300); } else beep(); }
-    else { const t = $("#restT"); if (t) t.textContent = fmtDur(left + 999); const b = $("#restBar"); if (b) b.style.width = (left / 1000 / rest.total * 100) + "%"; }
+    else { const t = $("#restT"); if (t) t.textContent = fmtDur(left + 999); const b = $("#restBar"); if (b) b.style.width = (left / 1000 / rest.total * 100) + "%"; restRingTick(left); }
   }
 }
 let actx;
@@ -3226,10 +3403,8 @@ function saveWorkout(rv) {
   S.workouts.push(w); S.active = null; stopRest(); save();
   while (sheets.length) closeSheet();
   stacks.gym = [{ r: "gymHome" }]; if (tab === "gym") render();
-  const fresh = checkBadges(); celebrate(fresh, w.prs > 0);
   if (recapRows(w).length) { if (tab !== "gym") switchTab("gym"); push("workout", { id: w.id }); }
-  const offer = async () => { if ($(".alertwrap")) { setTimeout(offer, 400); return; } const r = await alertBox({ title: "Workout saved 💪", msg: `${Math.round((w.end - w.start) / 60000)} min · ${fmtN(wVol(w))} kg lifted${w.prs ? ` · 🏆 ${w.prs} PR${w.prs > 1 ? "s" : ""}` : ""}`, buttons: [{ t: "Done" }, { t: "Share card", b: true }] }); if (r.i === 1) shareSheet(w); };
-  setTimeout(offer, fresh.length ? 800 : w.prs ? 900 : 250);
+  finishShow(w, share => { if (share) shareSheet(w); const fresh = checkBadges(); if (fresh.length) celebrate(fresh, false); else setTimeout(rankCheck, 400); });
   if (S.settings.autoBackup) backupGist(false);
 }
 
@@ -3720,6 +3895,7 @@ const A = {
   syncSnooze: () => { S.settings.syncSnooze = Date.now() + 3 * 864e5; save(); rerender(); },
   setTheme: d => { S.settings.theme = d.k; save(); applyTheme(); rerender(); },
   skinSheet: () => skinSheet(),
+  toggleMotion: () => { S.settings.motion = S.settings.motion === false; save(); applyTheme(); rerender(); },
   pickSkin: d => { S.settings.skin = d.k; save(); applyTheme(); rerender(); const sh = topSheet(); if (sh && sh.refresh) sh.refresh(); },
   delSkin: async d => { if (!d.k || d.k === "classic") return; if (d.k === (S.settings.skin || "classic")) { toast("Switch to another skin first"); return; } const s = SKINS.find(x => x[0] === d.k); if (!(await confirmBox("Delete skin", `Remove \u201c${s ? s[1] : d.k}\u201d from your skins? You can ask Claude to add it back later.`, "Delete"))) return; S.settings.skinsHidden = [...(S.settings.skinsHidden || []), d.k]; save(); const sh = topSheet(); if (sh && sh.refresh) sh.refresh(); rerender(); },
 
@@ -3730,7 +3906,7 @@ const A = {
   skinColor: d => { const c = colCfg(); c.accent = d.k; c.colorMode = "one"; colOpen = ""; save(); applyTheme(); rerender(); },
   toggleRestNotif: () => { const on = S.settings.restNotif === false; S.settings.restNotif = on; save(); if (on && canNotify() && Notification.permission === "default") Notification.requestPermission().then(() => rerender()).catch(() => { }); rerender(); },
   remCal: () => { const ics = planICS(); if (!ics) { toast("Plan at least one training day first"); return; } const url = "data:text/calendar;charset=utf-8," + encodeURIComponent(ics); const a = document.createElement("a"); a.href = url; a.target = "_blank"; a.rel = "noopener"; document.body.appendChild(a); a.click(); a.remove(); toast("Opening Calendar — tap “Add All”"); },
-  heroFlip: d => { heroFlip = heroFlip === d.id ? "" : d.id; rerender(); },
+  heroFlip: d => turnFig(".hero .hfig svg", () => { heroFlip = heroFlip === d.id ? "" : d.id; rerender(); }),
   lightOn: () => { S.lightDay = dkey(); save(); rerender(); toast("Lighter day: weights −10% today"); },
   lightOff: () => { S.lightDay = ""; S.readyOk = dkey(); save(); rerender(); },
   readyOk: () => { S.readyOk = dkey(); save(); rerender(); },
@@ -3753,7 +3929,7 @@ const A = {
   openMuscles: () => push("muscles"),
   openBadges: () => { rankSel = null; rankSide = "front"; push("profile"); },
   rankPick: d => { rankSel = +d.n; rankRedraw(); },
-  rankTurn: () => { rankSide = rankSide === "front" ? "back" : "front"; rankRedraw(); },
+  rankTurn: () => turnFig(".rkfig svg", () => { rankSide = rankSide === "front" ? "back" : "front"; rankRedraw(); }),
   rankWear: d => { const n = +d.n; if (n > rankTop()) return; if (n === rankTop()) delete S.settings.armor; else S.settings.armor = n; save(); rerender(); },
   async setName() { const v = await ask("Your name", S.settings.name || "", { mode: "text", ph: "Name" }); if (v == null) return; S.settings.name = v.trim(); save(); rerender(); },
   badgeInfo: d => { const b = BADGES.find(x => x[0] === d.id); if (!b) return; const [v, goal] = b[4](statsAll()), on = (S.badges || []).includes(b[0]), when = S.badgeAt?.[b[0]] ? new Date(S.badgeAt[b[0]]).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : "", prog = goal % 1 ? `${r1(v)} / ${goal}` : `${Math.floor(Math.min(v, goal)).toLocaleString("en-GB")} / ${goal.toLocaleString("en-GB")}`; alertBox({ title: `${b[1]} ${b[2]}`, msg: `${esc(b[3])}<br><br>${on ? `Unlocked${when ? " on " + when : ""} ✓` : `Progress: <b>${prog}</b>`}` }); },
@@ -3875,7 +4051,7 @@ const A = {
     if (kd === "cardio" || kd === "time") { if (!s.done) { if (kd === "cardio") { if (s.min === "") s.min = s.phMin; if (isTread(ae.exId)) { if (!s.kmh && s.phKmh) s.kmh = s.phKmh; if (!s.inc && s.phInc) s.inc = s.phInc; if (!s.km && nz(s.kmh)) s.km = String(Math.round(nz(s.kmh) * nz(s.min) / 60 * 100) / 100); } else if (s.km === "" && s.phKm) s.km = s.phKm; } else if (s.sec === "") s.sec = s.ph; s.done = true; if (kd === "time" && ae.sets.some(x => !x.done)) startRest(P(ae.exId).rest > 90 ? 60 : P(ae.exId).rest); } else s.done = false; save(); wkSheet && wkSheet.refresh(); return; }
     if (!s.done) { if (s.r === "" || s.r == null) s.r = s.ph || P(ae.exId).min; if (s.w === "" || s.w == null) { const prev = ae.sets.slice(0, +d.s).reverse().find(x => x.w !== ""); s.w = prev ? prev.w : 0; } s.done = true; capLater(ae, +d.s); const si = ssInfo(S.active.exercises, +d.e); if (si && !s.wu && !si.last) { const nx = S.active.exercises[si.members[si.members.indexOf(+d.e) + 1]]; stopRest(); toast(`Superset → ${EX(nx.exId).name}`); } else { const nxt = ae.sets[+d.s + 1]; if (nxt && nxt.t === "drop" && !nxt.done) { stopRest(); toast("Drop set — straight in, no rest! ⬇️"); } else { startRest(restSecs(ae, s)); rest.set = s; restAdjFor(ae, s); } } }
     else s.done = false;
-    save(); wkSheet && wkSheet.refresh();
+    save(); wkSheet && wkSheet.refresh(); if (s.done) setTimeout(() => setFx(+d.e, +d.s), focusOn ? 30 : 0);
   },
   addSet: d => { const ae = S.active.exercises[+d.e]; const l = ae.sets.filter(isW).pop(); ae.sets.push({ w: l ? l.w : "", r: "", done: false, ph: l ? (l.r || l.ph) : P(ae.exId).min }); save(); wkSheet.refresh(); },
   coachAccept: d => { S.active.exercises[+d.e].coach.accepted = true; save(); wkSheet.refresh(); },
@@ -4386,17 +4562,17 @@ const wornArmor = () => { const w = S.settings.armor; return w == null ? rankTop
 const rankRedraw = () => { const x = $(".rkrow"), left = x ? x.scrollLeft : 0; rerender(); const y = $(".rkrow"); if (y) y.scrollLeft = left; };
 const helmet = () => `<svg class="helmet" viewBox="138 6 104 104" aria-hidden="true">${armorImage(wornArmor(), "front")}</svg>`;
 let rankSel = null, rankSide = "front";
-function rankStage(fresh) { // fresh: the "new rank" sheet always shows the rank just reached
-  const top = rankTop(), worn = wornArmor(), n = fresh ? top : rankSel ?? worn, need = n * levelInfo().per - levelInfo().n;
+function rankStage() {
+  const top = rankTop(), worn = wornArmor(), n = rankSel ?? worn, need = n * levelInfo().per - levelInfo().n;
   const act = n > top ? `<div class="rkneed">${need} more badge${need === 1 ? "" : "s"}</div>` : n !== worn ? `<button class="btn small" data-a="rankWear" data-n="${n}">Wear</button>` : `<div class="rkneed">Wearing</div>`;
-  return `<button class="rkfig ${n > top ? "locked" : ""}" data-a="rankTurn" aria-label="Turn the mannequin around"><svg viewBox="0 0 380 744" aria-hidden="true">${armorImage(n, rankSide)}</svg></button><div class="rkname">${PLEVELS[n]} · ${ARMORS[n].name}</div>${act}`;
+  return `<button class="rkfig ${n > top ? "locked" : ""}" data-a="rankTurn" aria-label="Turn the mannequin around"><svg class="${n > top ? "" : "alive"}" viewBox="0 0 380 744" aria-hidden="true">${armorImage(n, rankSide)}${n > top ? "" : aliveSVG(n, rankSide)}</svg></button><div class="rkname">${PLEVELS[n]} · ${ARMORS[n].name}</div>${act}`;
 }
 const rankRow = () => { const top = rankTop(), worn = wornArmor(), n = rankSel ?? worn, per = levelInfo().per; return `<div class="rkrow">${PLEVELS.map((nm, i) => `<button class="rk ${i === n ? "on" : ""} ${i > top ? "locked" : ""}" data-a="rankPick" data-n="${i}"><svg viewBox="0 0 380 744" aria-hidden="true">${armorImage(i, "front", 1)}</svg><b>${nm}</b><small>${i > top ? `🔒 ${i * per}` : i === worn ? "✓" : "Unlocked"}</small></button>`).join("")}</div>`; };
 // a new rank: say so once, with the new armour
 function rankCheck() {
   const lv = levelInfo().lv; if (S.rankSeen == null) { S.rankSeen = lv; save(); return; }
-  if (lv <= S.rankSeen) return; S.rankSeen = lv; delete S.settings.armor; rankSel = null; rankSide = "front"; save(); rerender(); confetti();
-  openSheet(() => `<div class="grab"></div><div class="sheethead"><span style="width:60px"></span><div class="ttl">New rank</div><button class="navbtn bold" data-a="closeSheet">Done</button></div><div class="rkstage">${rankStage(1)}</div>`);
+  if (lv <= S.rankSeen || $(".fin") || S.active) return; const from = S.settings.armor == null ? S.rankSeen - 1 : Math.min(S.settings.armor, S.rankSeen - 1);
+  S.rankSeen = lv; delete S.settings.armor; rankSel = null; rankSide = "front"; save(); rerender(); rankShow(from, lv - 1);
 }
 SCR.profile = () => {
   const st = statsAll(), have = new Set(S.badges || []), L = levelInfo(), name = (S.settings.name || "You").trim();
@@ -4620,7 +4796,7 @@ function mannequin(f) {
   const parts = ANATOMY[f.side].parts;
   const paint = Object.keys(parts).map(z => { const c = f.main[z] ? "m" : f.help.has(z) ? "h" : ""; return c ? `<path class="${c}" d="${parts[z]}"/>` : ""; }).join("");
   const n = wornArmor(); // on a rank armour the colour is a see-through layer, so the armour stays visible on trained muscles too
-  return `<svg class="${f.head ? "head" : ""} ${n ? "worn" : ""} arm${n}" viewBox="${f.view}" preserveAspectRatio="xMidYMax meet" aria-hidden="true">${armorImage(n, f.side)}${paint}</svg>`;
+  return `<svg class="${f.head ? "head" : ""} ${n ? "worn" : ""} alive arm${n}" viewBox="${f.view}" preserveAspectRatio="xMidYMax meet" aria-hidden="true">${armorImage(n, f.side)}${paint}${aliveSVG(n, f.side)}</svg>`;
 }
 /* the mannequin during a workout: zoomed on the exercise you're on, its muscles fill up from the bottom with every set */
 let nowWas = {};
@@ -4635,7 +4811,7 @@ function nowFig(x) {
   const y0 = Math.min(...boxes.map(b => b[1])) - 2, y1 = Math.max(...boxes.map(b => b[3])) + 2, top = p => +(y1 - p * (y1 - y0)).toFixed(1), p = x.done / x.all;
   const was = nowWas.id === x.ae.exId ? nowWas.p : p, move = was !== p && !matchMedia("(prefers-reduced-motion: reduce)").matches; nowWas = { id: x.ae.exId, p };
   const ds = main.map(z => `<path class="m" d="${parts[z]}"/>`).join(""), help = Object.keys(parts).filter(z => !x.f.main[z] && x.f.help.has(z)).map(z => `<path class="h" d="${parts[z]}"/>`).join("");
-  return `<svg class="${x.f.head ? "head" : ""} ${n ? "worn" : ""} arm${n}" viewBox="${x.f.view}" preserveAspectRatio="xMidYMax meet" aria-hidden="true">${armorImage(n, x.f.side)}<g class="faint">${help}${ds}</g><clipPath id="${id}"><rect x="0" width="380" height="744" y="${top(p)}">${move ? `<animate attributeName="y" from="${top(was)}" to="${top(p)}" dur="0.7s" calcMode="spline" keyTimes="0;1" keySplines=".2 .8 .2 1"/>` : ""}</rect></clipPath><g clip-path="url(#${id})">${ds}</g></svg>`;
+  return `<svg class="${x.f.head ? "head" : ""} ${n ? "worn" : ""} alive arm${n}" viewBox="${x.f.view}" preserveAspectRatio="xMidYMax meet" aria-hidden="true">${armorImage(n, x.f.side)}<g class="faint">${help}${ds}</g><clipPath id="${id}"><rect x="0" width="380" height="744" y="${top(p)}">${move ? `<animate attributeName="y" from="${top(was)}" to="${top(p)}" dur="0.7s" calcMode="spline" keyTimes="0;1" keySplines=".2 .8 .2 1"/>` : ""}</rect></clipPath><g clip-path="url(#${id})">${ds}</g></svg>`;
 }
 const nowText = x => x.done >= x.all ? "Done ✓" : x.wu ? "Warm-up" : `Set ${x.done + 1} of ${x.all}`;
 const nowCard = x => `<div class="nowc"><div class="nowt"><b>${nowText(x)}</b><span>${esc(EX(x.ae.exId).muscle)}</span></div><div class="hfig">${nowFig(x)}</div></div>`;

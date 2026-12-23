@@ -13,3 +13,5 @@ One app, many skins: features are built once in `src/app.js` and use the shared 
 `src/armor.js` paints the mannequin's rank armours on the phone from the two pictures in `src/figures.js`.
 
 `src/store.js` saves the data twice on the phone (browser storage and a database), keeps the last 7 days, and restores an earlier day from the phone or from the Gist history.
+
+`src/motion.js` and `src/motion.css` hold all animation. Only move transform and opacity, and check `motionOK()` first.

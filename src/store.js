@@ -34,7 +34,7 @@ const stParse = txt => { const o = JSON.parse(txt); if (!o || !o.v) throw new Er
 // before the app starts: normally the small copy is up to date and there is nothing to wait for
 function stStart(boot) {
   let mark = 0; try { mark = +localStorage.getItem(ST_MARK) || 0; } catch (e) { }
-  const go = () => { stReady = true; if (stDirty) stSaveSmall(); boot(); };
+  const go = () => { stReady = true; if (stDirty) stSaveSmall(); boot(); enterFx(view()); };
   if (stLoaded && stLoaded >= mark) { go(); return; }
   let done = false; const once = () => { if (!done) { done = true; go(); } };
   const lost = () => { if (done) return; if (mark) { stBlock = true; setTimeout(() => alertBox({ title: "Couldn't open your data", msg: "It's still on this phone. Close Coach completely and open it again before you log anything." }), 600); } once(); };

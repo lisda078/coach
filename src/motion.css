@@ -1,0 +1,73 @@
+
+/* ================= MOTION (see motion.js) ================= */
+@keyframes breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.014,1.009)}}
+@keyframes sheen{0%,62%{transform:translateX(0)}88%,100%{transform:translateX(780px)}}
+@keyframes glow{0%,100%{opacity:.06}50%{opacity:.5}}
+@keyframes twinkle{0%,100%{opacity:0}50%{opacity:1}}
+.alive{animation:breathe 4.4s ease-in-out infinite;transform-origin:50% 100%}
+.sheenbox{pointer-events:none}
+.sheen{animation:sheen 7s ease-in-out infinite}
+.hfig svg .visorglow,.visorglow{animation:glow 3.4s ease-in-out infinite;mix-blend-mode:screen!important;stroke:none!important}
+.star{fill:#fff;animation:twinkle 3s ease-in-out infinite}
+.hfig,.rkfig{perspective:700px}
+
+.burst{position:fixed;z-index:96;pointer-events:none}
+.burst i{position:absolute;width:9px;height:9px;margin:-4px;border-radius:50%;background:#ffc93c}
+.burst i:nth-child(3n){background:#fff1b8}.burst i:nth-child(4n){background:#ff9f1a}
+.kgfly{position:fixed;z-index:96;pointer-events:none;display:flex;align-items:baseline;white-space:pre;padding:6px 13px;border-radius:17px;background:var(--green);color:var(--ok,#fff);font-weight:700;font-size:16px;font-variant-numeric:tabular-nums;box-shadow:0 6px 20px rgba(0,0,0,.28);opacity:0}
+.kgfly.rec{background:#ffc93c;color:#2a1a00}.kgfly b{margin-right:8px}
+
+.rring{position:relative;width:260px;height:260px;display:grid;place-items:center;flex:none}
+.rring svg{position:absolute;inset:0;width:100%;height:100%}
+.rring circle{fill:none;stroke-width:12}
+.rring .bg{stroke:var(--fill)}
+.rring .fg{stroke:var(--blue);stroke-linecap:round;transition:stroke-dashoffset 1s linear}
+.rring .frest{font-size:68px}
+@keyframes hot{0%,100%{transform:scale(1)}30%{transform:scale(1.05)}}
+.rring.hot{animation:hot 1s ease-out infinite}.rring.hot .fg{stroke:var(--orange)}
+.rest.hot .rt{animation:hot 1s ease-out infinite;transform-origin:0 50%;color:var(--orange)}
+@media (max-height:740px){.rring{width:190px;height:190px}.rring .frest{font-size:52px}}
+
+.tiredrow{display:flex;justify-content:center;gap:18px;padding:4px 0 12px}
+.tiredrow svg{height:190px;width:98px}
+@keyframes tired{0%,100%{opacity:calc(var(--t)*.55)}50%{opacity:var(--t)}}
+.tired{fill:#ff7a2e;opacity:var(--t);animation:tired 3s ease-in-out infinite}
+
+@keyframes plate{0%{opacity:0;transform:translateY(-26px)}60%{opacity:1}100%{opacity:1;transform:none}}
+@keyframes spark{0%,45%{opacity:0}60%{opacity:.95}100%{opacity:0}}
+@keyframes show{from{opacity:0}to{opacity:1}}
+@keyframes popname{0%{opacity:0;transform:scale(.7)}60%{opacity:1;transform:scale(1.12)}100%{opacity:1;transform:none}}
+.rkshow{height:min(56vh,460px);width:min(80vw,330px)}
+.plate{animation:plate .42s cubic-bezier(.2,.9,.3,1) both}
+.spark{fill:#fff;animation:spark .62s ease-out both}
+.whole{animation:show .5s ease-out both}
+.rkpop{font-size:24px;animation:popname .5s ease-out both}
+
+.fin{position:fixed;inset:0;z-index:80;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:8px;padding:calc(18px + var(--safe-t)) 20px calc(14px + var(--safe-b));animation:fade .25s}
+.fin.out{animation:fadeout .26s forwards}
+.fintop{text-align:center}.fin .hname{margin:6px 0 0;font-size:30px}
+.fin .finfig{position:relative;right:auto;top:auto;bottom:auto;width:100%;flex:1;min-height:0;padding:0;display:flex;justify-content:center;background:radial-gradient(closest-side,color-mix(in srgb,var(--blue) 20%,transparent),transparent);-webkit-mask-image:none;mask-image:none}
+.fin .finfig svg{position:relative;inset:auto;height:100%;width:50%}
+.finstats{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 26px;min-height:62px}
+.finstats div{text-align:center}.finstats b{display:block;font-size:30px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}.finstats span{font-size:14px;color:var(--sub)}
+.finbtns{width:100%;max-width:360px}
+@keyframes lit{0%{opacity:0;filter:brightness(2.4)}100%{filter:none}}
+.fin.mv .lit{animation:lit .5s ease-out backwards}
+@keyframes rise{from{opacity:0;transform:translateY(22px)}}
+.fin.mv .finstats div,.fin.mv .finbtns{animation:rise .5s cubic-bezier(.2,.9,.3,1) backwards}
+
+/* moving backgrounds */
+:root:is([data-skin="glass"],[data-skin="neon"],[data-skin="carbon"]) #app::before{content:"";position:absolute;z-index:-1;pointer-events:none}
+:root[data-skin="glass"] body{background:#1d5a6c}
+:root[data-skin="glass"] #app::before{inset:0 -30%;background:linear-gradient(#1d5a6c 0,#1d5a6c 8px,transparent 190px),radial-gradient(56% 50% at 24% 0,#1c7f82,transparent),radial-gradient(56% 60% at 81% 30%,#2b57a8,transparent),radial-gradient(56% 60% at 19% 90%,#0e6b63,transparent),#0f2b44;animation:drift 46s ease-in-out infinite}
+@keyframes drift{0%,100%{transform:translateX(-14%)}50%{transform:translateX(14%)}}
+:root:is([data-skin="neon"],[data-skin="carbon"]) .view:not(.swiping){background:transparent}
+:root[data-skin="neon"] #app::before{inset:-34px 0 0;background:linear-gradient(rgba(41,231,255,.08) 1px,transparent 1px) 0 0/100% 34px,linear-gradient(90deg,rgba(41,231,255,.08) 1px,transparent 1px) 0 0/34px 100%,#0a0618;animation:grid 5s linear infinite}
+@keyframes grid{to{transform:translateY(34px)}}
+:root[data-skin="carbon"] #app::before{inset:0;background:linear-gradient(#0b0c0e 0,transparent 60px),repeating-linear-gradient(45deg,#0e0f12 0 3px,#090a0c 3px 6px)}
+:root[data-skin="carbon"] #app::after{content:"";position:absolute;z-index:-1;top:60px;bottom:0;left:-60%;width:50%;pointer-events:none;background:linear-gradient(100deg,transparent,color-mix(in srgb,var(--blue) 13%,transparent),transparent);transform:translateX(0);animation:streak 11s ease-in-out infinite}
+@keyframes streak{0%,55%{transform:translateX(0)}85%,100%{transform:translateX(460%)}}
+
+/* off: Settings → Animations, or Reduce Motion on the iPhone */
+:root.still *,:root.still *::before,:root.still *::after{animation-duration:.01s!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:.01s!important}
+:root.still #app::before{animation:none!important;transform:none}:root.still #app::after{display:none}
