@@ -19,3 +19,6 @@ One app, many skins: features are built once in `src/app.js` and use the shared 
 ### Animation switches and locked skins
 Each kind of motion has a key in `MOTIONS` (`src/motion.js`); ask `motionOK("key")` before moving anything, or hang CSS off `:root.no-<key>`. The moving background (`bg`) starts off.
 A fourth value in a `SKINS` line is the level that unlocks it (Galaxy: 8, Legend).
+
+### Ranks
+`RANK_AT` (app.js) holds the badges needed per level, `PLEVELS` the names and `ARMORS` (armor.js) the looks: keep the three the same length. What sticks out of the body (horns, wings, halo) is drawn in `src/gear.js`; what moves around it is in `gearAlive` / `gearBehind` (motion.js).

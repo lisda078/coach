@@ -81,3 +81,18 @@
 :root[data-skin="galaxy"] #app::before{animation:galaxy 60s ease-in-out infinite;transform-origin:50% 0}
 @keyframes chrome{0%,60%{transform:translateX(0)}88%,100%{transform:translateX(460%)}}
 :root[data-skin="phantom"] #app::after{content:"";position:absolute;z-index:-1;top:60px;bottom:0;left:-60%;width:50%;pointer-events:none;background:linear-gradient(100deg,transparent,rgba(230,238,246,.1),transparent);animation:chrome 12s ease-in-out infinite}
+
+/* the top armours */
+.ember{animation:ember 4.2s ease-in infinite}
+@keyframes ember{0%{opacity:0;transform:translateY(30px)}25%{opacity:1}100%{opacity:0;transform:translate(8px,-130px)}}
+.mote{animation:mote 5s ease-in-out infinite}
+@keyframes mote{0%,100%{opacity:.1;transform:translateY(8px)}50%{opacity:1;transform:translateY(-8px)}}
+svg .zap path{fill:none!important;stroke:#dff6ff!important;stroke-opacity:1!important;stroke-width:3!important;stroke-linejoin:round;opacity:1!important}
+.zap{opacity:0;animation:zap 4.3s linear infinite}
+.zap.z2{animation-duration:5.9s;animation-delay:-2s}
+@keyframes zap{0%,86%,91%,100%{opacity:0}87%,89%{opacity:1}88%{opacity:.25}93%{opacity:.9}95%{opacity:0}}
+svg .rays path{stroke:none!important;opacity:1!important}
+.rays{transform-origin:190px 170px;animation:rays 40s linear infinite}
+@keyframes rays{to{transform:rotate(360deg)}}
+.oldarm{animation:oldarm .5s ease-out both}
+@keyframes oldarm{to{opacity:0}}

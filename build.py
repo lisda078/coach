@@ -6,7 +6,7 @@ try: last=ver(subprocess.check_output(['git','show','HEAD:src/app.js'], text=Tru
 except Exception: last=None
 if last and ver(pathlib.Path('src/app.js').read_text(encoding='utf-8'))==last: sys.exit(f'APP_VERSION is still {last}: raise it in src/app.js first')
 s=pathlib.Path('src')
-css=(s/'style.css').read_text()+(s/'skins.css').read_text()+(s/'motion.css').read_text(); js=(s/'data.js').read_text()+"\n"+(s/'figures.js').read_text()+"\n"+(s/'armor.js').read_text()+"\n"+(s/'store.js').read_text()+"\n"+(s/'motion.js').read_text()+"\n"+(s/'app.js').read_text()
+css=(s/'style.css').read_text()+(s/'skins.css').read_text()+(s/'motion.css').read_text(); js=(s/'data.js').read_text()+"\n"+(s/'figures.js').read_text()+"\n"+(s/'armor.js').read_text()+"\n"+(s/'gear.js').read_text()+"\n"+(s/'store.js').read_text()+"\n"+(s/'motion.js').read_text()+"\n"+(s/'app.js').read_text()
 html=f'''<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">

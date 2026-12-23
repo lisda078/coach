@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = "3.16.0";
+const APP_VERSION = "3.17.0";
 /* ============ helpers ============ */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -2611,7 +2611,7 @@ const A = {
   skinSheet: () => skinSheet(),
   motionSheet: () => motionSheet(),
   toggleMotion: d => { if (d.k) (S.settings.motions = S.settings.motions || {})[d.k] = motionOn(d.k) ? 0 : 1; else S.settings.motion = S.settings.motion === false; save(); applyTheme(); rerender(); },
-  pickSkin: d => { if (skinLocked(d.k)) { const l = SKINS.find(x => x[0] === d.k)[3], need = (l - 1) * levelInfo().per - levelInfo().n; toast(`${need} more badge${need === 1 ? "" : "s"} to unlock it`); return; } S.settings.skin = d.k; save(); applyTheme(); rerender(); const sh = topSheet(); if (sh && sh.refresh) sh.refresh(); },
+  pickSkin: d => { if (skinLocked(d.k)) { const l = SKINS.find(x => x[0] === d.k)[3], need = RANK_AT[l - 1] - levelInfo().n; toast(`${need} more badge${need === 1 ? "" : "s"} to unlock it`); return; } S.settings.skin = d.k; save(); applyTheme(); rerender(); const sh = topSheet(); if (sh && sh.refresh) sh.refresh(); },
   delSkin: async d => { if (!d.k || d.k === "classic") return; if (d.k === (S.settings.skin || "classic")) { toast("Switch to another skin first"); return; } const s = SKINS.find(x => x[0] === d.k); if (!(await confirmBox("Delete skin", `Remove \u201c${s ? s[1] : d.k}\u201d from your skins? You can ask Claude to add it back later.`, "Delete"))) return; S.settings.skinsHidden = [...(S.settings.skinsHidden || []), d.k]; save(); const sh = topSheet(); if (sh && sh.refresh) sh.refresh(); rerender(); },
 
   setTabAccent: d => { const c = colCfg(), m = c.tabAccent = c.tabAccent || {}; m[d.t] = d.k; colOpen = ""; save(); applyTheme(); rerender(); },
@@ -3269,20 +3269,21 @@ function checkBadges() {
   if (fresh.length) { S.badges = [...have]; save(); }
   return fresh;
 }
-const PLEVELS = ["Rookie", "Regular", "Athlete", "Grinder", "Beast", "Machine", "Titan", "Legend"];
-function levelInfo() { const n = (S.badges || []).length, per = 8, lv = Math.min(PLEVELS.length - 1, Math.floor(n / per)); return { lv: lv + 1, name: PLEVELS[lv], into: n - lv * per, per, n }; }
+const PLEVELS = ["Rookie", "Regular", "Athlete", "Grinder", "Beast", "Machine", "Titan", "Legend", "Champion", "Warlord", "Dragonlord", "Immortal", "God mode"];
+const RANK_AT = [0, 8, 16, 24, 32, 40, 48, 56, 58, 61, 64, 67, 70]; // badges needed for each level
+function levelInfo() { const n = (S.badges || []).length, lv = RANK_AT.filter(x => n >= x).length - 1; return { lv: lv + 1, name: PLEVELS[lv], into: n - RANK_AT[lv], per: (RANK_AT[lv + 1] || BADGES.length) - RANK_AT[lv], n }; }
 // the armour worn: your highest rank, unless you picked an earlier one
 const rankTop = () => levelInfo().lv - 1;
 const wornArmor = () => { const w = S.settings.armor; return w == null ? rankTop() : Math.min(w, rankTop()); };
 const rankRedraw = () => { const x = $(".rkrow"), left = x ? x.scrollLeft : 0; rerender(); const y = $(".rkrow"); if (y) y.scrollLeft = left; };
-const helmet = () => `<svg class="helmet" viewBox="138 6 104 104" aria-hidden="true">${armorImage(wornArmor(), "front")}</svg>`;
+const helmet = () => `<svg class="helmet" viewBox="${ARMORS[wornArmor()].gear ? "116 -40 148 148" : "138 6 104 104"}" aria-hidden="true">${armorImage(wornArmor(), "front")}</svg>`;
 let rankSel = null, rankSide = "front";
 function rankStage() {
-  const top = rankTop(), worn = wornArmor(), n = rankSel ?? worn, need = n * levelInfo().per - levelInfo().n;
+  const top = rankTop(), worn = wornArmor(), n = rankSel ?? worn, need = RANK_AT[n] - levelInfo().n;
   const act = n > top ? `<div class="rkneed">${need} more badge${need === 1 ? "" : "s"}</div>` : n !== worn ? `<button class="btn small" data-a="rankWear" data-n="${n}">Wear</button>` : `<div class="rkneed">Wearing</div>`;
-  return `<button class="rkfig ${n > top ? "locked" : ""}" data-a="rankTurn" aria-label="Turn the mannequin around"><svg class="${n > top ? "" : "alive"}" viewBox="0 0 380 744" aria-hidden="true">${armorImage(n, rankSide)}${n > top ? "" : aliveSVG(n, rankSide)}</svg></button><div class="rkname">${PLEVELS[n]} · ${ARMORS[n].name}</div>${act}`;
+  return `<button class="rkfig ${ARMORS[n].gear ? "wide" : ""} ${n > top ? "locked" : ""}" data-a="rankTurn" aria-label="Turn the mannequin around"><svg class="${n > top ? "" : "alive"}" viewBox="${armorView(n)}" aria-hidden="true">${gearBehind(n)}${armorImage(n, rankSide)}${aliveSVG(n, rankSide)}</svg></button><div class="rkname">${PLEVELS[n]} · ${ARMORS[n].name}</div>${act}`;
 }
-const rankRow = () => { const top = rankTop(), worn = wornArmor(), n = rankSel ?? worn, per = levelInfo().per; return `<div class="rkrow">${PLEVELS.map((nm, i) => `<button class="rk ${i === n ? "on" : ""} ${i > top ? "locked" : ""}" data-a="rankPick" data-n="${i}"><svg viewBox="0 0 380 744" aria-hidden="true">${armorImage(i, "front", 1)}</svg><b>${nm}</b><small>${i > top ? `🔒 ${i * per}` : i === worn ? "✓" : "Unlocked"}</small></button>`).join("")}</div>`; };
+const rankRow = () => { const top = rankTop(), worn = wornArmor(), n = rankSel ?? worn; return `<div class="rkrow">${PLEVELS.map((nm, i) => `<button class="rk ${i === n ? "on" : ""} ${i > top ? "locked" : ""}" data-a="rankPick" data-n="${i}"><svg class="${ARMORS[i].gear ? "wide" : ""}" viewBox="${armorView(i)}" aria-hidden="true">${armorImage(i, "front", 1)}</svg><b>${nm}</b><small>${i > top ? `🔒 ${RANK_AT[i]}` : i === worn ? "✓" : "Unlocked"}</small></button>`).join("")}</div>`; };
 // a new rank: say so once, with the new armour
 function rankCheck() {
   const lv = levelInfo().lv; if (S.rankSeen == null) { S.rankSeen = lv; save(); return; }
@@ -3511,7 +3512,7 @@ function mannequin(f) {
   const parts = ANATOMY[f.side].parts;
   const paint = Object.keys(parts).map(z => { const c = f.main[z] ? "m" : f.help.has(z) ? "h" : ""; return c ? `<path class="${c}" d="${parts[z]}"/>` : ""; }).join("");
   const n = wornArmor(); // on a rank armour the colour is a see-through layer, so the armour stays visible on trained muscles too
-  return `<svg class="${f.head ? "head" : ""} ${n ? "worn" : ""} alive arm${n}" viewBox="${f.view}" preserveAspectRatio="xMidYMax meet" aria-hidden="true">${armorImage(n, f.side)}${paint}${aliveSVG(n, f.side)}</svg>`;
+  return `<svg class="${f.head ? "head" : ""} ${n ? "worn" : ""} ${ARMORS[n].gear ? "geared" : ""} alive arm${n}" viewBox="${f.view}" preserveAspectRatio="xMidYMax meet" aria-hidden="true">${armorImage(n, f.side)}${paint}${aliveSVG(n, f.side)}</svg>`;
 }
 /* the mannequin during a workout: zoomed on the exercise you're on, its muscles fill up from the bottom with every set */
 let nowWas = {};
@@ -3526,7 +3527,7 @@ function nowFig(x) {
   const y0 = Math.min(...boxes.map(b => b[1])) - 2, y1 = Math.max(...boxes.map(b => b[3])) + 2, top = p => +(y1 - p * (y1 - y0)).toFixed(1), p = x.done / x.all;
   const was = nowWas.id === x.ae.exId ? nowWas.p : p, move = was !== p && motionOK("set"); nowWas = { id: x.ae.exId, p };
   const ds = main.map(z => `<path class="m" d="${parts[z]}"/>`).join(""), help = Object.keys(parts).filter(z => !x.f.main[z] && x.f.help.has(z)).map(z => `<path class="h" d="${parts[z]}"/>`).join("");
-  return `<svg class="${x.f.head ? "head" : ""} ${n ? "worn" : ""} alive arm${n}" viewBox="${x.f.view}" preserveAspectRatio="xMidYMax meet" aria-hidden="true">${armorImage(n, x.f.side)}<g class="faint">${help}${ds}</g><clipPath id="${id}"><rect x="0" width="380" height="744" y="${top(p)}">${move ? `<animate attributeName="y" from="${top(was)}" to="${top(p)}" dur="0.7s" calcMode="spline" keyTimes="0;1" keySplines=".2 .8 .2 1"/>` : ""}</rect></clipPath><g clip-path="url(#${id})">${ds}</g></svg>`;
+  return `<svg class="${x.f.head ? "head" : ""} ${n ? "worn" : ""} ${ARMORS[n].gear ? "geared" : ""} alive arm${n}" viewBox="${x.f.view}" preserveAspectRatio="xMidYMax meet" aria-hidden="true">${armorImage(n, x.f.side)}<g class="faint">${help}${ds}</g><clipPath id="${id}"><rect x="0" width="380" height="744" y="${top(p)}">${move ? `<animate attributeName="y" from="${top(was)}" to="${top(p)}" dur="0.7s" calcMode="spline" keyTimes="0;1" keySplines=".2 .8 .2 1"/>` : ""}</rect></clipPath><g clip-path="url(#${id})">${ds}</g></svg>`;
 }
 const nowText = x => x.done >= x.all ? "Done ✓" : x.wu ? "Warm-up" : `Set ${x.done + 1} of ${x.all}`;
 const nowCard = x => `<div class="nowc"><div class="nowt"><b>${nowText(x)}</b><span>${esc(EX(x.ae.exId).muscle)}</span></div><div class="hfig">${nowFig(x)}</div></div>`;

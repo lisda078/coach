@@ -670,3 +670,8 @@ body:not(.in-sheet) .rest{bottom:calc(66px + var(--safe-b))}
 .hfig .faint{opacity:.26}
 .ffig.hfig{position:relative;right:auto;top:auto;bottom:auto;width:230px;height:170px;flex:none;padding:0;background:none;-webkit-mask-image:radial-gradient(closest-side,#000 72%,transparent);mask-image:radial-gradient(closest-side,#000 72%,transparent)}
 @media (max-height:740px){.ffig.hfig{display:none}}
+
+.rkfig.wide{width:100%;max-width:360px;height:400px}
+.rk svg.wide{width:84px}
+.rkfig.locked svg{opacity:1}
+.hfig svg.head.geared{top:0;height:100%}
