@@ -390,6 +390,7 @@ function switchTab(t) {
   if (t === tab) { if (stacks[t].length > 1) { stacks[t] = [stacks[t][0]]; render("pop"); } view().scrollTo({ top: 0, behavior: "smooth" }); return; }
   tab = t; applyTheme(); $$(".view").forEach(v => v.classList.toggle("hidden", v.id !== "v-" + t)); $$(".tabbar button").forEach(b => b.classList.toggle("on", b.dataset.t === t)); render(); document.body.classList.toggle("scrolled", (view().scrollTop || 0) > 8);
   if (t === "sum") syncGist(false);
+  if (t === "food") gumSync();
 }
 function onScroll(v) { const sc = v.scrollTop > 8; const n = v.querySelector(".nav"); if (n) n.classList.toggle("scrolled", sc); if (v.classList.contains("view") && !v.classList.contains("hidden")) document.body.classList.toggle("scrolled", sc); }
 function nav(title, { back, right = "", left = "" } = {}) {
@@ -1046,10 +1047,10 @@ SCR.foodHome = () => {
     const list = items.filter(i => i.meal === k);
     const kc = list.reduce((a, i) => a + i.kcal100 * (+i.grams || 0) / 100, 0);
     h += `<div class="sechead"><span>${label}</span><span style="display:flex;align-items:center;gap:10px">${list.length ? fmtN(kc) + " kcal" : ""}<button class="mealmore" data-a="mealMenu" data-meal="${k}" aria-label="Copy options">•••</button></span></div><div class="sec"><div class="group">`;
-    h += list.map(i => i.mealId || i.parts ? row({ t: esc(i.name), lead: foodThumb((() => { const sm = (S.savedMeals || []).find(m => m.id === i.mealId); return sm ? { photo: sm.photo || i.photo, emoji: mealEmoji(sm), name: i.name } : { photo: i.photo, emoji: (i.parts || []).map(foodEmoji).find(Boolean), name: i.name }; })(), 36), s: `${esc((i.parts || []).map(p => p.name.split(",")[0]).join(", ")).slice(0, 80)} · P ${Math.round(i.p100 * i.grams / 100)} · C ${Math.round(i.c100 * i.grams / 100)} · F ${Math.round(i.f100 * i.grams / 100)}`, v: fmtN(i.kcal100 * i.grams / 100), a: "editFood", d: { id: i.id }, sdel: "delFood" }) : row({ t: esc(i.name), lead: foodThumb((() => { const db = S.customFoods.find(x => x.name === i.name); return db ? db : i; })(), 36), s: `${fmtN(i.grams)} ${unitOf(i)} · P ${Math.round(i.p100 * i.grams / 100)} · C ${Math.round(i.c100 * i.grams / 100)} · F ${Math.round(i.f100 * i.grams / 100)}`, v: fmtN(i.kcal100 * i.grams / 100), a: "editFood", d: { id: i.id }, sdel: "delFood" })).join("");
+    h += list.map(i => i.mealId || i.parts ? row({ t: esc(i.name), lead: foodThumb((() => { const sm = (S.savedMeals || []).find(m => m.id === i.mealId); return sm ? { photo: sm.photo || i.photo, emoji: mealEmoji(sm), name: i.name } : { photo: i.photo, emoji: (i.parts || []).map(foodEmoji).find(Boolean), name: i.name }; })(), 36), s: `${esc((i.parts || []).map(p => p.name.split(",")[0]).join(", ")).slice(0, 80)} · P ${Math.round(i.p100 * i.grams / 100)} · C ${Math.round(i.c100 * i.grams / 100)} · F ${Math.round(i.f100 * i.grams / 100)}`, v: fmtN(i.kcal100 * i.grams / 100), a: "editFood", d: { id: i.id }, sdel: "delFood" }) : row({ t: esc(i.name), lead: foodThumb((() => { const db = S.customFoods.find(x => x.name === i.name); return db ? db : i; })(), 36), s: `${i.piece ? r1(i.grams / i.piece) + "×" : fmtN(i.grams) + " " + unitOf(i)} · P ${Math.round(i.p100 * i.grams / 100)} · C ${Math.round(i.c100 * i.grams / 100)} · F ${Math.round(i.f100 * i.grams / 100)}`, v: fmtN(i.kcal100 * i.grams / 100), a: "editFood", d: { id: i.id }, sdel: "delFood" })).join("");
     // suggestions vanish once anything is logged for that meal
     const hid = (S.sugHide || {})[foodDay] || [];
-    const sug = list.length || isCheatDay(foodDay) || hid.includes("slot:" + k) ? [] : routineMeals().filter(m => menuOf(m) === dayMenu(foodDay).id && m.slot === k && !mealLoggedOn(m, foodDay) && !hid.includes(m.id));
+    const sug = list.some(i => !i.piece) || isCheatDay(foodDay) || hid.includes("slot:" + k) ? [] : routineMeals().filter(m => menuOf(m) === dayMenu(foodDay).id && m.slot === k && !mealLoggedOn(m, foodDay) && !hid.includes(m.id));
     h += sug.map(m => { const t = mealTotals(m), sv = Math.max(1, +m.servings || 1); return `<div class="row ind sugrow" data-a="routineTap" data-id="${m.id}" style="cursor:pointer">${foodThumb(m, 36)}<div class="grow"><div class="t ell">${esc(m.name)}</div><div class="s ell">Suggested · ${fmtN(t.k / sv)} kcal · P ${Math.round(t.p / sv)}${m.items.some(i => i.flex) ? " · 🥦 pick veg" : ""}</div></div><button class="addchip" data-a="routineAdd" data-id="${m.id}">Add</button><button class="sugx" data-a="sugHide" data-id="${m.id}" aria-label="Hide for today">✕</button></div>`; }).join("");
     h += `<div class="row addrow"><button class="link" data-a="addFood" data-meal="${k}">${IC.plus} Food</button>${(S.savedMeals || []).length ? `<button class="link" data-a="pickMyMeal" data-meal="${k}">${IC.list} My meals</button>` : ""}</div>` + (list.length > 1 ? row({ t: "Save this meal for next time", a: "saveMeal", d: { meal: k }, cls: "link" }) : "") + `</div></div>`;
   });
@@ -2302,6 +2303,29 @@ function dayFromText(t) {
   if ((m = t.toLowerCase().match(/(\d{1,2})\.?\s+([a-zéû]{3,4})[a-zéû]*\.?\s+(\d{4})/)) && mon[m[2]] ) return `${m[3]}-${pad(mon[m[2]])}-${pad(+m[1])}`;
   return null;
 }
+/* ---- one-tap gum button: an iPhone Shortcut on the Home Screen drops gum-YYYY-MM-DD-HHmmss.txt in the Gist, Coach files it under Snacks ---- */
+const GUM = { name: "Airwaves Strong gum", kcal100: 142, p100: 0, c100: 59, f100: 0 }, GUM_G = 1.4, GUM_FILE = /^gum-(\d{4}-\d{2}-\d{2})-\d{6}\.txt$/i;
+let gumBusy = false, gumAt = 0;
+async function gumSync() {
+  const id = (S.settings.gistId || "").trim(), tok = (secrets().gistToken || "").trim();
+  if (!id || !tok || gumBusy || Date.now() - gumAt < 15000) return;
+  gumBusy = true; gumAt = Date.now();
+  try {
+    const r = await fetch("https://api.github.com/gists/" + encodeURIComponent(id), { headers: { Accept: "application/vnd.github+json", Authorization: "Bearer " + tok }, cache: "no-store" });
+    if (!r.ok) throw new Error("GitHub said " + r.status);
+    const found = Object.keys((await r.json()).files || {}).filter(f => GUM_FILE.test(f));
+    // remember what was counted, so a file that couldn't be removed is never counted twice
+    const seen = S.gumSeen = S.gumSeen || [], fresh = found.filter(f => !seen.includes(f));
+    fresh.forEach(f => {
+      const day = f.match(GUM_FILE)[1], L = S.meals[day] = S.meals[day] || [], e = L.find(i => i.meal === "snack" && i.piece && i.name === GUM.name);
+      if (e) e.grams = r1((+e.grams || 0) + GUM_G); else L.push({ id: uid(), meal: "snack", ...GUM, grams: GUM_G, piece: GUM_G });
+      seen.push(f);
+    });
+    if (fresh.length) { S.gumSeen = seen.slice(-200); save(); rerender(); toast(fresh.length === 1 ? "Gum added to snacks" : `${fresh.length} gums added to snacks`); }
+    if (found.length) { const files = {}; found.forEach(f => files[f] = null); gistWrite(id, tok, { files }).catch(() => { }); }
+  } catch (e) { console.warn("gum", e); }
+  gumBusy = false;
+}
 async function syncGist(manual, force) {
   const id = (S.settings.gistId || "").trim(); if (!id || syncing) { if (manual && !id) toast("Add your Gist ID in Settings first"); return; }
   if (!manual && !force && Date.now() - (S.settings.lastSync || 0) < 10 * 60000) return;
@@ -2315,7 +2339,7 @@ async function syncGist(manual, force) {
     const j = await r.json(); let n = 0; const old = [], seen = [];
     const gistDay = j.updated_at ? dkey(new Date(j.updated_at)) : dkey();
     for (const [fn, f] of Object.entries(j.files || {})) {
-      if (fn === "readme.txt" || fn === "coach-backup.json") continue;
+      if (fn === "readme.txt" || fn === "coach-backup.json" || /^gum-/i.test(fn)) continue;
       let txt = f.content; if (f.truncated && f.raw_url) txt = await (await fetch(f.raw_url)).text();
       seen.push(`${fn}: ${String(txt || "").slice(0, 140)}`);
       if (/^health/i.test(fn)) S.settings.lastRaw = String(txt || "").slice(0, 8000);
@@ -4348,7 +4372,7 @@ function boot() {
   if (!S.settings.menusV1) { menus(); (S.savedMeals || []).forEach(m => { if (!m.menu) m.menu = /no gym|rest/i.test(m.name) ? "rest" : "gym"; }); S.settings.menusV1 = 1; save(); }
   if (!S.settings.mealsV2) { const mv = { "Greek yogurt bowl": "morning", "Pre-training oats": "pretrain" }; (S.savedMeals || []).forEach(m => { if (mv[m.name] && m.slot === "snack") { m.slot = mv[m.name]; Object.values(S.meals).forEach(L => L.forEach(i => { if (i.mealId === m.id && i.meal === "snack") i.meal = m.slot; })); } }); S.settings.mealsV2 = 1; save(); }
   try { Object.keys(S.portions || {}).forEach(k => { S.portions[k] = cleanPortions(S.portions[k].filter(p => !(p.g === 100 && /^1 serving/.test(p.label)))); if (!S.portions[k].length) delete S.portions[k]; }); save(); } catch (e) { } addEventListener("online", refreshSync); addEventListener("offline", refreshSync); applyTheme(); try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme); } catch (e) { }
-  checkUpdate(); document.addEventListener("visibilitychange", () => { if (!document.hidden) checkUpdate(); });
+  checkUpdate(); document.addEventListener("visibilitychange", () => { if (!document.hidden) { checkUpdate(); gumSync(); } }); gumSync();
   registerSW(); setTimeout(autoBackup, 3000);
   getSample();
   if (S.active) setTimeout(openActive, 200);
