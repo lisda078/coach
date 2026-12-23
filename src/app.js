@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = "3.4.0";
+const APP_VERSION = "3.5.0";
 /* ============ helpers ============ */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -77,7 +77,7 @@ const LS = "coach.v1", LS_SECRET = "coach.secret.v1";
 function defaults() {
   return {
     v: 1, savedAt: 0,
-    settings: { name: "", bodyWeight: 75, goal: "build", kcalGoal: 2600, proteinGoal: 150, stepGoal: 10000, activeGoal: 500, restingEst: 1750, topSessions: 1, defaultRest: 90, gistId: "", lastSync: 0, warmups: true, barWeight: 20, autoBackup: false, lastBackup: 0, waterGoal: 2500, deloadEvery: 8, voice: true, sex: "m" },
+    settings: { name: "", skin: "easysport", skinsHidden: [], bodyWeight: 75, goal: "build", kcalGoal: 2600, proteinGoal: 150, stepGoal: 10000, activeGoal: 500, restingEst: 1750, topSessions: 1, defaultRest: 90, gistId: "", lastSync: 0, warmups: true, barWeight: 20, autoBackup: false, lastBackup: 0, waterGoal: 2500, deloadEvery: 8, voice: true, sex: "m" },
     custom: [], exNotes: {}, exVideo: {}, prog: {}, routines: [], workouts: [], active: null,
     meals: {}, health: {}, body: {}, customFoods: [], recentFoods: [], savedMeals: [], badges: [], levelUps: 0, plan: {}, water: {}, deload: {}, measure: {}, reportSeen: "", shop: { counts: {}, ticks: {}, extra: [] },
   };
@@ -1140,7 +1140,8 @@ SCR.settings = () => {
   let h = nav("Settings", { back: tab === "sum" ? tabName("sum") : "Back" }) + `<div class="large">Settings</div>`;
   const th = g.theme || "auto", np = canNotify() ? Notification.permission : "unsupported";
   h += `<div class="sechead"><span>Appearance</span></div><div class="seg">${[["auto", "Automatic"], ["light", "Light"], ["dark", "Dark"]].map(([k, l]) => `<button class="${th === k ? "on" : ""}" data-a="setTheme" data-k="${k}">${l}</button>`).join("")}</div>
-   ${colourSection(g)}`;
+   ${colourSection(g)}
+   <div class="sechead"><span>Skin</span></div><div class="sec"><div class="group">${row({ t: "App skin", s: (SKINS.find(x => x[0] === (g.skin || "classic")) || SKINS[0])[1], a: "skinSheet", chev: true })}</div><div class="secfoot">Switch the whole look \u2014 your workouts, food and settings stay the same.</div></div>`;
   { const ord = tabOrder(), vis = ord.filter(tabShown).length;
     h += `<div class="sechead"><span>Tab bar</span></div><div class="sec"><div class="group">${ord.map((k, i) => `<div class="row ${tabShown(k) ? "" : "dimrow"}" data-drag="tab" data-di="${i}"><span class="grip" data-grip>≡</span><div class="grow"><input class="inl" style="text-align:left;width:100%;color:var(--text)" data-c="tabName" data-k="${k}" value="${esc(tabName(k))}" placeholder="${esc(TABS.find(x => x[0] === k)[1])}" maxlength="14"></div>${sw(tabShown(k), "tabToggle", { k }, tabShown(k) && vis <= 1)}</div>`).join("")}</div><div class="secfoot">Tap a name to rename it, hold ≡ and drag to reorder. At least one tab stays on. If you hide Summary, Settings moves to a ⚙︎ button at the top of your first tab.</div></div>`; }
   h += `<div class="sechead"><span>Rest timer</span></div><div class="sec"><div class="group">${row({ t: "Adapt rest to effort", s: "+30 s after a failure set or 0 reps left, −15 s with 3+ left", tail: `<button class="switch ${g.smartRest !== false ? "on" : ""}" data-a="toggleSmartRest"><i></i></button>` })}${row({ t: "Apply recommended rest times", s: "3:00 heavy · 2:00 compound · 1:15 isolation · 1:00 core", a: "reapplyRest", cls: "link" })}</div><div class="secfoot">Drop sets start straight away with no rest. You can still change any exercise's rest in its template.</div></div>`;
@@ -1320,16 +1321,30 @@ function applyTabs() {
 const gearBtn = () => tabShown("sum") ? "" : syncBtn() + `<button class="navbtn" data-a="openSettings" aria-label="Settings">${IC.gear}</button>`;
 
 /* ---- Appearance: light / dark / auto + accent colour ---- */
+const SKINS = [["classic", "Classic", "The original iOS look"], ["easysport", "EasySport", "Navy & lime, bordered cards"]];
 const ACCENTS = [["blue", "#007aff", "#0a84ff"], ["indigo", "#5856d6", "#5e5ce6"], ["purple", "#af52de", "#bf5af2"], ["pink", "#ff2d55", "#ff375f"], ["red", "#ff3b30", "#ff453a"], ["orange", "#ff9500", "#ff9f0a"], ["green", "#28a745", "#30d158"], ["teal", "#30b0c7", "#40c8e0"], ["graphite", "#636366", "#8e8e93"], ["sky", "#32ade6", "#64d2ff"], ["navy", "#1c4fd8", "#4d7cff"], ["mint", "#00c7be", "#63e6e2"], ["lime", "#65b20a", "#8fd629"], ["forest", "#1f7a4d", "#34a86b"], ["yellow", "#d4a300", "#ffd60a"], ["gold", "#b8860b", "#e0b040"], ["coral", "#ff6f61", "#ff8a7a"], ["rose", "#e0457b", "#ff6b9a"], ["magenta", "#d02cc6", "#e95de0"], ["lavender", "#8e7cc3", "#b4a4ef"], ["brown", "#a2845e", "#ac8e68"]];
 const tabAccent = t => { const k = S.settings.colorMode === "page" ? (S.settings.tabAccent || {})[t] : ""; return ACCENTS.find(x => x[0] === (k || S.settings.accent)) || ACCENTS[0]; };
+function skinSheet() {
+  const sh = openSheet(() => {
+    const cur = S.settings.skin || "classic", hidden = S.settings.skinsHidden || [];
+    const list = SKINS.filter(x => !hidden.includes(x[0]));
+    return `<div class="grab"></div><div class="sheethead"><button class="navbtn bold" data-a="closeSheet">Done</button><div class="ttl">Skins</div><span style="width:60px"></span></div>
+    <div class="muted" style="font-size:15px;margin:0 16px 12px">Switch the whole look. Your workouts, food and settings stay exactly the same.</div>
+    <div class="sec"><div class="group">${list.map(([id, name, desc]) => `<div class="row"><button class="grow" data-a="pickSkin" data-k="${id}" style="display:flex;align-items:center;gap:11px;text-align:left;min-width:0"><span class="chk" style="flex:none;${cur === id ? "background:var(--blue);color:#fff" : "opacity:0"}">${IC.check}</span><div class="grow"><div class="t">${esc(name)}</div><div class="s">${esc(desc)}${id === "classic" ? " \u00b7 your original" : ""}</div></div></button>${id !== "classic" && id !== cur ? `<button data-a="delSkin" data-k="${id}" aria-label="Delete ${esc(name)}" style="background:none;border:0;color:var(--sub);padding:8px;flex:none">${IC.trash}</button>` : ""}</div>`).join("")}</div><div class="secfoot">Tap to switch. Classic and the skin in use can't be deleted.</div></div>`;
+  });
+  return sh;
+}
 function isDark() { const m = S.settings.theme || "auto"; return m === "dark" || (m === "auto" && window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches); }
 function applyTheme() {
   const root = document.documentElement, m = S.settings.theme || "auto";
   if (m === "auto") root.removeAttribute("data-theme"); else root.setAttribute("data-theme", m);
   const ac = tabAccent(tab), dark = isDark();
   if (ac[0] === "blue") root.style.removeProperty("--blue"); else root.style.setProperty("--blue", dark ? ac[2] : ac[1]);
+  const skin = S.settings.skin || "classic";
+  if (skin === "classic") root.removeAttribute("data-skin"); else root.setAttribute("data-skin", skin);
+  if (skin === "easysport") { root.style.setProperty("--blue", "#C4F042"); root.style.setProperty("--green", "#C4F042"); } else root.style.removeProperty("--green");
   $$('meta[name="theme-color"]').forEach(x => x.remove());
-  const mt = document.createElement("meta"); mt.name = "theme-color"; mt.content = dark ? "#17171a" : "#f2f2f7"; document.head.appendChild(mt);
+  const mt = document.createElement("meta"); mt.name = "theme-color"; mt.content = skin === "easysport" ? "#0B0D10" : (dark ? "#17171a" : "#f2f2f7"); document.head.appendChild(mt);
 }
 
 let colOpen = "";
@@ -2532,6 +2547,10 @@ const A = {
   syncFix: () => { if ((S.settings.gistId || "").trim() && (secrets().gistToken || "").trim()) backupGist(true).then(() => rerender()); else { push("settings"); setTimeout(() => { const el = [...document.querySelectorAll(".sechead")].find(x => /backup/i.test(x.textContent)); el && el.scrollIntoView({ behavior: "smooth", block: "start" }); }, 350); } },
   syncSnooze: () => { S.settings.syncSnooze = Date.now() + 3 * 864e5; save(); rerender(); },
   setTheme: d => { S.settings.theme = d.k; save(); applyTheme(); rerender(); },
+  skinSheet: () => skinSheet(),
+  pickSkin: d => { S.settings.skin = d.k; save(); applyTheme(); rerender(); const sh = topSheet(); if (sh && sh.refresh) sh.refresh(); },
+  delSkin: async d => { if (!d.k || d.k === "classic") return; if (d.k === (S.settings.skin || "classic")) { toast("Switch to another skin first"); return; } const s = SKINS.find(x => x[0] === d.k); if (!(await confirmBox("Delete skin", `Remove \u201c${s ? s[1] : d.k}\u201d from your skins? You can ask Claude to add it back later.`, "Delete"))) return; S.settings.skinsHidden = [...(S.settings.skinsHidden || []), d.k]; save(); const sh = topSheet(); if (sh && sh.refresh) sh.refresh(); rerender(); },
+
   setTabAccent: d => { const m = S.settings.tabAccent = S.settings.tabAccent || {}; m[d.t] = d.k; colOpen = ""; save(); applyTheme(); rerender(); },
   colOpen: d => { colOpen = colOpen === d.k ? "" : d.k; rerender(); },
   colMode: d => { S.settings.colorMode = d.k; if (d.k === "page") { const m = S.settings.tabAccent = S.settings.tabAccent || {}; tabOrder().forEach(k => { if (!m[k]) m[k] = S.settings.accent || "blue"; }); } colOpen = ""; save(); applyTheme(); rerender(); },

@@ -617,3 +617,30 @@ body:not(.in-sheet) .rest{bottom:calc(66px + var(--safe-b))}
 .mmsel{margin-top:8px;width:100%;text-align:left;display:flex;align-items:center;gap:8px}
 .mmsel svg{width:18px;height:18px;flex:0 0 auto;color:var(--sub)}
 .mmsel .grow{flex:1;min-width:0}
+
+/* ===== EasySport skin (navy + lime, bordered cards) ===== */
+:root[data-skin="easysport"]{
+  color-scheme:dark;
+  --bg:#0B0D10; --card:#15181D; --card2:#1D2128; --text:#F5F7FA; --sub:#9aa3b0;
+  --sep:#2A2F38; --fill:rgba(196,240,66,.12);
+  --red:#FF4655; --pink:#FF4655; --orange:#FFA33C; --teal:#7DB4FF; --purple:#C084FC; --indigo:#7DB4FF; --yellow:#E3BC4A;
+  --bar:rgba(11,13,16,.9); --sheet:rgba(21,24,29,.98); --shadow:none;
+}
+/* dark ink on filled lime accents so text stays readable */
+:root[data-skin="easysport"] .btn,
+:root[data-skin="easysport"] .btn.green,
+:root[data-skin="easysport"] .pill.on,
+:root[data-skin="easysport"] .chips .pill.on,
+:root[data-skin="easysport"] .fpill.on,
+:root[data-skin="easysport"] .labelbtn,
+:root[data-skin="easysport"] .addchip,
+:root[data-skin="easysport"] .chk{ color:#0B0D10 !important; }
+:root[data-skin="easysport"] .btn svg,:root[data-skin="easysport"] .chk svg{ color:#0B0D10 }
+/* bordered, rounded cards (the EasySport look) */
+:root[data-skin="easysport"] .sec>.group,
+:root[data-skin="easysport"] .sec>.card,
+:root[data-skin="easysport"] .card{ border:1px solid var(--sep); border-radius:16px }
+:root[data-skin="easysport"] .seg{ border:1px solid var(--sep); border-radius:12px }
+:root[data-skin="easysport"] .seg button.on{ background:var(--blue)!important; color:#0B0D10!important; box-shadow:none }
+:root[data-skin="easysport"] .tabbar{ border-top:1px solid var(--sep); background:var(--bar) }
+:root[data-skin="easysport"] .nav.scrolled{ border-bottom:1px solid var(--sep) }
