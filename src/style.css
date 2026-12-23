@@ -474,9 +474,6 @@ ol.steps li+li{margin-top:6px}
 .feel{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:10px 12px 0;font-size:13px}
 .feel .pill{height:28px;font-size:13px;color:var(--text)}
 .feel .pill.on{color:#fff}
-.glasses{display:flex;gap:5px;margin-top:10px;flex-wrap:wrap}
-.glasses span{width:18px;height:24px;border-radius:3px 3px 6px 6px;background:var(--fill)}
-.glasses span.on{background:var(--water)}
 .mbar{display:grid;grid-template-columns:84px minmax(0,1fr) 28px;align-items:center;gap:8px;font-size:14px;padding:4px 0}
 .mbar div{height:8px;background:var(--fill);border-radius:4px;overflow:hidden}
 .mbar i{display:block;height:100%;border-radius:4px}
@@ -596,8 +593,6 @@ body:not(.in-sheet) .rest{bottom:calc(66px + var(--safe-b))}
 [data-drag]{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .grip{color:var(--sub);font-size:20px;padding:0 10px 0 0;touch-action:none}
 
-.wlink{background:none;border:0;padding:0;font:inherit;font-weight:600;color:var(--water);display:flex;gap:8px;align-items:baseline}
-.wlink span{font-weight:500;font-size:13px;color:var(--blue)}
 .wtime{width:50px;color:var(--sub);font-variant-numeric:tabular-nums;font-size:15px}
 
 

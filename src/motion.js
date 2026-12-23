@@ -1,10 +1,10 @@
 /* ============ motion ============
    Everything that moves lives here and in motion.css. Settings → Animations has a switch for each kind and one for all;
    the iPhone's Reduce Motion turns everything off. The moving background starts switched off. */
-const MOTIONS = [["body", "Mannequin moves"], ["light", "Light on the armour"], ["bg", "Moving background", 1], ["set", "Sets and rest timer"], ["num", "Numbers and rings"], ["party", "Confetti and big moments"]];
+const MOTIONS = [["body", "Mannequin moves"], ["light", "Light on the armour"], ["bg", "Moving background", 1], ["water", "Water waves"], ["set", "Sets and rest timer"], ["num", "Numbers and rings"], ["party", "Confetti and big moments"]];
 const motionOn = k => { const m = (S.settings.motions || {})[k]; return m == null ? !MOTIONS.find(x => x[0] === k)[2] : !!m; };
 const motionOK = k => S.settings.motion !== false && !matchMedia("(prefers-reduced-motion: reduce)").matches && (!k || motionOn(k));
-function motionClasses() { const c = document.documentElement.classList; c.toggle("still", !motionOK()); ["body", "light", "bg"].forEach(k => c.toggle("no-" + k, !motionOn(k))); }
+function motionClasses() { const c = document.documentElement.classList; c.toggle("still", !motionOK()); ["body", "light", "bg", "water"].forEach(k => c.toggle("no-" + k, !motionOn(k))); }
 function motionSheet() {
   const sw_ = (on, d) => `<button class="switch ${on ? "on" : ""}" data-a="toggleMotion" ${d} aria-label="Switch"><i></i></button>`;
   return openSheet(() => { const all = S.settings.motion !== false; return `<div class="grab"></div><div class="sheethead"><span style="width:60px"></span><div class="ttl">Animations</div><button class="navbtn bold" data-a="closeSheet">Done</button></div>
@@ -54,7 +54,7 @@ function enterFx(root) {
   root.querySelectorAll(".tv,.rl2").forEach(el => [...el.childNodes].forEach(n => { if (n.nodeType === 3 && n.nodeValue.trim()) countUp(n); }));
   root.querySelectorAll("circle[stroke-dasharray]").forEach((c, i) => { const v = c.getAttribute("stroke-dasharray"), all = v.split(/[ ,]+/)[1]; if (all && !/^0(\s|$)/.test(v)) animOf(c, [{ strokeDasharray: `0px ${all}px` }, { strokeDasharray: `${parseFloat(v)}px ${all}px` }], { duration: 800, delay: i < 8 ? i * 25 : 0, fill: "backwards" }); });
   root.querySelectorAll(".mb i,.pbar i,.mbar i,.stbar i").forEach(b => { b.style.transformOrigin = "0 50%"; animOf(b, [{ transform: "scaleX(0)" }, { transform: "none" }], { duration: 700 }); });
-  root.querySelectorAll(".glasses span.on").forEach((g, i) => animOf(g, [{ transform: "scaleY(0)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 300, delay: i * 35, fill: "backwards" }));
+  if (motionOK("water")) root.querySelectorAll(".lev").forEach(l => animOf(l, [{ transform: "translateY(112%)" }, { transform: getComputedStyle(l).transform }], { duration: 1100, fill: "backwards" }));
 }
 
 /* a set is done: the tick pops, the row lights up, the kilos count up; a record gets a gold burst */

@@ -28,3 +28,6 @@ A fourth value in a `SKINS` line is the level that unlocks it (Galaxy: 8, Legend
 
 ### Logos
 `icon.png` is the Home Screen logo (one for everyone, raise `?v=` in build.py when it changes). `src/loaders.js` holds the loading logo of each skin: a new skin needs a line there.
+
+### Water card
+`src/water.js` + `src/water.css`. A new skin needs its water colours (`--w1 --w2 --wl --tank`) in water.css; check the text on top of them.

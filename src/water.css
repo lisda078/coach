@@ -1,0 +1,40 @@
+/* ============ water card: the top of the card is a tank that fills with waves ============ */
+/* every skin sets its water here: --w1 top, --w2 bottom, --wl line on the waves. The text keeps the skin's own colour,
+   so the water must be dark enough under white text and light enough under dark text. */
+:root{--w1:#63cbe8;--w2:#2fa6cc;--wl:none;--tank:var(--fill)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]):not([data-skin]){--w1:#1b7fa0;--w2:#0c4f6b}}
+:root[data-theme="dark"]:not([data-skin]){--w1:#1b7fa0;--w2:#0c4f6b}
+:root[data-skin="easysport"]{--w1:#1b76bb;--w2:#0a4a96;--tank:#1d2128}
+:root[data-skin="carbon"]{--w1:#22708f;--w2:#0b3447;--tank:#22252a}
+:root[data-skin="glass"]{--w1:#2a78c4;--w2:#0f4fae}
+:root[data-skin="stealth"]{--w1:#4d4d4d;--w2:#262626;--wl:#fff;--tank:#101010}
+:root[data-skin="retro"]{--w1:#8d9e6b;--w2:#83945f;--wl:#1c2a12;--tank:#cfdab3}
+:root[data-skin="track"]{--w1:#7db3f0;--w2:#5a98e2;--tank:#e8ebee}
+:root[data-skin="neon"]{--w1:#1674a4;--w2:#6a2fe0;--wl:#29e7ff;--tank:#2a1a57}
+:root[data-skin="phantom"]{--w1:#56616d;--w2:#262c33;--wl:#dfe5ea;--tank:#1e2124}
+:root[data-skin="blueprint"]{--w1:#2f69ad;--w2:#2a5f9f;--wl:#fff;--tank:transparent}
+:root[data-skin="galaxy"]{--w1:#3c55c9;--w2:#6a2aa8;--wl:#8fe3ff;--tank:rgba(150,120,255,.16)}
+.card.water{padding:0;overflow:hidden}
+.tank{position:relative;display:flex;flex-direction:column;justify-content:space-between;width:100%;height:142px;padding:14px 16px;overflow:hidden;isolation:isolate;text-align:left;background:var(--tank)}
+.tank>span{position:relative;z-index:2;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;font-size:15px}
+.tank .wt{font-weight:600;font-size:17px}.tank .wt small{display:block;font-size:13px;font-weight:400;margin-top:1px}
+.tank .wn{display:block;font-size:42px;font-weight:700;line-height:1;letter-spacing:-1px;font-variant-numeric:tabular-nums}.tank .wn small{font-size:17px;font-weight:500;letter-spacing:0}
+.lev{position:absolute;inset:0;transform:translateY(calc(100% - var(--p)*1%))}
+.lev::after{content:"";position:absolute;inset:0 0 -40px;background:linear-gradient(var(--w1),var(--w2))}
+.swell{position:absolute;left:0;right:0;top:0;transform-origin:50% 100%}
+.swell svg{position:absolute;left:0;bottom:-2px;width:200%;height:22px;display:block;animation:wflow 6s linear infinite}
+.swell svg path{fill:var(--w1);stroke:var(--wl);stroke-width:2;vector-effect:non-scaling-stroke}
+.swell svg.b{animation-duration:9s;animation-direction:reverse;opacity:.45}.swell svg.b path{stroke:none}
+@keyframes wflow{to{transform:translateX(-50%)}}
+.tank i{position:absolute;pointer-events:none}
+.tank i.bb{bottom:-14px;border-radius:50%;border:1.5px solid rgba(255,255,255,.6);background:rgba(255,255,255,.16);opacity:0;z-index:1}
+.tank i.dr{z-index:1;left:62%;top:0;width:14px;height:19px;background:var(--w1);clip-path:path("M7 0C10 6 14 9 14 13A7 6 0 0 1 0 13C0 9 4 6 7 0Z");opacity:0}
+.tank i.sh{z-index:3;inset:0;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.5) 50%,transparent 65%);transform:translateX(-120%)}
+.wbtns{display:flex;gap:8px;padding:12px}
+.wbtns .btn{flex:1;padding:0;white-space:nowrap}.wbtns .btn:last-child{flex:0 0 44px}
+:root[data-skin="retro"] .swell svg{animation-timing-function:steps(24)}
+:root[data-skin="retro"] .tank i.bb{border-radius:0;border-color:#1c2a12;background:none}
+:root[data-skin="stealth"] .tank i.bb{background:none}
+:root[data-skin="blueprint"] .tank{border-bottom:1.5px solid #fff}
+:root:is([data-skin="retro"],[data-skin="track"]) .tank i.bb{border-color:rgba(17,21,26,.4)}
+:root.no-water .swell svg{animation:none}
