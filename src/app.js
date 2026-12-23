@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = "3.5.0";
+const APP_VERSION = "3.9.1";
 /* ============ helpers ============ */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];

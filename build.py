@@ -1,4 +1,10 @@
 import pathlib, re, time
+import subprocess, sys
+# the version shown in the app must go up with every release
+ver=lambda t: re.search(r'APP_VERSION = "([\d.]+)"', t).group(1)
+try: last=ver(subprocess.check_output(['git','show','HEAD:src/app.js'], text=True, encoding='utf-8'))
+except Exception: last=None
+if last and ver(pathlib.Path('src/app.js').read_text(encoding='utf-8'))==last: sys.exit(f'APP_VERSION is still {last}: raise it in src/app.js first')
 s=pathlib.Path('src')
 css=(s/'style.css').read_text(); js=(s/'data.js').read_text()+"\n"+(s/'figures.js').read_text()+"\n"+(s/'app.js').read_text()
 html=f'''<!DOCTYPE html>
