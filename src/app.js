@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = "3.15.0";
+const APP_VERSION = "3.16.0";
 /* ============ helpers ============ */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -1148,7 +1148,7 @@ SCR.settings = () => {
   const th = g.theme || "auto", np = canNotify() ? Notification.permission : "unsupported";
   h += `${skinDef() ? "" : `<div class="sechead"><span>Appearance</span></div><div class="seg">${[["auto", "Automatic"], ["light", "Light"], ["dark", "Dark"]].map(([k, l]) => `<button class="${th === k ? "on" : ""}" data-a="setTheme" data-k="${k}">${l}</button>`).join("")}</div>`}
    ${colourSection(g)}
-   <div class="sec"><div class="group">${row({ t: "Animations", tail: `<button class="switch ${g.motion !== false ? "on" : ""}" data-a="toggleMotion" aria-label="Animations"><i></i></button>` })}</div></div>
+   <div class="sec"><div class="group">${row({ t: "Animations", v: g.motion === false ? "Off" : "", a: "motionSheet", chev: 1 })}</div></div>
    <div class="sechead"><span>Skin</span></div><div class="sec"><div class="group">${row({ t: "App skin", s: (SKINS.find(x => x[0] === skinId()) || SKINS[0])[1], a: "skinSheet", chev: true })}</div><div class="secfoot">Switch the whole look \u2014 your workouts, food and settings stay the same.</div></div>`;
   { const ord = tabOrder(), vis = ord.filter(tabShown).length;
     h += `<div class="sechead"><span>Tab bar</span></div><div class="sec"><div class="group">${ord.map((k, i) => `<div class="row ${tabShown(k) ? "" : "dimrow"}" data-drag="tab" data-di="${i}"><span class="grip" data-grip>≡</span><div class="grow"><input class="inl" style="text-align:left;width:100%;color:var(--text)" data-c="tabName" data-k="${k}" value="${esc(tabName(k))}" placeholder="${esc(TABS.find(x => x[0] === k)[1])}" maxlength="14"></div>${sw(tabShown(k), "tabToggle", { k }, tabShown(k) && vis <= 1)}</div>`).join("")}</div><div class="secfoot">Tap a name to rename it, hold ≡ and drag to reorder. At least one tab stays on. If you hide Summary, Settings moves to a ⚙︎ button at the top of your first tab.</div></div>`; }
@@ -1330,9 +1330,10 @@ function applyTabs() {
 const gearBtn = () => tabShown("sum") ? "" : syncBtn() + `<button class="navbtn" data-a="openSettings" aria-label="Settings">${IC.gear}</button>`;
 
 /* ---- Appearance: light / dark / auto + accent colour ---- */
-const SKINS = [["classic", "Classic", "The original iOS look"], ["easysport", "EasySport", "Navy, bordered cards"], ["carbon", "Carbon", "Black carbon, racing style"], ["glass", "Glass", "See-through cards"], ["stealth", "Stealth", "Pure black and white"], ["retro", "Retro LCD", "Old calculator screen"], ["track", "Track", "Light and sporty"], ["neon", "Neon", "Dark with a glow"]];
+const SKINS = [["classic", "Classic", "The original iOS look"], ["easysport", "EasySport", "Navy, bordered cards"], ["carbon", "Carbon", "Black carbon, racing style"], ["glass", "Glass", "See-through cards"], ["stealth", "Stealth", "Pure black and white"], ["retro", "Retro LCD", "Old calculator screen"], ["track", "Track", "Light and sporty"], ["neon", "Neon", "Dark with a glow"], ["phantom", "Phantom", "Black and chrome"], ["blueprint", "Blueprint", "Technical drawing"], ["galaxy", "Galaxy", "Stars and purple clouds", 8]]; // the number: the level that unlocks it
+const skinLocked = id => { const l = (SKINS.find(x => x[0] === id) || [])[3]; return !!l && levelInfo().lv < l; };
 // a skin is only this line plus its block in skins.css: its own accent, whether it is dark, and the page colour
-const SKIN_DEF = { easysport: { accent: "#C4F042", dark: 1, bg: "#0B0D10" }, carbon: { accent: "#ff6a1a", dark: 1, bg: "#0b0c0e" }, glass: { accent: "#7cc7ff", dark: 1, bg: "#1d5a6c" }, stealth: { accent: "#ffffff", dark: 1, bg: "#000000" }, retro: { accent: "#1c2a12", dark: 0, bg: "#a9b68a" }, track: { accent: "#e2391b", ink: "#fff", dark: 0, bg: "#f1f3f5" }, neon: { accent: "#ff3df0", dark: 1, bg: "#0a0618" } };
+const SKIN_DEF = { easysport: { accent: "#C4F042", dark: 1, bg: "#0B0D10" }, carbon: { accent: "#ff6a1a", dark: 1, bg: "#0b0c0e" }, glass: { accent: "#7cc7ff", dark: 1, bg: "#1d5a6c" }, stealth: { accent: "#ffffff", dark: 1, bg: "#000000" }, retro: { accent: "#1c2a12", dark: 0, bg: "#a9b68a" }, track: { accent: "#e2391b", ink: "#fff", dark: 0, bg: "#f1f3f5" }, neon: { accent: "#ff3df0", dark: 1, bg: "#0a0618" }, phantom: { accent: "#dfe5ea", dark: 1, bg: "#08090a" }, blueprint: { accent: "#ffffff", ink: "#123f7a", dark: 1, bg: "#123f7a" }, galaxy: { accent: "#b08bff", dark: 1, bg: "#07051a" } };
 const skinId = () => SKIN_DEF[S.settings.skin] ? S.settings.skin : "classic", skinDef = () => SKIN_DEF[S.settings.skin];
 const ACCENTS = [["blue", "#007aff", "#0a84ff"], ["indigo", "#5856d6", "#5e5ce6"], ["purple", "#af52de", "#bf5af2"], ["pink", "#ff2d55", "#ff375f"], ["red", "#ff3b30", "#ff453a"], ["orange", "#ff9500", "#ff9f0a"], ["green", "#28a745", "#30d158"], ["teal", "#30b0c7", "#40c8e0"], ["graphite", "#636366", "#8e8e93"], ["sky", "#32ade6", "#64d2ff"], ["navy", "#1c4fd8", "#4d7cff"], ["mint", "#00c7be", "#63e6e2"], ["lime", "#65b20a", "#8fd629"], ["forest", "#1f7a4d", "#34a86b"], ["yellow", "#d4a300", "#ffd60a"], ["gold", "#b8860b", "#e0b040"], ["coral", "#ff6f61", "#ff8a7a"], ["rose", "#e0457b", "#ff6b9a"], ["magenta", "#d02cc6", "#e95de0"], ["lavender", "#8e7cc3", "#b4a4ef"], ["brown", "#a2845e", "#ac8e68"]];
 // every skin keeps its own colours (its default until you pick another), so switching never mixes them up
@@ -1351,7 +1352,7 @@ function skinSheet() {
     const list = SKINS.filter(x => !hidden.includes(x[0]));
     return `<div class="grab"></div><div class="sheethead"><button class="navbtn bold" data-a="closeSheet">Done</button><div class="ttl">Skins</div><span style="width:60px"></span></div>
     <div class="muted" style="font-size:15px;margin:0 16px 12px">Switch the whole look. Your workouts, food and settings stay exactly the same.</div>
-    <div class="sec"><div class="group">${list.map(([id, name, desc]) => `<div class="row"><button class="grow" data-a="pickSkin" data-k="${id}" style="display:flex;align-items:center;gap:11px;text-align:left;min-width:0"><span class="chk" style="flex:none;${cur === id ? "background:var(--blue);color:var(--ink,#fff)" : "opacity:0"}">${IC.check}</span><div class="grow"><div class="t">${esc(name)}</div><div class="s">${esc(desc)}${id === "classic" ? " \u00b7 your original" : ""}</div></div><span class="skdot" style="background:linear-gradient(135deg,${SKIN_DEF[id] ? `${SKIN_DEF[id].bg} 50%,${SKIN_DEF[id].accent} 50%` : "#f2f2f7 50%,#007aff 50%"})"></span></button>${id !== "classic" && id !== cur ? `<button data-a="delSkin" data-k="${id}" aria-label="Delete ${esc(name)}" style="background:none;border:0;color:var(--sub);padding:8px;flex:none">${IC.trash}</button>` : ""}</div>${id === cur ? accentPal(tabAccent(tab)[0], "skinColor") : ""}`).join("")}</div><div class="secfoot">Tap to switch. Classic and the skin in use can't be deleted.</div></div>`;
+    <div class="sec"><div class="group">${list.map(([id, name, desc]) => `<div class="row ${skinLocked(id) ? "skinlock" : ""}"><button class="grow" data-a="pickSkin" data-k="${id}" style="display:flex;align-items:center;gap:11px;text-align:left;min-width:0"><span class="chk" style="flex:none;${cur === id ? "background:var(--blue);color:var(--ink,#fff)" : "opacity:0"}">${IC.check}</span><div class="grow"><div class="t">${esc(name)}</div><div class="s">${skinLocked(id) ? `🔒 Reach ${PLEVELS[SKINS.find(x => x[0] === id)[3] - 1]}` : esc(desc)}${id === "classic" ? " \u00b7 your original" : ""}</div></div><span class="skdot" style="background:linear-gradient(135deg,${SKIN_DEF[id] ? `${SKIN_DEF[id].bg} 50%,${SKIN_DEF[id].accent} 50%` : "#f2f2f7 50%,#007aff 50%"})"></span></button>${id !== "classic" && id !== cur ? `<button data-a="delSkin" data-k="${id}" aria-label="Delete ${esc(name)}" style="background:none;border:0;color:var(--sub);padding:8px;flex:none">${IC.trash}</button>` : ""}</div>${id === cur ? accentPal(tabAccent(tab)[0], "skinColor") : ""}`).join("")}</div><div class="secfoot">Tap to switch. Classic and the skin in use can't be deleted.</div></div>`;
   }, { onClose: () => { if (navigator.standalone && skinId() !== was) { save(); setTimeout(() => location.reload(), 280); } } }); // reopen the page so iOS repaints the strip behind the clock
   return sh;
 }
@@ -1361,7 +1362,7 @@ function applyTheme() {
   if (m === "auto") root.removeAttribute("data-theme"); else root.setAttribute("data-theme", m);
   const ac = tabAccent(tab), dark = isDark(), sk = skinDef(), col = dark ? ac[2] : ac[1], put = (k, v) => v ? root.style.setProperty(k, v) : root.style.removeProperty(k);
   put("--blue", ac[0] === "blue" && !sk ? "" : col); put("--ink", sk ? (ac[0] === "default" && sk.ink) || inkOn(col) : ""); put("--green", skinId() === "easysport" && ac[0] === "default" ? col : "");
-  root.classList.toggle("still", !motionOK());
+  motionClasses();
   if (sk) root.setAttribute("data-skin", skinId()); else root.removeAttribute("data-skin");
   $$('meta[name="theme-color"]').forEach(x => x.remove());
   const mt = document.createElement("meta"); mt.name = "theme-color"; mt.content = sk ? sk.bg : (dark ? "#17171a" : "#f2f2f7"); document.head.appendChild(mt);
@@ -2608,8 +2609,9 @@ const A = {
   syncSnooze: () => { S.settings.syncSnooze = Date.now() + 3 * 864e5; save(); rerender(); },
   setTheme: d => { S.settings.theme = d.k; save(); applyTheme(); rerender(); },
   skinSheet: () => skinSheet(),
-  toggleMotion: () => { S.settings.motion = S.settings.motion === false; save(); applyTheme(); rerender(); },
-  pickSkin: d => { S.settings.skin = d.k; save(); applyTheme(); rerender(); const sh = topSheet(); if (sh && sh.refresh) sh.refresh(); },
+  motionSheet: () => motionSheet(),
+  toggleMotion: d => { if (d.k) (S.settings.motions = S.settings.motions || {})[d.k] = motionOn(d.k) ? 0 : 1; else S.settings.motion = S.settings.motion === false; save(); applyTheme(); rerender(); },
+  pickSkin: d => { if (skinLocked(d.k)) { const l = SKINS.find(x => x[0] === d.k)[3], need = (l - 1) * levelInfo().per - levelInfo().n; toast(`${need} more badge${need === 1 ? "" : "s"} to unlock it`); return; } S.settings.skin = d.k; save(); applyTheme(); rerender(); const sh = topSheet(); if (sh && sh.refresh) sh.refresh(); },
   delSkin: async d => { if (!d.k || d.k === "classic") return; if (d.k === (S.settings.skin || "classic")) { toast("Switch to another skin first"); return; } const s = SKINS.find(x => x[0] === d.k); if (!(await confirmBox("Delete skin", `Remove \u201c${s ? s[1] : d.k}\u201d from your skins? You can ask Claude to add it back later.`, "Delete"))) return; S.settings.skinsHidden = [...(S.settings.skinsHidden || []), d.k]; save(); const sh = topSheet(); if (sh && sh.refresh) sh.refresh(); rerender(); },
 
   setTabAccent: d => { const c = colCfg(), m = c.tabAccent = c.tabAccent || {}; m[d.t] = d.k; colOpen = ""; save(); applyTheme(); rerender(); },
@@ -3309,7 +3311,7 @@ function celebrate(fresh, extra) {
   if (fresh.length) { const b = BADGES.find(x => x[0] === fresh[0]); setTimeout(() => alertBox({ title: `${b[1]} Badge unlocked`, msg: `<b>${esc(b[2])}</b> — ${esc(b[3])}${fresh.length > 1 ? `<br>+${fresh.length - 1} more` : ""}` }).then(rankCheck), 500); }
 }
 function confetti() {
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (!motionOK("party")) return;
   const c = document.createElement("canvas"); c.className = "confetti"; c.width = innerWidth * 2; c.height = innerHeight * 2; document.body.appendChild(c);
   const x = c.getContext("2d"), cols = ["#ff2d55", "#ff9500", "#ffcc00", "#34c759", "#007aff", "#af52de"];
   const P = Array.from({ length: 150 }, () => ({ x: c.width / 2 + (Math.random() - .5) * 200, y: c.height * .35, vx: (Math.random() - .5) * 26, vy: -Math.random() * 26 - 8, s: 8 + Math.random() * 10, r: Math.random() * 6, vr: (Math.random() - .5) * .4, c: cols[Math.floor(Math.random() * cols.length)] }));
@@ -3522,7 +3524,7 @@ function nowEx() { // which exercise it shows: the one just finished stays (full
 function nowFig(x) {
   const parts = ANATOMY[x.f.side].parts, n = wornArmor(), id = "nf" + uid(), main = Object.keys(parts).filter(z => x.f.main[z]), boxes = main.map(z => zoneBox(x.f.side, z));
   const y0 = Math.min(...boxes.map(b => b[1])) - 2, y1 = Math.max(...boxes.map(b => b[3])) + 2, top = p => +(y1 - p * (y1 - y0)).toFixed(1), p = x.done / x.all;
-  const was = nowWas.id === x.ae.exId ? nowWas.p : p, move = was !== p && !matchMedia("(prefers-reduced-motion: reduce)").matches; nowWas = { id: x.ae.exId, p };
+  const was = nowWas.id === x.ae.exId ? nowWas.p : p, move = was !== p && motionOK("set"); nowWas = { id: x.ae.exId, p };
   const ds = main.map(z => `<path class="m" d="${parts[z]}"/>`).join(""), help = Object.keys(parts).filter(z => !x.f.main[z] && x.f.help.has(z)).map(z => `<path class="h" d="${parts[z]}"/>`).join("");
   return `<svg class="${x.f.head ? "head" : ""} ${n ? "worn" : ""} alive arm${n}" viewBox="${x.f.view}" preserveAspectRatio="xMidYMax meet" aria-hidden="true">${armorImage(n, x.f.side)}<g class="faint">${help}${ds}</g><clipPath id="${id}"><rect x="0" width="380" height="744" y="${top(p)}">${move ? `<animate attributeName="y" from="${top(was)}" to="${top(p)}" dur="0.7s" calcMode="spline" keyTimes="0;1" keySplines=".2 .8 .2 1"/>` : ""}</rect></clipPath><g clip-path="url(#${id})">${ds}</g></svg>`;
 }

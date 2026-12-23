@@ -807,6 +807,49 @@ body:not(.in-sheet) .rest{bottom:calc(66px + var(--safe-b))}
 :root[data-skin="retro"] .ffig svg{filter:grayscale(1) sepia(1) hue-rotate(35deg) saturate(1.1) contrast(1.2)}
 :root[data-skin="track"] .hero .hfig .arm6 .m{fill:#fff;opacity:.78}
 
+:root[data-skin="phantom"]{color-scheme:dark;--bg:#08090a;--card:#121416;--card2:#1e2124;--text:#f2f4f6;--sub:#9aa1a9;--sep:#2b2f34;--fill:rgba(200,210,220,.1);--red:#ff5a5f;--pink:#ff5a5f;--orange:#c9d1d9;--teal:#c9d1d9;--purple:#e6ebf0;--indigo:#8d97a2;--yellow:#e6d9b0;--green:#9fe0c0;--bar:rgba(8,9,10,.95);--sheet:rgba(18,20,22,.98);--c1:#e6ebf0;--c2:#98a2ad;--c3:#5c656f;--r2:#98a2ad;--r3:#5c656f;--l2:#98a2ad;--l3:#7d8792;--water:#c9d1d9}
+:root[data-skin="phantom"] .view:not(.swiping){background:transparent}
+:root[data-skin="phantom"] #app::before{content:"";position:absolute;z-index:-1;inset:0;background:linear-gradient(#08090a 0,transparent 80px),radial-gradient(80% 40% at 70% 22%,#23272c,transparent),radial-gradient(90% 40% at 20% 85%,#1a1d21,transparent),#08090a}
+:root[data-skin="phantom"] :is(.sec>.group,.card,.tile,.qtile,.excard,.hero){border-radius:14px;border:1px solid transparent;background:linear-gradient(#141619,#0f1113) padding-box,linear-gradient(135deg,#e8edf2,#4a5159 28%,#22262a 55%,#9aa3ad) border-box}
+:root[data-skin="phantom"] :is(.large,.hname,.pname){font-weight:300;letter-spacing:3px;text-transform:uppercase}
+:root[data-skin="phantom"] .hname{font-size:23px}
+:root[data-skin="phantom"] .btn:not(.gray):not(.red):not(.small){background:linear-gradient(180deg,#fbfcfd,#aab3bd 48%,#7e8893 52%,#dfe5ea);color:#0b0d0f!important;border-radius:12px;letter-spacing:.4px}
+:root[data-skin="phantom"] .ico{background:linear-gradient(160deg,#4a5159,#1f2327)!important}
+:root[data-skin="phantom"] .tl{color:#c9d1d9!important}
+:root[data-skin="phantom"] :is(.coach,.scanbtn){background:linear-gradient(120deg,#2b3036,#15181b);border:1px solid #4a5159;border-radius:14px}
+
+:root[data-skin="blueprint"]{color-scheme:dark;--bg:#123f7a;--card:#123f7a;--card2:#1d4f91;--text:#fff;--sub:#b4cdec;--sep:rgba(255,255,255,.5);--fill:rgba(255,255,255,.13);--red:#ffb3a8;--pink:#ffb3a8;--orange:#ffe08a;--teal:#bfe6ff;--purple:#fff;--indigo:#d5e3ff;--yellow:#ffe08a;--green:#b9f5c8;--bar:#123f7a;--sheet:#174887;--c1:#fff;--c2:#a9c9f0;--c3:#6f9dd6;--r2:#a9c9f0;--r3:#6f9dd6;--l2:#cfe1f8;--l3:#a9c9f0;--water:#fff}
+:root[data-skin="blueprint"] body{font-family:ui-monospace,Menlo,"DejaVu Sans Mono",monospace;letter-spacing:-.5px}
+:root[data-skin="blueprint"] .view{background:linear-gradient(rgba(255,255,255,.13) 1px,transparent 1px) 0 -1px/100% 80px,linear-gradient(90deg,rgba(255,255,255,.13) 1px,transparent 1px) -1px 0/80px 100%,linear-gradient(rgba(255,255,255,.055) 1px,transparent 1px) 0 -1px/100% 16px,linear-gradient(90deg,rgba(255,255,255,.055) 1px,transparent 1px) -1px 0/16px 100%,#123f7a}
+:root[data-skin="blueprint"] :is(.sec>.group,.card,.tile,.qtile,.excard,.hero){border-radius:0;border:1.5px solid #fff;background:rgba(18,63,122,.86);outline:1px solid rgba(255,255,255,.35);outline-offset:3px}
+:root[data-skin="blueprint"] :is(.large,.hname){text-transform:uppercase;letter-spacing:1px;font-weight:600}
+:root[data-skin="blueprint"] :is(.btn:not(.small),.ico,.weekdots span){border-radius:0}
+:root[data-skin="blueprint"] .btn:not(.gray):not(.red):not(.small){background:#fff;color:#123f7a!important}
+:root[data-skin="blueprint"] .ico{background:transparent!important;border:1.5px solid #fff}
+:root[data-skin="blueprint"] .tl{color:#cfe1f8!important}
+:root[data-skin="blueprint"] :is(.coach,.scanbtn){background:rgba(255,255,255,.12);border:1.5px dashed #fff;border-radius:0}
+:root[data-skin="blueprint"] :is(.hfig svg,.helmet){filter:grayscale(1) sepia(1) hue-rotate(178deg) saturate(2.6) brightness(1.15)}
+:root[data-skin="blueprint"] .hfig .m{fill:#fff;opacity:.8;mix-blend-mode:normal}
+
+:root[data-skin="galaxy"]{color-scheme:dark;--bg:#07051a;--card:#14103a;--card2:#241c5c;--text:#f4f0ff;--sub:#a9a0d8;--sep:#3a2f80;--fill:rgba(150,120,255,.16);--red:#ff6a9a;--pink:#ff6a9a;--orange:#ffd27a;--teal:#7fe3ff;--purple:#c7a6ff;--indigo:#93a4ff;--yellow:#ffe59a;--green:#7ff0d0;--bar:rgba(7,5,26,.94);--sheet:rgba(20,16,58,.98);--c1:#c08bff;--c2:#6fd8ff;--c3:#ff8fc6;--r2:#6fd8ff;--r3:#ff8fc6;--l2:#8fe3ff;--l3:#ffa8d2;--water:#7fe3ff}
+:root[data-skin="galaxy"] .view:not(.swiping){background:transparent}
+:root[data-skin="galaxy"] :is(.sec>.group,.card,.tile,.qtile,.excard,.hero){border-radius:20px;border:1px solid rgba(190,160,255,.35);background:rgba(24,18,70,.66)}
+:root[data-skin="galaxy"] :is(.large,.hname){font-weight:800;background:linear-gradient(90deg,#fff,#c7a6ff 50%,#7fe3ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+:root[data-skin="galaxy"] .btn:not(.gray):not(.red):not(.small){background:linear-gradient(90deg,#8a5bff,#4aa8ff);color:#fff!important;border-radius:25px}
+:root[data-skin="galaxy"] .btn:not(.gray):not(.red):not(.small) svg{color:#fff!important}
+:root[data-skin="galaxy"] :is(.coach,.scanbtn){background:linear-gradient(100deg,#5a2fc0,#1f5fb8);border-radius:20px}
+
+:root[data-skin="galaxy"] #app::before{content:"";position:absolute;z-index:-1;inset:0;background:
+  linear-gradient(#07051a 0,#07051a 12px,transparent 130px),
+  radial-gradient(1.1px 1.1px at 22px 34px,#fff,transparent),radial-gradient(.8px .8px at 71px 96px,#cfd4ff,transparent),radial-gradient(1.4px 1.4px at 118px 21px,#fff,transparent),radial-gradient(.8px .8px at 143px 128px,#d9c8ff,transparent),radial-gradient(1px 1px at 46px 151px,#fff,transparent),
+  radial-gradient(1.8px 1.8px at 61px 212px,#fff,transparent),radial-gradient(.9px .9px at 199px 54px,#bfe8ff,transparent),radial-gradient(1.2px 1.2px at 231px 171px,#fff,transparent),radial-gradient(.8px .8px at 128px 262px,#e0d6ff,transparent),
+  radial-gradient(70% 30% at 82% 24%,rgba(150,60,220,.55),transparent),radial-gradient(75% 32% at 8% 56%,rgba(30,90,210,.5),transparent),radial-gradient(75% 30% at 86% 86%,rgba(200,60,170,.42),transparent),#07051a;
+  background-size:100% 100%,167px 173px,167px 173px,167px 173px,167px 173px,167px 173px,271px 283px,271px 283px,271px 283px,271px 283px,100% 100%,100% 100%,100% 100%}
+:root[data-skin="phantom"] .rk.on,:root[data-skin="galaxy"] .rk.on,:root[data-skin="blueprint"] .rk.on{border-color:var(--blue)}
+:root:is([data-skin="phantom"],[data-skin="blueprint"]) .thumb{filter:grayscale(1) brightness(1.7)}
+.skinlock{opacity:.6}
+:root[data-skin="blueprint"] .macro .ml{font-size:10.5px;letter-spacing:-.9px;white-space:nowrap}
+
 /* ================= MOTION (see motion.js) ================= */
 @keyframes breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.014,1.009)}}
 @keyframes sheen{0%,62%{transform:translateX(0)}88%,100%{transform:translateX(780px)}}
@@ -879,10 +922,20 @@ body:not(.in-sheet) .rest{bottom:calc(66px + var(--safe-b))}
 /* off: Settings → Animations, or Reduce Motion on the iPhone */
 :root.still *,:root.still *::before,:root.still *::after{animation-duration:.01s!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:.01s!important}
 :root.still #app::before{animation:none!important;transform:none}:root.still #app::after{display:none}
+
+/* one kind switched off */
+:root.no-body .alive{animation:none}
+:root.no-light .tired{animation:none}
+:root.no-bg #app::before{animation:none!important;transform:none}
+:root.no-bg #app::after{display:none!important}
+@keyframes galaxy{0%,100%{transform:scale(1.12) translateX(-3%)}50%{transform:scale(1.12) translateX(3%)}}
+:root[data-skin="galaxy"] #app::before{animation:galaxy 60s ease-in-out infinite;transform-origin:50% 0}
+@keyframes chrome{0%,60%{transform:translateX(0)}88%,100%{transform:translateX(460%)}}
+:root[data-skin="phantom"] #app::after{content:"";position:absolute;z-index:-1;top:60px;bottom:0;left:-60%;width:50%;pointer-events:none;background:linear-gradient(100deg,transparent,rgba(230,238,246,.1),transparent);animation:chrome 12s ease-in-out infinite}
 </style></head><body>
 <div id="app"><div class="views"><div class="view" id="v-gym"></div><div class="view hidden" id="v-food"></div><div class="view hidden" id="v-sum"></div></div>
 <nav class="tabbar"><button class="on" data-t="gym"><svg viewBox="0 0 28 26" fill="currentColor"><rect x="1" y="9" width="3" height="8" rx="1.2"/><rect x="4.5" y="5.5" width="4" height="15" rx="1.6"/><rect x="8.5" y="11.5" width="11" height="3" rx="1"/><rect x="19.5" y="5.5" width="4" height="15" rx="1.6"/><rect x="24" y="9" width="3" height="8" rx="1.2"/></svg>Gym</button><button data-t="food"><svg viewBox="0 0 28 26" fill="currentColor"><path d="M8 2c.6 0 1 .4 1 1v6c0 .6.4 1 1 1V3c0-.6.4-1 1-1s1 .4 1 1v7c.6 0 1-.4 1-1V3c0-.6.4-1 1-1s1 .4 1 1v6.5c0 2-1.4 3.6-3.3 4l.3 9.5c0 .9-.7 1.5-1.5 1.5S9.5 24 9.5 23.1l.3-9.6C8 13 6.8 11.4 6.8 9.5V3c0-.6.6-1 1.2-1z"/><path d="M20.5 2C22.6 2 24 5.4 24 9.4c0 2.4-1 4-2.3 4.7l.3 9c0 .9-.7 1.5-1.5 1.5s-1.5-.6-1.5-1.5L19.3 2.8c0-.5.6-.8 1.2-.8z"/></svg>Food</button><button data-t="sum"><svg viewBox="0 0 28 26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="14" cy="13" r="10.5"/><circle cx="14" cy="13" r="6.2"/><circle cx="14" cy="13" r="2" fill="currentColor"/></svg>Summary</button></nav></div>
-<script>const BUILD = "1798037096";
+<script>const BUILD = "1798037831";
 // Built-in exercise library (works offline). The full 800+ library with photos loads on top when online.
 // [name, muscle group, equipment, free-exercise-db id (for photos), cue1|cue2|cue3, default increment kg]
 const BUILTIN = [
@@ -1184,8 +1237,17 @@ async function restorePick(d) {
 }
 
 /* ============ motion ============
-   Everything that moves lives here and in motion.css. All of it stops with Settings → Animations off, or with the iPhone's Reduce Motion. */
-const motionOK = () => S.settings.motion !== false && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+   Everything that moves lives here and in motion.css. Settings → Animations has a switch for each kind and one for all;
+   the iPhone's Reduce Motion turns everything off. The moving background starts switched off. */
+const MOTIONS = [["body", "Mannequin moves"], ["light", "Light on the armour"], ["bg", "Moving background", 1], ["set", "Sets and rest timer"], ["num", "Numbers and rings"], ["party", "Confetti and big moments"]];
+const motionOn = k => { const m = (S.settings.motions || {})[k]; return m == null ? !MOTIONS.find(x => x[0] === k)[2] : !!m; };
+const motionOK = k => S.settings.motion !== false && !matchMedia("(prefers-reduced-motion: reduce)").matches && (!k || motionOn(k));
+function motionClasses() { const c = document.documentElement.classList; c.toggle("still", !motionOK()); ["body", "light", "bg"].forEach(k => c.toggle("no-" + k, !motionOn(k))); }
+function motionSheet() {
+  const sw_ = (on, d) => `<button class="switch ${on ? "on" : ""}" data-a="toggleMotion" ${d} aria-label="Switch"><i></i></button>`;
+  return openSheet(() => { const all = S.settings.motion !== false; return `<div class="grab"></div><div class="sheethead"><span style="width:60px"></span><div class="ttl">Animations</div><button class="navbtn bold" data-a="closeSheet">Done</button></div>
+    <div class="sec"><div class="group">${row({ t: "All animations", tail: sw_(all, "") })}</div></div>${all ? `<div class="sec"><div class="group">${MOTIONS.map(([k, t]) => row({ t, tail: sw_(motionOn(k), `data-k="${k}"`) })).join("")}</div></div>` : ""}${matchMedia("(prefers-reduced-motion: reduce)").matches ? `<div class="secfoot">Your iPhone is set to Reduce Motion, so nothing moves for now.</div>` : ""}`; });
+}
 const animOf = (el, k, o) => { try { return el && el.animate ? el.animate(k, { easing: "cubic-bezier(.2,.8,.2,1)", ...o }) : null; } catch (e) { return null; } };
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
@@ -1193,14 +1255,14 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 const SHEEN = ["#fff", "#cfe6ff", "#f4ffd0", "#ffffff", "#e9f2c8", "#e8fbff", "#fff3c0", "#f0d8ff"];
 const STARS = { front: [[150, 172], [226, 190], [120, 420], [262, 400], [190, 250], [96, 176], [284, 172], [132, 600], [250, 610], [190, 30], [206, 330], [140, 370]], back: [[160, 180], [222, 210], [126, 420], [258, 440], [190, 280], [98, 176], [282, 176], [128, 570], [254, 580], [190, 36], [170, 350], [214, 360]] };
 function aliveSVG(n, side) {
-  if (!motionOK()) return "";
+  if (!motionOK("light")) return "";
   const id = "al" + uid(), vis = ARMORS[n].visor ? ARMORS[n].visor[0] : "#9fb4c8";
   return `<defs><linearGradient id="${id}g" x1="0" x2="1"><stop offset="0" stop-color="${SHEEN[n]}" stop-opacity="0"/><stop offset=".5" stop-color="${SHEEN[n]}" stop-opacity="${n === 6 ? .95 : n === 5 ? .9 : .6}"/><stop offset="1" stop-color="${SHEEN[n]}" stop-opacity="0"/></linearGradient><mask id="${id}m" maskUnits="userSpaceOnUse" x="0" y="0" width="380" height="744"><image width="380" height="744" href="${ISAAC_IMG[side]}"/></mask></defs>
     <g mask="url(#${id}m)" class="sheenbox"><g transform="skewX(-16)"><rect class="sheen" x="-150" y="0" width="150" height="744" fill="url(#${id}g)"/></g></g>${side === "front" ? `<path class="visorglow" d="${VISOR}" fill="${vis}"/>` : ""}${n === 7 ? STARS[side].map(([x, y], i) => `<circle class="star" cx="${x}" cy="${y}" r="${i % 3 ? 1.6 : 2.4}" style="animation-delay:${(i * .41) % 3}s"/>`).join("") : ""}`;
 }
 /* turn around: half a turn, change the side, the other half */
 async function turnFig(sel, change) {
-  const el = $$(sel).pop(); if (!el || !motionOK()) { change(); return; }
+  const el = $$(sel).pop(); if (!el || !motionOK("body")) { change(); return; }
   const a = animOf(el, [{ transform: "perspective(700px) rotateY(0)" }, { transform: "perspective(700px) rotateY(90deg)" }], { duration: 170, easing: "ease-in", fill: "forwards" }); if (a) await a.finished.catch(() => { });
   change(); animOf($$(sel).pop(), [{ transform: "perspective(700px) rotateY(-90deg)" }, { transform: "perspective(700px) rotateY(0)" }], { duration: 260, easing: "ease-out" });
 }
@@ -1213,7 +1275,7 @@ function countUp(node, ms = 650) {
   (function f(t) { if (!node.isConnected) return; const k = Math.min(1, (t - t0) / ms), e = 1 - (1 - k) ** 3; if (k < 1) { put(to * e); requestAnimationFrame(f); } else node.nodeValue = txt; })(t0);
 }
 function enterFx(root) {
-  if (!root || !motionOK()) return;
+  if (!root || !motionOK("num")) return;
   root.querySelectorAll(".tv,.rl2").forEach(el => [...el.childNodes].forEach(n => { if (n.nodeType === 3 && n.nodeValue.trim()) countUp(n); }));
   root.querySelectorAll("circle[stroke-dasharray]").forEach((c, i) => { const v = c.getAttribute("stroke-dasharray"), all = v.split(/[ ,]+/)[1]; if (all && !/^0(\s|$)/.test(v)) animOf(c, [{ strokeDasharray: `0px ${all}px` }, { strokeDasharray: `${parseFloat(v)}px ${all}px` }], { duration: 800, delay: i < 8 ? i * 25 : 0, fill: "backwards" }); });
   root.querySelectorAll(".mb i,.pbar i,.mbar i,.stbar i").forEach(b => { b.style.transformOrigin = "0 50%"; animOf(b, [{ transform: "scaleX(0)" }, { transform: "none" }], { duration: 700 }); });
@@ -1231,7 +1293,7 @@ function burst(x, y) {
   setTimeout(() => b.remove(), 1300);
 }
 function setFx(ei, si) {
-  const ae = S.active && S.active.exercises[ei], s = ae && ae.sets[si]; if (!s || !s.done || !motionOK()) return;
+  const ae = S.active && S.active.exercises[ei], s = ae && ae.sets[si]; if (!s || !s.done || !motionOK("set")) return;
   const rec = setIsRecord(ae, s), kg = s.wu || kindOf(ae.exId) === "cardio" || kindOf(ae.exId) === "time" ? 0 : loadOf(ae.exId, s.w) * (+s.r || 0);
   const btn = focusOn ? $("#fRestT") || $("#focus .fdone") : document.querySelector(`.sheet [data-a="toggleSet"][data-e="${ei}"][data-s="${si}"]`); if (!btn) return;
   const tr = btn.closest("tr"), r = btn.getBoundingClientRect(), x = focusOn ? innerWidth / 2 : r.left + r.width / 2, y = focusOn ? innerHeight * .2 : r.top + r.height / 2;
@@ -1249,7 +1311,7 @@ const RING = 2 * Math.PI * 118;
 const restRing = left => `<div class="rring" id="fRing"><svg viewBox="0 0 260 260" aria-hidden="true"><circle cx="130" cy="130" r="118" class="bg"/><circle cx="130" cy="130" r="118" class="fg" id="fRestBar" stroke-dasharray="${RING}" stroke-dashoffset="${RING * (1 - Math.min(1, left / 1000 / rest.total))}" transform="rotate(-90 130 130)"/></svg><div class="frest" id="fRestT">${fmtDur(left + 999)}</div></div>`;
 function restRingTick(left) {
   const c = $("#fRestBar"); if (c) c.style.strokeDashoffset = RING * (1 - Math.max(0, Math.min(1, left / 1000 / rest.total)));
-  const hot = left > 0 && left <= 5000; [$("#fRing"), $("#rest")].forEach(el => el && el.classList.toggle("hot", hot && motionOK()));
+  const hot = left > 0 && left <= 5000; [$("#fRing"), $("#rest")].forEach(el => el && el.classList.toggle("hot", hot && motionOK("set")));
 }
 
 /* tired muscles on the rest-day card: what you trained in the last three days, fading as it recovers */
@@ -1264,9 +1326,9 @@ function tiredFig() {
 async function rankShow(from, to) {
   const got = i => ARMORS[i].plate ? (armorSrc(i, "front"), armorJob[`${i}-front-l`]) : null;
   await Promise.race([Promise.all([got(from), got(to)]), wait(2500)]).catch(() => { });
-  const order = ["calves", "shins", "quads", "adductors", "abductors", "abs", "obliques", "serratus", "forearms", "biceps", "triceps", "chest", "delts-front", "delts-side", "traps"], P = ANATOMY.front.parts, id = "rs" + uid(), show = motionOK();
+  const order = ["calves", "shins", "quads", "adductors", "abductors", "abs", "obliques", "serratus", "forearms", "biceps", "triceps", "chest", "delts-front", "delts-side", "traps"], P = ANATOMY.front.parts, id = "rs" + uid(), show = motionOK("party");
   const zs = order.filter(z => P[z]);
-  const sh = openSheet(() => `<div class="grab"></div><div class="sheethead"><span style="width:60px"></span><div class="ttl">New rank</div><button class="navbtn bold" data-a="closeSheet">Done</button></div><div class="rkstage"><div class="rkfig rkshow"><svg viewBox="0 0 380 744" aria-hidden="true">${show ? armorImage(from, "front") + `<defs>${zs.map((z, i) => `<clipPath id="${id}${i}"><path d="${P[z]}"/></clipPath>`).join("")}</defs>` + zs.map((z, i) => `<g class="plate" style="animation-delay:${.35 + i * .11}s"><image width="380" height="744" clip-path="url(#${id}${i})" href="${armorSrc(to, "front")}"/><path class="spark" d="${P[z]}" style="animation-delay:${.35 + i * .11}s"/></g>`).join("") + `<g class="whole" style="animation-delay:${.6 + zs.length * .11}s">${armorImage(to, "front")}${aliveSVG(to, "front")}</g>` : armorImage(to, "front")}</svg></div><div class="rkname rkpop" style="animation-delay:${show ? .7 + zs.length * .11 : 0}s">${PLEVELS[to]} · ${ARMORS[to].name}</div></div>`);
+  const sh = openSheet(() => `<div class="grab"></div><div class="sheethead"><span style="width:60px"></span><div class="ttl">New rank</div><button class="navbtn bold" data-a="closeSheet">Done</button></div><div class="rkstage"><div class="rkfig rkshow"><svg viewBox="0 0 380 744" aria-hidden="true">${show ? armorImage(from, "front") + `<defs>${zs.map((z, i) => `<clipPath id="${id}${i}"><path d="${P[z]}"/></clipPath>`).join("")}</defs>` + zs.map((z, i) => `<g class="plate" style="animation-delay:${.35 + i * .11}s"><image width="380" height="744" clip-path="url(#${id}${i})" href="${armorSrc(to, "front")}"/><path class="spark" d="${P[z]}" style="animation-delay:${.35 + i * .11}s"/></g>`).join("") + `<g class="whole" style="animation-delay:${.6 + zs.length * .11}s">${armorImage(to, "front")}${aliveSVG(to, "front")}</g>` : armorImage(to, "front")}</svg></div><div class="rkname rkpop" style="animation-delay:${show ? .7 + zs.length * .11 : 0}s">${PLEVELS[to]} · ${ARMORS[to].name}</div>${to === ARMORS.length - 1 ? `<div class="rkneed">Galaxy skin unlocked</div>` : ""}</div>`);
   sh.refresh = () => { }; // a page refresh must not start it again
   setTimeout(() => { if (sh.wrap.isConnected) confetti(); }, show ? 900 + zs.length * 110 : 100);
 }
@@ -1274,7 +1336,7 @@ async function rankShow(from, to) {
 /* the end of a workout: everything you trained lights up, then the numbers come in one by one */
 function finishShow(w, after) {
   const main = {}, help = new Set(); w.exercises.forEach(e => { const [a, b] = exZones(EX(e.exId)); a.forEach(z => main[z] = 1); b.forEach(z => help.add(z)); });
-  const n = wornArmor(), mv = motionOK(); let k = 0;
+  const n = wornArmor(), mv = motionOK("party"); let k = 0;
   const fig = side => `<svg class="${n ? "worn" : ""} arm${n}" viewBox="12 6 356 734" aria-hidden="true">${armorImage(n, side)}${aliveSVG(n, side)}${Object.entries(ANATOMY[side].parts).map(([z, d]) => main[z] || help.has(z) ? `<path class="${main[z] ? "m" : "h"} lit" d="${d}" style="animation-delay:${(.35 + .09 * k++).toFixed(2)}s"/>` : "").join("")}</svg>`;
   const figs = Object.keys(main).length ? `<div class="hfig finfig">${fig("front")}${fig("back")}</div>` : "", t0 = mv ? .5 + Math.min(k, 14) * .09 : 0;
   const sets = w.exercises.reduce((a, e) => a + e.sets.filter(s => !s.wu).length, 0), kg = Math.round(wVol(w)), st = [[Math.round((w.end - w.start) / 60000), "min"], ...(kg ? [[kg, "kg lifted"]] : []), [sets, "sets"], ...(w.prs ? [[w.prs, w.prs > 1 ? "records 🏆" : "record 🏆"]] : [])];
@@ -1286,7 +1348,7 @@ function finishShow(w, after) {
 }
 
 "use strict";
-const APP_VERSION = "3.15.0";
+const APP_VERSION = "3.16.0";
 /* ============ helpers ============ */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -2435,7 +2497,7 @@ SCR.settings = () => {
   const th = g.theme || "auto", np = canNotify() ? Notification.permission : "unsupported";
   h += `${skinDef() ? "" : `<div class="sechead"><span>Appearance</span></div><div class="seg">${[["auto", "Automatic"], ["light", "Light"], ["dark", "Dark"]].map(([k, l]) => `<button class="${th === k ? "on" : ""}" data-a="setTheme" data-k="${k}">${l}</button>`).join("")}</div>`}
    ${colourSection(g)}
-   <div class="sec"><div class="group">${row({ t: "Animations", tail: `<button class="switch ${g.motion !== false ? "on" : ""}" data-a="toggleMotion" aria-label="Animations"><i></i></button>` })}</div></div>
+   <div class="sec"><div class="group">${row({ t: "Animations", v: g.motion === false ? "Off" : "", a: "motionSheet", chev: 1 })}</div></div>
    <div class="sechead"><span>Skin</span></div><div class="sec"><div class="group">${row({ t: "App skin", s: (SKINS.find(x => x[0] === skinId()) || SKINS[0])[1], a: "skinSheet", chev: true })}</div><div class="secfoot">Switch the whole look \u2014 your workouts, food and settings stay the same.</div></div>`;
   { const ord = tabOrder(), vis = ord.filter(tabShown).length;
     h += `<div class="sechead"><span>Tab bar</span></div><div class="sec"><div class="group">${ord.map((k, i) => `<div class="row ${tabShown(k) ? "" : "dimrow"}" data-drag="tab" data-di="${i}"><span class="grip" data-grip>≡</span><div class="grow"><input class="inl" style="text-align:left;width:100%;color:var(--text)" data-c="tabName" data-k="${k}" value="${esc(tabName(k))}" placeholder="${esc(TABS.find(x => x[0] === k)[1])}" maxlength="14"></div>${sw(tabShown(k), "tabToggle", { k }, tabShown(k) && vis <= 1)}</div>`).join("")}</div><div class="secfoot">Tap a name to rename it, hold ≡ and drag to reorder. At least one tab stays on. If you hide Summary, Settings moves to a ⚙︎ button at the top of your first tab.</div></div>`; }
@@ -2617,9 +2679,10 @@ function applyTabs() {
 const gearBtn = () => tabShown("sum") ? "" : syncBtn() + `<button class="navbtn" data-a="openSettings" aria-label="Settings">${IC.gear}</button>`;
 
 /* ---- Appearance: light / dark / auto + accent colour ---- */
-const SKINS = [["classic", "Classic", "The original iOS look"], ["easysport", "EasySport", "Navy, bordered cards"], ["carbon", "Carbon", "Black carbon, racing style"], ["glass", "Glass", "See-through cards"], ["stealth", "Stealth", "Pure black and white"], ["retro", "Retro LCD", "Old calculator screen"], ["track", "Track", "Light and sporty"], ["neon", "Neon", "Dark with a glow"]];
+const SKINS = [["classic", "Classic", "The original iOS look"], ["easysport", "EasySport", "Navy, bordered cards"], ["carbon", "Carbon", "Black carbon, racing style"], ["glass", "Glass", "See-through cards"], ["stealth", "Stealth", "Pure black and white"], ["retro", "Retro LCD", "Old calculator screen"], ["track", "Track", "Light and sporty"], ["neon", "Neon", "Dark with a glow"], ["phantom", "Phantom", "Black and chrome"], ["blueprint", "Blueprint", "Technical drawing"], ["galaxy", "Galaxy", "Stars and purple clouds", 8]]; // the number: the level that unlocks it
+const skinLocked = id => { const l = (SKINS.find(x => x[0] === id) || [])[3]; return !!l && levelInfo().lv < l; };
 // a skin is only this line plus its block in skins.css: its own accent, whether it is dark, and the page colour
-const SKIN_DEF = { easysport: { accent: "#C4F042", dark: 1, bg: "#0B0D10" }, carbon: { accent: "#ff6a1a", dark: 1, bg: "#0b0c0e" }, glass: { accent: "#7cc7ff", dark: 1, bg: "#1d5a6c" }, stealth: { accent: "#ffffff", dark: 1, bg: "#000000" }, retro: { accent: "#1c2a12", dark: 0, bg: "#a9b68a" }, track: { accent: "#e2391b", ink: "#fff", dark: 0, bg: "#f1f3f5" }, neon: { accent: "#ff3df0", dark: 1, bg: "#0a0618" } };
+const SKIN_DEF = { easysport: { accent: "#C4F042", dark: 1, bg: "#0B0D10" }, carbon: { accent: "#ff6a1a", dark: 1, bg: "#0b0c0e" }, glass: { accent: "#7cc7ff", dark: 1, bg: "#1d5a6c" }, stealth: { accent: "#ffffff", dark: 1, bg: "#000000" }, retro: { accent: "#1c2a12", dark: 0, bg: "#a9b68a" }, track: { accent: "#e2391b", ink: "#fff", dark: 0, bg: "#f1f3f5" }, neon: { accent: "#ff3df0", dark: 1, bg: "#0a0618" }, phantom: { accent: "#dfe5ea", dark: 1, bg: "#08090a" }, blueprint: { accent: "#ffffff", ink: "#123f7a", dark: 1, bg: "#123f7a" }, galaxy: { accent: "#b08bff", dark: 1, bg: "#07051a" } };
 const skinId = () => SKIN_DEF[S.settings.skin] ? S.settings.skin : "classic", skinDef = () => SKIN_DEF[S.settings.skin];
 const ACCENTS = [["blue", "#007aff", "#0a84ff"], ["indigo", "#5856d6", "#5e5ce6"], ["purple", "#af52de", "#bf5af2"], ["pink", "#ff2d55", "#ff375f"], ["red", "#ff3b30", "#ff453a"], ["orange", "#ff9500", "#ff9f0a"], ["green", "#28a745", "#30d158"], ["teal", "#30b0c7", "#40c8e0"], ["graphite", "#636366", "#8e8e93"], ["sky", "#32ade6", "#64d2ff"], ["navy", "#1c4fd8", "#4d7cff"], ["mint", "#00c7be", "#63e6e2"], ["lime", "#65b20a", "#8fd629"], ["forest", "#1f7a4d", "#34a86b"], ["yellow", "#d4a300", "#ffd60a"], ["gold", "#b8860b", "#e0b040"], ["coral", "#ff6f61", "#ff8a7a"], ["rose", "#e0457b", "#ff6b9a"], ["magenta", "#d02cc6", "#e95de0"], ["lavender", "#8e7cc3", "#b4a4ef"], ["brown", "#a2845e", "#ac8e68"]];
 // every skin keeps its own colours (its default until you pick another), so switching never mixes them up
@@ -2638,7 +2701,7 @@ function skinSheet() {
     const list = SKINS.filter(x => !hidden.includes(x[0]));
     return `<div class="grab"></div><div class="sheethead"><button class="navbtn bold" data-a="closeSheet">Done</button><div class="ttl">Skins</div><span style="width:60px"></span></div>
     <div class="muted" style="font-size:15px;margin:0 16px 12px">Switch the whole look. Your workouts, food and settings stay exactly the same.</div>
-    <div class="sec"><div class="group">${list.map(([id, name, desc]) => `<div class="row"><button class="grow" data-a="pickSkin" data-k="${id}" style="display:flex;align-items:center;gap:11px;text-align:left;min-width:0"><span class="chk" style="flex:none;${cur === id ? "background:var(--blue);color:var(--ink,#fff)" : "opacity:0"}">${IC.check}</span><div class="grow"><div class="t">${esc(name)}</div><div class="s">${esc(desc)}${id === "classic" ? " \u00b7 your original" : ""}</div></div><span class="skdot" style="background:linear-gradient(135deg,${SKIN_DEF[id] ? `${SKIN_DEF[id].bg} 50%,${SKIN_DEF[id].accent} 50%` : "#f2f2f7 50%,#007aff 50%"})"></span></button>${id !== "classic" && id !== cur ? `<button data-a="delSkin" data-k="${id}" aria-label="Delete ${esc(name)}" style="background:none;border:0;color:var(--sub);padding:8px;flex:none">${IC.trash}</button>` : ""}</div>${id === cur ? accentPal(tabAccent(tab)[0], "skinColor") : ""}`).join("")}</div><div class="secfoot">Tap to switch. Classic and the skin in use can't be deleted.</div></div>`;
+    <div class="sec"><div class="group">${list.map(([id, name, desc]) => `<div class="row ${skinLocked(id) ? "skinlock" : ""}"><button class="grow" data-a="pickSkin" data-k="${id}" style="display:flex;align-items:center;gap:11px;text-align:left;min-width:0"><span class="chk" style="flex:none;${cur === id ? "background:var(--blue);color:var(--ink,#fff)" : "opacity:0"}">${IC.check}</span><div class="grow"><div class="t">${esc(name)}</div><div class="s">${skinLocked(id) ? `🔒 Reach ${PLEVELS[SKINS.find(x => x[0] === id)[3] - 1]}` : esc(desc)}${id === "classic" ? " \u00b7 your original" : ""}</div></div><span class="skdot" style="background:linear-gradient(135deg,${SKIN_DEF[id] ? `${SKIN_DEF[id].bg} 50%,${SKIN_DEF[id].accent} 50%` : "#f2f2f7 50%,#007aff 50%"})"></span></button>${id !== "classic" && id !== cur ? `<button data-a="delSkin" data-k="${id}" aria-label="Delete ${esc(name)}" style="background:none;border:0;color:var(--sub);padding:8px;flex:none">${IC.trash}</button>` : ""}</div>${id === cur ? accentPal(tabAccent(tab)[0], "skinColor") : ""}`).join("")}</div><div class="secfoot">Tap to switch. Classic and the skin in use can't be deleted.</div></div>`;
   }, { onClose: () => { if (navigator.standalone && skinId() !== was) { save(); setTimeout(() => location.reload(), 280); } } }); // reopen the page so iOS repaints the strip behind the clock
   return sh;
 }
@@ -2648,7 +2711,7 @@ function applyTheme() {
   if (m === "auto") root.removeAttribute("data-theme"); else root.setAttribute("data-theme", m);
   const ac = tabAccent(tab), dark = isDark(), sk = skinDef(), col = dark ? ac[2] : ac[1], put = (k, v) => v ? root.style.setProperty(k, v) : root.style.removeProperty(k);
   put("--blue", ac[0] === "blue" && !sk ? "" : col); put("--ink", sk ? (ac[0] === "default" && sk.ink) || inkOn(col) : ""); put("--green", skinId() === "easysport" && ac[0] === "default" ? col : "");
-  root.classList.toggle("still", !motionOK());
+  motionClasses();
   if (sk) root.setAttribute("data-skin", skinId()); else root.removeAttribute("data-skin");
   $$('meta[name="theme-color"]').forEach(x => x.remove());
   const mt = document.createElement("meta"); mt.name = "theme-color"; mt.content = sk ? sk.bg : (dark ? "#17171a" : "#f2f2f7"); document.head.appendChild(mt);
@@ -3895,8 +3958,9 @@ const A = {
   syncSnooze: () => { S.settings.syncSnooze = Date.now() + 3 * 864e5; save(); rerender(); },
   setTheme: d => { S.settings.theme = d.k; save(); applyTheme(); rerender(); },
   skinSheet: () => skinSheet(),
-  toggleMotion: () => { S.settings.motion = S.settings.motion === false; save(); applyTheme(); rerender(); },
-  pickSkin: d => { S.settings.skin = d.k; save(); applyTheme(); rerender(); const sh = topSheet(); if (sh && sh.refresh) sh.refresh(); },
+  motionSheet: () => motionSheet(),
+  toggleMotion: d => { if (d.k) (S.settings.motions = S.settings.motions || {})[d.k] = motionOn(d.k) ? 0 : 1; else S.settings.motion = S.settings.motion === false; save(); applyTheme(); rerender(); },
+  pickSkin: d => { if (skinLocked(d.k)) { const l = SKINS.find(x => x[0] === d.k)[3], need = (l - 1) * levelInfo().per - levelInfo().n; toast(`${need} more badge${need === 1 ? "" : "s"} to unlock it`); return; } S.settings.skin = d.k; save(); applyTheme(); rerender(); const sh = topSheet(); if (sh && sh.refresh) sh.refresh(); },
   delSkin: async d => { if (!d.k || d.k === "classic") return; if (d.k === (S.settings.skin || "classic")) { toast("Switch to another skin first"); return; } const s = SKINS.find(x => x[0] === d.k); if (!(await confirmBox("Delete skin", `Remove \u201c${s ? s[1] : d.k}\u201d from your skins? You can ask Claude to add it back later.`, "Delete"))) return; S.settings.skinsHidden = [...(S.settings.skinsHidden || []), d.k]; save(); const sh = topSheet(); if (sh && sh.refresh) sh.refresh(); rerender(); },
 
   setTabAccent: d => { const c = colCfg(), m = c.tabAccent = c.tabAccent || {}; m[d.t] = d.k; colOpen = ""; save(); applyTheme(); rerender(); },
@@ -4596,7 +4660,7 @@ function celebrate(fresh, extra) {
   if (fresh.length) { const b = BADGES.find(x => x[0] === fresh[0]); setTimeout(() => alertBox({ title: `${b[1]} Badge unlocked`, msg: `<b>${esc(b[2])}</b> — ${esc(b[3])}${fresh.length > 1 ? `<br>+${fresh.length - 1} more` : ""}` }).then(rankCheck), 500); }
 }
 function confetti() {
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (!motionOK("party")) return;
   const c = document.createElement("canvas"); c.className = "confetti"; c.width = innerWidth * 2; c.height = innerHeight * 2; document.body.appendChild(c);
   const x = c.getContext("2d"), cols = ["#ff2d55", "#ff9500", "#ffcc00", "#34c759", "#007aff", "#af52de"];
   const P = Array.from({ length: 150 }, () => ({ x: c.width / 2 + (Math.random() - .5) * 200, y: c.height * .35, vx: (Math.random() - .5) * 26, vy: -Math.random() * 26 - 8, s: 8 + Math.random() * 10, r: Math.random() * 6, vr: (Math.random() - .5) * .4, c: cols[Math.floor(Math.random() * cols.length)] }));
@@ -4809,7 +4873,7 @@ function nowEx() { // which exercise it shows: the one just finished stays (full
 function nowFig(x) {
   const parts = ANATOMY[x.f.side].parts, n = wornArmor(), id = "nf" + uid(), main = Object.keys(parts).filter(z => x.f.main[z]), boxes = main.map(z => zoneBox(x.f.side, z));
   const y0 = Math.min(...boxes.map(b => b[1])) - 2, y1 = Math.max(...boxes.map(b => b[3])) + 2, top = p => +(y1 - p * (y1 - y0)).toFixed(1), p = x.done / x.all;
-  const was = nowWas.id === x.ae.exId ? nowWas.p : p, move = was !== p && !matchMedia("(prefers-reduced-motion: reduce)").matches; nowWas = { id: x.ae.exId, p };
+  const was = nowWas.id === x.ae.exId ? nowWas.p : p, move = was !== p && motionOK("set"); nowWas = { id: x.ae.exId, p };
   const ds = main.map(z => `<path class="m" d="${parts[z]}"/>`).join(""), help = Object.keys(parts).filter(z => !x.f.main[z] && x.f.help.has(z)).map(z => `<path class="h" d="${parts[z]}"/>`).join("");
   return `<svg class="${x.f.head ? "head" : ""} ${n ? "worn" : ""} alive arm${n}" viewBox="${x.f.view}" preserveAspectRatio="xMidYMax meet" aria-hidden="true">${armorImage(n, x.f.side)}<g class="faint">${help}${ds}</g><clipPath id="${id}"><rect x="0" width="380" height="744" y="${top(p)}">${move ? `<animate attributeName="y" from="${top(was)}" to="${top(p)}" dur="0.7s" calcMode="spline" keyTimes="0;1" keySplines=".2 .8 .2 1"/>` : ""}</rect></clipPath><g clip-path="url(#${id})">${ds}</g></svg>`;
 }

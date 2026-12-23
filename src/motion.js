@@ -1,6 +1,15 @@
 /* ============ motion ============
-   Everything that moves lives here and in motion.css. All of it stops with Settings → Animations off, or with the iPhone's Reduce Motion. */
-const motionOK = () => S.settings.motion !== false && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+   Everything that moves lives here and in motion.css. Settings → Animations has a switch for each kind and one for all;
+   the iPhone's Reduce Motion turns everything off. The moving background starts switched off. */
+const MOTIONS = [["body", "Mannequin moves"], ["light", "Light on the armour"], ["bg", "Moving background", 1], ["set", "Sets and rest timer"], ["num", "Numbers and rings"], ["party", "Confetti and big moments"]];
+const motionOn = k => { const m = (S.settings.motions || {})[k]; return m == null ? !MOTIONS.find(x => x[0] === k)[2] : !!m; };
+const motionOK = k => S.settings.motion !== false && !matchMedia("(prefers-reduced-motion: reduce)").matches && (!k || motionOn(k));
+function motionClasses() { const c = document.documentElement.classList; c.toggle("still", !motionOK()); ["body", "light", "bg"].forEach(k => c.toggle("no-" + k, !motionOn(k))); }
+function motionSheet() {
+  const sw_ = (on, d) => `<button class="switch ${on ? "on" : ""}" data-a="toggleMotion" ${d} aria-label="Switch"><i></i></button>`;
+  return openSheet(() => { const all = S.settings.motion !== false; return `<div class="grab"></div><div class="sheethead"><span style="width:60px"></span><div class="ttl">Animations</div><button class="navbtn bold" data-a="closeSheet">Done</button></div>
+    <div class="sec"><div class="group">${row({ t: "All animations", tail: sw_(all, "") })}</div></div>${all ? `<div class="sec"><div class="group">${MOTIONS.map(([k, t]) => row({ t, tail: sw_(motionOn(k), `data-k="${k}"`) })).join("")}</div></div>` : ""}${matchMedia("(prefers-reduced-motion: reduce)").matches ? `<div class="secfoot">Your iPhone is set to Reduce Motion, so nothing moves for now.</div>` : ""}`; });
+}
 const animOf = (el, k, o) => { try { return el && el.animate ? el.animate(k, { easing: "cubic-bezier(.2,.8,.2,1)", ...o }) : null; } catch (e) { return null; } };
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
@@ -8,14 +17,14 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 const SHEEN = ["#fff", "#cfe6ff", "#f4ffd0", "#ffffff", "#e9f2c8", "#e8fbff", "#fff3c0", "#f0d8ff"];
 const STARS = { front: [[150, 172], [226, 190], [120, 420], [262, 400], [190, 250], [96, 176], [284, 172], [132, 600], [250, 610], [190, 30], [206, 330], [140, 370]], back: [[160, 180], [222, 210], [126, 420], [258, 440], [190, 280], [98, 176], [282, 176], [128, 570], [254, 580], [190, 36], [170, 350], [214, 360]] };
 function aliveSVG(n, side) {
-  if (!motionOK()) return "";
+  if (!motionOK("light")) return "";
   const id = "al" + uid(), vis = ARMORS[n].visor ? ARMORS[n].visor[0] : "#9fb4c8";
   return `<defs><linearGradient id="${id}g" x1="0" x2="1"><stop offset="0" stop-color="${SHEEN[n]}" stop-opacity="0"/><stop offset=".5" stop-color="${SHEEN[n]}" stop-opacity="${n === 6 ? .95 : n === 5 ? .9 : .6}"/><stop offset="1" stop-color="${SHEEN[n]}" stop-opacity="0"/></linearGradient><mask id="${id}m" maskUnits="userSpaceOnUse" x="0" y="0" width="380" height="744"><image width="380" height="744" href="${ISAAC_IMG[side]}"/></mask></defs>
     <g mask="url(#${id}m)" class="sheenbox"><g transform="skewX(-16)"><rect class="sheen" x="-150" y="0" width="150" height="744" fill="url(#${id}g)"/></g></g>${side === "front" ? `<path class="visorglow" d="${VISOR}" fill="${vis}"/>` : ""}${n === 7 ? STARS[side].map(([x, y], i) => `<circle class="star" cx="${x}" cy="${y}" r="${i % 3 ? 1.6 : 2.4}" style="animation-delay:${(i * .41) % 3}s"/>`).join("") : ""}`;
 }
 /* turn around: half a turn, change the side, the other half */
 async function turnFig(sel, change) {
-  const el = $$(sel).pop(); if (!el || !motionOK()) { change(); return; }
+  const el = $$(sel).pop(); if (!el || !motionOK("body")) { change(); return; }
   const a = animOf(el, [{ transform: "perspective(700px) rotateY(0)" }, { transform: "perspective(700px) rotateY(90deg)" }], { duration: 170, easing: "ease-in", fill: "forwards" }); if (a) await a.finished.catch(() => { });
   change(); animOf($$(sel).pop(), [{ transform: "perspective(700px) rotateY(-90deg)" }, { transform: "perspective(700px) rotateY(0)" }], { duration: 260, easing: "ease-out" });
 }
@@ -28,7 +37,7 @@ function countUp(node, ms = 650) {
   (function f(t) { if (!node.isConnected) return; const k = Math.min(1, (t - t0) / ms), e = 1 - (1 - k) ** 3; if (k < 1) { put(to * e); requestAnimationFrame(f); } else node.nodeValue = txt; })(t0);
 }
 function enterFx(root) {
-  if (!root || !motionOK()) return;
+  if (!root || !motionOK("num")) return;
   root.querySelectorAll(".tv,.rl2").forEach(el => [...el.childNodes].forEach(n => { if (n.nodeType === 3 && n.nodeValue.trim()) countUp(n); }));
   root.querySelectorAll("circle[stroke-dasharray]").forEach((c, i) => { const v = c.getAttribute("stroke-dasharray"), all = v.split(/[ ,]+/)[1]; if (all && !/^0(\s|$)/.test(v)) animOf(c, [{ strokeDasharray: `0px ${all}px` }, { strokeDasharray: `${parseFloat(v)}px ${all}px` }], { duration: 800, delay: i < 8 ? i * 25 : 0, fill: "backwards" }); });
   root.querySelectorAll(".mb i,.pbar i,.mbar i,.stbar i").forEach(b => { b.style.transformOrigin = "0 50%"; animOf(b, [{ transform: "scaleX(0)" }, { transform: "none" }], { duration: 700 }); });
@@ -46,7 +55,7 @@ function burst(x, y) {
   setTimeout(() => b.remove(), 1300);
 }
 function setFx(ei, si) {
-  const ae = S.active && S.active.exercises[ei], s = ae && ae.sets[si]; if (!s || !s.done || !motionOK()) return;
+  const ae = S.active && S.active.exercises[ei], s = ae && ae.sets[si]; if (!s || !s.done || !motionOK("set")) return;
   const rec = setIsRecord(ae, s), kg = s.wu || kindOf(ae.exId) === "cardio" || kindOf(ae.exId) === "time" ? 0 : loadOf(ae.exId, s.w) * (+s.r || 0);
   const btn = focusOn ? $("#fRestT") || $("#focus .fdone") : document.querySelector(`.sheet [data-a="toggleSet"][data-e="${ei}"][data-s="${si}"]`); if (!btn) return;
   const tr = btn.closest("tr"), r = btn.getBoundingClientRect(), x = focusOn ? innerWidth / 2 : r.left + r.width / 2, y = focusOn ? innerHeight * .2 : r.top + r.height / 2;
@@ -64,7 +73,7 @@ const RING = 2 * Math.PI * 118;
 const restRing = left => `<div class="rring" id="fRing"><svg viewBox="0 0 260 260" aria-hidden="true"><circle cx="130" cy="130" r="118" class="bg"/><circle cx="130" cy="130" r="118" class="fg" id="fRestBar" stroke-dasharray="${RING}" stroke-dashoffset="${RING * (1 - Math.min(1, left / 1000 / rest.total))}" transform="rotate(-90 130 130)"/></svg><div class="frest" id="fRestT">${fmtDur(left + 999)}</div></div>`;
 function restRingTick(left) {
   const c = $("#fRestBar"); if (c) c.style.strokeDashoffset = RING * (1 - Math.max(0, Math.min(1, left / 1000 / rest.total)));
-  const hot = left > 0 && left <= 5000; [$("#fRing"), $("#rest")].forEach(el => el && el.classList.toggle("hot", hot && motionOK()));
+  const hot = left > 0 && left <= 5000; [$("#fRing"), $("#rest")].forEach(el => el && el.classList.toggle("hot", hot && motionOK("set")));
 }
 
 /* tired muscles on the rest-day card: what you trained in the last three days, fading as it recovers */
@@ -79,9 +88,9 @@ function tiredFig() {
 async function rankShow(from, to) {
   const got = i => ARMORS[i].plate ? (armorSrc(i, "front"), armorJob[`${i}-front-l`]) : null;
   await Promise.race([Promise.all([got(from), got(to)]), wait(2500)]).catch(() => { });
-  const order = ["calves", "shins", "quads", "adductors", "abductors", "abs", "obliques", "serratus", "forearms", "biceps", "triceps", "chest", "delts-front", "delts-side", "traps"], P = ANATOMY.front.parts, id = "rs" + uid(), show = motionOK();
+  const order = ["calves", "shins", "quads", "adductors", "abductors", "abs", "obliques", "serratus", "forearms", "biceps", "triceps", "chest", "delts-front", "delts-side", "traps"], P = ANATOMY.front.parts, id = "rs" + uid(), show = motionOK("party");
   const zs = order.filter(z => P[z]);
-  const sh = openSheet(() => `<div class="grab"></div><div class="sheethead"><span style="width:60px"></span><div class="ttl">New rank</div><button class="navbtn bold" data-a="closeSheet">Done</button></div><div class="rkstage"><div class="rkfig rkshow"><svg viewBox="0 0 380 744" aria-hidden="true">${show ? armorImage(from, "front") + `<defs>${zs.map((z, i) => `<clipPath id="${id}${i}"><path d="${P[z]}"/></clipPath>`).join("")}</defs>` + zs.map((z, i) => `<g class="plate" style="animation-delay:${.35 + i * .11}s"><image width="380" height="744" clip-path="url(#${id}${i})" href="${armorSrc(to, "front")}"/><path class="spark" d="${P[z]}" style="animation-delay:${.35 + i * .11}s"/></g>`).join("") + `<g class="whole" style="animation-delay:${.6 + zs.length * .11}s">${armorImage(to, "front")}${aliveSVG(to, "front")}</g>` : armorImage(to, "front")}</svg></div><div class="rkname rkpop" style="animation-delay:${show ? .7 + zs.length * .11 : 0}s">${PLEVELS[to]} · ${ARMORS[to].name}</div></div>`);
+  const sh = openSheet(() => `<div class="grab"></div><div class="sheethead"><span style="width:60px"></span><div class="ttl">New rank</div><button class="navbtn bold" data-a="closeSheet">Done</button></div><div class="rkstage"><div class="rkfig rkshow"><svg viewBox="0 0 380 744" aria-hidden="true">${show ? armorImage(from, "front") + `<defs>${zs.map((z, i) => `<clipPath id="${id}${i}"><path d="${P[z]}"/></clipPath>`).join("")}</defs>` + zs.map((z, i) => `<g class="plate" style="animation-delay:${.35 + i * .11}s"><image width="380" height="744" clip-path="url(#${id}${i})" href="${armorSrc(to, "front")}"/><path class="spark" d="${P[z]}" style="animation-delay:${.35 + i * .11}s"/></g>`).join("") + `<g class="whole" style="animation-delay:${.6 + zs.length * .11}s">${armorImage(to, "front")}${aliveSVG(to, "front")}</g>` : armorImage(to, "front")}</svg></div><div class="rkname rkpop" style="animation-delay:${show ? .7 + zs.length * .11 : 0}s">${PLEVELS[to]} · ${ARMORS[to].name}</div>${to === ARMORS.length - 1 ? `<div class="rkneed">Galaxy skin unlocked</div>` : ""}</div>`);
   sh.refresh = () => { }; // a page refresh must not start it again
   setTimeout(() => { if (sh.wrap.isConnected) confetti(); }, show ? 900 + zs.length * 110 : 100);
 }
@@ -89,7 +98,7 @@ async function rankShow(from, to) {
 /* the end of a workout: everything you trained lights up, then the numbers come in one by one */
 function finishShow(w, after) {
   const main = {}, help = new Set(); w.exercises.forEach(e => { const [a, b] = exZones(EX(e.exId)); a.forEach(z => main[z] = 1); b.forEach(z => help.add(z)); });
-  const n = wornArmor(), mv = motionOK(); let k = 0;
+  const n = wornArmor(), mv = motionOK("party"); let k = 0;
   const fig = side => `<svg class="${n ? "worn" : ""} arm${n}" viewBox="12 6 356 734" aria-hidden="true">${armorImage(n, side)}${aliveSVG(n, side)}${Object.entries(ANATOMY[side].parts).map(([z, d]) => main[z] || help.has(z) ? `<path class="${main[z] ? "m" : "h"} lit" d="${d}" style="animation-delay:${(.35 + .09 * k++).toFixed(2)}s"/>` : "").join("")}</svg>`;
   const figs = Object.keys(main).length ? `<div class="hfig finfig">${fig("front")}${fig("back")}</div>` : "", t0 = mv ? .5 + Math.min(k, 14) * .09 : 0;
   const sets = w.exercises.reduce((a, e) => a + e.sets.filter(s => !s.wu).length, 0), kg = Math.round(wVol(w)), st = [[Math.round((w.end - w.start) / 60000), "min"], ...(kg ? [[kg, "kg lifted"]] : []), [sets, "sets"], ...(w.prs ? [[w.prs, w.prs > 1 ? "records 🏆" : "record 🏆"]] : [])];

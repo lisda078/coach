@@ -15,3 +15,7 @@ One app, many skins: features are built once in `src/app.js` and use the shared 
 `src/store.js` saves the data twice on the phone (browser storage and a database), keeps the last 7 days, and restores an earlier day from the phone or from the Gist history.
 
 `src/motion.js` and `src/motion.css` hold all animation. Only move transform and opacity, and check `motionOK()` first.
+
+### Animation switches and locked skins
+Each kind of motion has a key in `MOTIONS` (`src/motion.js`); ask `motionOK("key")` before moving anything, or hang CSS off `:root.no-<key>`. The moving background (`bg`) starts off.
+A fourth value in a `SKINS` line is the level that unlocks it (Galaxy: 8, Legend).

@@ -71,3 +71,13 @@
 /* off: Settings → Animations, or Reduce Motion on the iPhone */
 :root.still *,:root.still *::before,:root.still *::after{animation-duration:.01s!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:.01s!important}
 :root.still #app::before{animation:none!important;transform:none}:root.still #app::after{display:none}
+
+/* one kind switched off */
+:root.no-body .alive{animation:none}
+:root.no-light .tired{animation:none}
+:root.no-bg #app::before{animation:none!important;transform:none}
+:root.no-bg #app::after{display:none!important}
+@keyframes galaxy{0%,100%{transform:scale(1.12) translateX(-3%)}50%{transform:scale(1.12) translateX(3%)}}
+:root[data-skin="galaxy"] #app::before{animation:galaxy 60s ease-in-out infinite;transform-origin:50% 0}
+@keyframes chrome{0%,60%{transform:translateX(0)}88%,100%{transform:translateX(460%)}}
+:root[data-skin="phantom"] #app::after{content:"";position:absolute;z-index:-1;top:60px;bottom:0;left:-60%;width:50%;pointer-events:none;background:linear-gradient(100deg,transparent,rgba(230,238,246,.1),transparent);animation:chrome 12s ease-in-out infinite}
