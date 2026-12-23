@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = "3.13.0";
+const APP_VERSION = "3.14.0";
 /* ============ helpers ============ */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -1303,11 +1303,12 @@ function wkHTML() {
   const a = S.active; if (!a) return "";
   let h = `<div class="sheethead"><div style="display:flex"><button class="navbtn" data-a="minimizeWk">${IC.down2}</button><button class="navbtn" data-a="focusOpen" aria-label="Focus mode">${IC.focus}</button><button class="navbtn" data-a="cycleSound" aria-label="Sound">${soundIcon()}</button></div><div class="ttl" data-elapsed>${fmtDur(Date.now() - a.start)}</div><button class="btn small green" style="margin-right:8px" data-a="finishWk">Finish</button></div>`;
   h += `<div class="px mb16"><input data-i="wkName" value="${esc(a.name)}" style="border:0;background:none;font-size:28px;font-weight:700;width:100%;outline:none;letter-spacing:.3px"><input data-i="wkNote" value="${esc(a.note)}" placeholder="Workout note" style="border:0;background:none;font-size:15px;color:var(--sub);width:100%;outline:none;margin-top:2px"><div class="eta" data-eta>${etaText()}</div></div>`;
+  const now = nowEx();
   a.exercises.forEach((ae, ei) => {
     const e = EX(ae.exId), p = P(ae.exId);
     const ssi = ssInfo(a.exercises, ei);
     h += `<div class="excard" data-drag="wk" data-di="${ei}" data-e="${ei}" ${ssi ? `style="box-shadow:inset 4px 0 0 ${ssi.color}"` : ""}>${ssi ? `<div class="sslabel" style="color:${ssi.color}">${ssi.label}${ssi.last ? " · rest after this one" : " · go straight to the next"}</div>` : ""}<div class="exhead">${thumb(e)}<button class="n" style="text-align:left" data-a="exInfo" data-id="${esc(e.id)}"><div class="ell">${esc(e.name)}</div><div class="tgt">${kindOf(e.id) === "cardio" ? "minutes & distance" : kindOf(e.id) === "time" ? `${p.sets} holds · rest ${fmtDur(Math.min(p.rest, 60) * 1000)}` : `${p.sets} × ${p.min}–${p.max} reps · rest ${fmtDur(p.rest * 1000)}`}${S.exNotes[e.id] ? " · 📝" : ""}</div></button><button class="more" data-a="exMenu" data-e="${ei}">${IC.more}</button></div>`;
-    h += wLogChip(ae) + coachBanner(ae, ei) + setsTable(ae, ei) + plateLine(ae, ei) + feelLine(ae, ei);
+    h += (now && now.ei === ei ? nowCard(now) : "") + wLogChip(ae) + coachBanner(ae, ei) + setsTable(ae, ei) + plateLine(ae, ei) + feelLine(ae, ei);
     h += `<button class="addset" data-a="addSet" data-e="${ei}">+ Add set</button><input class="exnote" data-i="aeNote" data-e="${ei}" value="${esc(ae.note)}" placeholder="${S.exNotes[e.id] ? "📝 " + esc(S.exNotes[e.id]).slice(0, 60) : "Add a note…"}"></div>`;
   });
   h += `<div class="sec"><button class="btn gray" data-a="wkAddEx">${IC.plus}Add exercises</button></div><div class="sec"><button class="btn red" data-a="cancelWk">Cancel workout</button></div>`;
@@ -1999,7 +2000,8 @@ function focusHTML() {
     <div class="fnum"><button data-a="focusAdj" data-f="w" data-d="-1">−</button><div><b>${esc(fmtKg(+s.w || 0))}</b><span>${kd === "bw" ? "extra kg" : "kg"}</span></div><button data-a="focusAdj" data-f="w" data-d="1">+</button></div>
     ${miniPlates(ae.exId, +s.w)}<div class="fnum"><button data-a="focusAdj" data-f="r" data-d="-1">−</button><div><b>${esc(s.r)}</b><span>reps</span></div><button data-a="focusAdj" data-f="r" data-d="1">+</button></div>`; }
   const after = (() => { const n = ae.sets.slice(si + 1).find(x => !x.done); if (n) return `then ${n.wu ? "warm-up" : "set"} at ${esc(LD(ae.exId, n.w !== "" ? n.w : s.w))}`; const nx = a.exercises.slice(ei + 1).find(x => x.sets.some(y => !y.done)); return nx ? `then ${esc(EX(nx.exId).name)}` : "last set of the workout 💪"; })();
-  return h + `<div class="fbody"><div class="flabel">${label.toUpperCase()}</div><div class="fname">${esc(e.name)}</div>
+  const now = nowEx();
+  return h + `<div class="fbody">${now && now.ei === ei ? `<div class="ffig hfig">${nowFig(now)}</div>` : ""}<div class="flabel">${label.toUpperCase()}</div><div class="fname">${esc(e.name)}</div>
     ${pv ? `<div class="fprev">Last time: ${esc(fmtKg(+pv.w || 0))} kg × ${esc(pv.r)}</div>` : `<div class="fprev">&nbsp;</div>`}
     ${mid}<button class="fdone" data-a="focusDone">${IC.check} Done</button><div class="fprev">${after}</div></div>`;
 }
@@ -2031,7 +2033,7 @@ function startRest(sec) {
   let el = $("#rest"); if (!el) { el = document.createElement("div"); el.id = "rest"; el.className = "rest"; document.body.appendChild(el); }
   el.innerHTML = `<div style="flex:1;cursor:pointer" data-a="focusOpen" role="button" aria-label="Open full screen"><div class="rl">Rest</div><div class="rt" id="restT">${fmtDur(sec * 1000)}</div></div><button class="btn small gray" data-a="restAdj" data-d="-15">−15</button><button class="btn small gray" data-a="restAdj" data-d="15">+15</button><button class="btn small" data-a="restSkip">Skip</button><div class="bar" id="restBar" style="width:100%"></div>`;
 }
-function stopRest() { rest = null; const el = $("#rest"); if (el) el.remove(); if (focusOn) setTimeout(focusRender, 0); }
+function stopRest() { rest = null; const el = $("#rest"); if (el) el.remove(); if (focusOn) setTimeout(focusRender, 0); else if (wkSheet && S.active && !/^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName || "")) setTimeout(() => { if (wkSheet && S.active && !rest) wkSheet.refresh(); }, 0); }
 // one tap on a kg / reps / time field selects its whole value, ready to type over
 const SET_FIELDS = new Set(["setW", "setR", "setMin", "setKm", "setSec", "setKmh", "setInc"]);
 let _selEl = null;
@@ -3482,7 +3484,7 @@ const ZONE_SIDE = { chest: "front", "delts-front": "front", biceps: "front", ser
 const ZONE_REGION = z => /quads|hamstrings|calves|shins|ductors|glutes/.test(z) ? "lower" : /^(abs|obliques)$/.test(z) ? "core" : "upper";
 const zoneBox = (side, z) => { const n = (ANATOMY[side].parts[z].match(/-?[\d.]+/g) || []).map(Number), x = n.filter((_, i) => !(i % 2)), y = n.filter((_, i) => i % 2); return [Math.min(...x), Math.min(...y), Math.max(...x), Math.max(...y)]; };
 // side to show, plates to colour and how far to zoom in, for a list of exercises
-function figureFor(items, flip) {
+function figureFor(items, flip, tight) { // tight: close-up for one exercise
   const main = {}, help = new Set();
   items.forEach(id => { const [a, b] = exZones(EX(id)), n = P(id).sets || 1; a.forEach(z => main[z] = (main[z] || 0) + n / a.length); b.forEach(z => help.add(z)); });
   const zs = Object.keys(main); if (!zs.length) return null;
@@ -3496,10 +3498,10 @@ function figureFor(items, flip) {
   const boxes = (seen.length ? seen : keep).map(z => zoneBox(parts[z] ? side : side === "back" ? "front" : "back", z));
   let y0 = Math.min(...boxes.map(b => b[1])) - 26, y1 = Math.max(...boxes.map(b => b[3])) + 26;
   const x0 = Math.min(...boxes.map(b => b[0])) - 14;
-  const head = keep.some(z => ZONE_REGION(z) === "upper") && y0 < 200; if (head) y0 = 4; // shoulders in view: show the helmet too
+  const head = keep.some(z => ZONE_REGION(z) === "upper") && y0 < 200 && !tight; if (head) y0 = 4; // shoulders in view: show the helmet too
   if (y1 > 600) y1 = 740;
-  const minH = 215; if (y1 - y0 < minH) { const c = (y0 + y1) / 2; y0 = c - minH / 2; y1 = c + minH / 2; }
-  const h = y1 - y0, w = Math.max(h * .86, Math.min(380, 2 * (190 - x0)));
+  const minH = tight ? 190 : 215; if (y1 - y0 < minH) { const c = (y0 + y1) / 2; y0 = c - minH / 2; y1 = c + minH / 2; }
+  const h = y1 - y0, w = Math.max(h * (tight ? 1.3 : .86), Math.min(380, 2 * (190 - x0)));
   return { side, main, help, head, view: [190 - w / 2, y0, w, h].map(v => +v.toFixed(1)).join(" ") };
 }
 function mannequin(f) {
@@ -3508,6 +3510,23 @@ function mannequin(f) {
   const n = wornArmor(); // on a rank armour the colour is a see-through layer, so the armour stays visible on trained muscles too
   return `<svg class="${f.head ? "head" : ""} ${n ? "worn" : ""} arm${n}" viewBox="${f.view}" preserveAspectRatio="xMidYMax meet" aria-hidden="true">${armorImage(n, f.side)}${paint}</svg>`;
 }
+/* the mannequin during a workout: zoomed on the exercise you're on, its muscles fill up from the bottom with every set */
+let nowWas = {};
+function nowEx() { // which exercise it shows: the one just finished stays (full) until its rest is over
+  const a = S.active; if (!a) return null; const li = a.exercises.findIndex(x => x.exId === a.lastEx), n = nextUp();
+  const ei = rest && li >= 0 && a.exercises[li].sets.every(s => s.done) ? li : n ? n.ei : -1; if (ei < 0) return null;
+  const ae = a.exercises[ei], w = ae.sets.filter(isW), f = figureFor([ae.exId], false, true); if (!f || !w.length) return null;
+  return { ei, ae, f, done: w.filter(s => s.done).length, all: w.length, wu: ae.sets.some(s => s.wu && !s.done) && !w.some(s => s.done) };
+}
+function nowFig(x) {
+  const parts = ANATOMY[x.f.side].parts, n = wornArmor(), id = "nf" + uid(), main = Object.keys(parts).filter(z => x.f.main[z]), boxes = main.map(z => zoneBox(x.f.side, z));
+  const y0 = Math.min(...boxes.map(b => b[1])) - 2, y1 = Math.max(...boxes.map(b => b[3])) + 2, top = p => +(y1 - p * (y1 - y0)).toFixed(1), p = x.done / x.all;
+  const was = nowWas.id === x.ae.exId ? nowWas.p : p, move = was !== p && !matchMedia("(prefers-reduced-motion: reduce)").matches; nowWas = { id: x.ae.exId, p };
+  const ds = main.map(z => `<path class="m" d="${parts[z]}"/>`).join(""), help = Object.keys(parts).filter(z => !x.f.main[z] && x.f.help.has(z)).map(z => `<path class="h" d="${parts[z]}"/>`).join("");
+  return `<svg class="${x.f.head ? "head" : ""} ${n ? "worn" : ""} arm${n}" viewBox="${x.f.view}" preserveAspectRatio="xMidYMax meet" aria-hidden="true">${armorImage(n, x.f.side)}<g class="faint">${help}${ds}</g><clipPath id="${id}"><rect x="0" width="380" height="744" y="${top(p)}">${move ? `<animate attributeName="y" from="${top(was)}" to="${top(p)}" dur="0.7s" calcMode="spline" keyTimes="0;1" keySplines=".2 .8 .2 1"/>` : ""}</rect></clipPath><g clip-path="url(#${id})">${ds}</g></svg>`;
+}
+const nowText = x => x.done >= x.all ? "Done ✓" : x.wu ? "Warm-up" : `Set ${x.done + 1} of ${x.all}`;
+const nowCard = x => `<div class="nowc"><div class="nowt"><b>${nowText(x)}</b><span>${esc(EX(x.ae.exId).muscle)}</span></div><div class="hfig">${nowFig(x)}</div></div>`;
 let heroFlip = "";
 const heroOn = () => !S.active && !layHidden("gym", "plancard") && !!planWeek().next;
 function heroNote() {

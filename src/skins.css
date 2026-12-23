@@ -6,6 +6,8 @@
 :root[data-skin] .btn.green{background:var(--blue)}
 :root[data-skin] .chk{color:var(--ok)!important}
 :root[data-skin] .chk svg{color:var(--ok)}
+:root[data-skin] ::placeholder{color:var(--sub);opacity:.85}
+:root[data-skin] .fdone{color:var(--ok)}
 :root[data-skin] .seg{border:1px solid var(--sep);border-radius:12px}
 :root[data-skin] .seg button.on{background:var(--blue)!important;color:var(--ink)!important;box-shadow:none}
 :root[data-skin] .alert{background:var(--card2);border:1px solid var(--sep)}
@@ -87,8 +89,9 @@
 :root[data-skin="retro"] :is(.coach,.scanbtn){background:#1c2a12;color:#c6d3a7}
 :root[data-skin="retro"] .macro .ml{font-size:11px;letter-spacing:-.9px}
 :root[data-skin="retro"] :is(.hfig svg,.rkfig svg,.rk svg,.helmet,.mmfig image){filter:grayscale(1) sepia(1) hue-rotate(35deg) saturate(1.1) contrast(1.2)}
-:root[data-skin="retro"] .hfig .m{fill:#33401f}
-:root[data-skin="retro"] .hfig .h{fill:#8b9a6a}
+:root[data-skin="retro"] .hfig .m{fill:#1c2a12;mix-blend-mode:normal;opacity:.82}
+:root[data-skin="retro"] .hfig .h{fill:#5b6a45;mix-blend-mode:normal;opacity:.55}
+:root[data-skin="retro"] .thumb{filter:none!important;background:var(--fill)!important;color:var(--text)!important}
 
 :root[data-skin="track"]{color-scheme:light;
   --bg:#f1f3f5;--card:#fff;--card2:#e8ebee;--text:#11151a;--sub:#666e78;--sep:#dce0e5;--fill:rgba(17,21,26,.07);--green:#0f8a4c;--ok:#fff;
@@ -104,9 +107,9 @@
 :root[data-skin="track"] .hero .hnote button{background:#fff;color:#11151a}
 :root[data-skin="track"] .hero .hnote button.ghost{background:rgba(255,255,255,.25);color:var(--ink)}
 :root[data-skin="track"] .hero .btn.btn:not(.gray):not(.red){background:#fff;color:#11151a!important}
-:root[data-skin="track"] .hfig{background:repeating-linear-gradient(105deg,transparent 0 24px,rgba(255,255,255,.28) 24px 26px)}
-:root[data-skin="track"] .hfig .m{fill:#ffd21f}
-:root[data-skin="track"] .hfig .h{fill:#fff0a8}
+:root[data-skin="track"] .hero .hfig{background:repeating-linear-gradient(105deg,transparent 0 24px,rgba(255,255,255,.28) 24px 26px)}
+:root[data-skin="track"] .hero .hfig .m{fill:#ffd21f}
+:root[data-skin="track"] .hero .hfig .h{fill:#fff0a8}
 
 :root[data-skin="neon"]{color-scheme:dark;
   --bg:#0a0618;--card:#170d33;--card2:#2a1a57;--text:#f3eeff;--sub:#a899d6;--sep:#3f2a86;--fill:color-mix(in srgb,var(--blue) 14%,transparent);--green:#29ffb8;
@@ -121,3 +124,5 @@
 :root[data-skin="neon"] .btn:not(.gray):not(.red):not(.small){background:linear-gradient(90deg,var(--blue),#29e7ff);color:#0a0618!important;box-shadow:0 0 18px color-mix(in srgb,var(--blue) 40%,transparent)}
 :root[data-skin="neon"] .tv{color:#29e7ff}
 :root[data-skin="neon"] :is(.coach,.scanbtn){background:linear-gradient(90deg,#7a1fd1,#1667c9);border-radius:14px}
+:root[data-skin="retro"] .ffig svg{filter:grayscale(1) sepia(1) hue-rotate(35deg) saturate(1.1) contrast(1.2)}
+:root[data-skin="track"] .hero .hfig .arm6 .m{fill:#fff;opacity:.78}
