@@ -50,7 +50,7 @@ async function applyBackup(o) {
   const next = stParse(typeof o === "string" ? o : JSON.stringify(o)), g = S.settings;
   if (!stBlock) await stOp("readwrite", s => s.put({ ...stRec("undo", S), at: Date.now() })).catch(() => { });
   stBlock = false; const keep = { gistId: g.gistId || next.settings.gistId, lastBackup: g.lastBackup };
-  S = next; Object.assign(S.settings, keep); S.active = null; addCustomToLib(); save(); await stFlush(); applyTheme(); applyTabs(); rerender();
+  S = next; Object.assign(S.settings, keep); S.active = null; addCustomToLib(); fixMuscles(); save(); await stFlush(); applyTheme(); applyTabs(); rerender();
 }
 async function ghBackups() {
   const id = (S.settings.gistId || "").trim(), tok = (secrets().gistToken || "").trim(); if (!id || !tok) return [];

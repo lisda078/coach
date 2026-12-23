@@ -955,7 +955,7 @@ svg .rays path{stroke:none!important;opacity:1!important}
 </style></head><body>
 <div id="app"><div class="views"><div class="view" id="v-gym"></div><div class="view hidden" id="v-food"></div><div class="view hidden" id="v-sum"></div></div>
 <nav class="tabbar"><button class="on" data-t="gym"><svg viewBox="0 0 28 26" fill="currentColor"><rect x="1" y="9" width="3" height="8" rx="1.2"/><rect x="4.5" y="5.5" width="4" height="15" rx="1.6"/><rect x="8.5" y="11.5" width="11" height="3" rx="1"/><rect x="19.5" y="5.5" width="4" height="15" rx="1.6"/><rect x="24" y="9" width="3" height="8" rx="1.2"/></svg>Gym</button><button data-t="food"><svg viewBox="0 0 28 26" fill="currentColor"><path d="M8 2c.6 0 1 .4 1 1v6c0 .6.4 1 1 1V3c0-.6.4-1 1-1s1 .4 1 1v7c.6 0 1-.4 1-1V3c0-.6.4-1 1-1s1 .4 1 1v6.5c0 2-1.4 3.6-3.3 4l.3 9.5c0 .9-.7 1.5-1.5 1.5S9.5 24 9.5 23.1l.3-9.6C8 13 6.8 11.4 6.8 9.5V3c0-.6.6-1 1.2-1z"/><path d="M20.5 2C22.6 2 24 5.4 24 9.4c0 2.4-1 4-2.3 4.7l.3 9c0 .9-.7 1.5-1.5 1.5s-1.5-.6-1.5-1.5L19.3 2.8c0-.5.6-.8 1.2-.8z"/></svg>Food</button><button data-t="sum"><svg viewBox="0 0 28 26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="14" cy="13" r="10.5"/><circle cx="14" cy="13" r="6.2"/><circle cx="14" cy="13" r="2" fill="currentColor"/></svg>Summary</button></nav></div>
-<script>const BUILD = "1798038304";
+<script>const BUILD = "1798038826";
 // Built-in exercise library (works offline). The full 800+ library with photos loads on top when online.
 // [name, muscle group, equipment, free-exercise-db id (for photos), cue1|cue2|cue3, default increment kg]
 const BUILTIN = [
@@ -1328,7 +1328,7 @@ async function applyBackup(o) {
   const next = stParse(typeof o === "string" ? o : JSON.stringify(o)), g = S.settings;
   if (!stBlock) await stOp("readwrite", s => s.put({ ...stRec("undo", S), at: Date.now() })).catch(() => { });
   stBlock = false; const keep = { gistId: g.gistId || next.settings.gistId, lastBackup: g.lastBackup };
-  S = next; Object.assign(S.settings, keep); S.active = null; addCustomToLib(); save(); await stFlush(); applyTheme(); applyTabs(); rerender();
+  S = next; Object.assign(S.settings, keep); S.active = null; addCustomToLib(); fixMuscles(); save(); await stFlush(); applyTheme(); applyTabs(); rerender();
 }
 async function ghBackups() {
   const id = (S.settings.gistId || "").trim(), tok = (secrets().gistToken || "").trim(); if (!id || !tok) return [];
@@ -1490,7 +1490,7 @@ function finishShow(w, after) {
 }
 
 "use strict";
-const APP_VERSION = "3.17.0";
+const APP_VERSION = "3.17.1";
 /* ============ helpers ============ */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -1642,7 +1642,7 @@ addCustomToLib();
 function mapMuscle(e) {
   if (e.category === "cardio") return "Cardio";
   const m = (e.primaryMuscles || [])[0] || "";
-  return ({ chest: "Chest", lats: "Back", "middle back": "Back", "lower back": "Back", traps: "Back", shoulders: "Shoulders", neck: "Shoulders", biceps: "Biceps", triceps: "Triceps", forearms: "Forearms", quadriceps: "Legs", hamstrings: "Legs", calves: "Legs", adductors: "Legs", abductors: "Glutes", glutes: "Glutes", abdominals: "Core" })[m] || "Full body";
+  return ({ chest: "Chest", lats: "Back", "middle back": "Back", "lower back": "Back", traps: "Back", shoulders: "Shoulders", biceps: "Biceps", triceps: "Triceps", forearms: "Forearms", quadriceps: "Legs", hamstrings: "Legs", calves: "Legs", adductors: "Legs", abductors: "Glutes", glutes: "Glutes", abdominals: "Core" })[m] || "Full body";
 }
 const cap = s => s ? s.replace(/\b\w/g, c => c.toUpperCase()) : "";
 async function loadFullLibrary() {
@@ -1662,7 +1662,7 @@ async function loadFullLibrary() {
       LIB.set("db:" + e.id, { id: "db:" + e.id, name: e.name, muscle: mapMuscle(e), equipment: cap(e.equipment || "Other"), cues: [], inc: /barbell|machine|cable/.test(e.equipment || "") ? 2.5 : 2, images: (e.images || []).map(p => IMG_BASE + p), instructions: e.instructions || [], mechanic: e.mechanic || null, level: e.level });
     });
     fullLoaded = true;
-    const top = cur(); if (top && (top.r === "lib" || top.r === "ex" || top.r === "gymHome" || top.r === "routine")) rerender();
+    const top = cur(); if (top && (top.r === "lib" || top.r === "ex" || top.r === "gymHome" || top.r === "routine" || top.r === "muscles" || top.r === "sumHome")) rerender();
     if (sheets.length) sheets.forEach(sh => sh.refresh && sh.refresh());
   } catch (e) { console.warn("library", e); }
   finally { if (!libDone) { libDone = true; const t = cur(); if (t && t.r === "ex") rerender(); } if (!S.settings.restV && S.routines.length && fullLoaded) { applySmartRest(false); rerender(); } }
@@ -3301,16 +3301,16 @@ function starterRoutine() {
 function recoveryCard(day) {
   if (!isRestDay(day) || day !== dkey()) return "";
   const last = {}; S.workouts.forEach(w => w.exercises.forEach(e => { if (!e.sets.some(s => s.done && !s.wu)) return; const mg = EX(e.exId).muscle || "Other"; if (!last[mg] || w.start > last[mg]) last[mg] = w.start; }));
-  const now = Date.now(), groups = Object.entries(last).filter(([m]) => !/cardio/i.test(m)).sort((a, b) => b[1] - a[1]);
+  const groups = Object.entries(last).filter(([m]) => !/cardio/i.test(m)).sort((a, b) => b[1] - a[1]);
   if (!groups.length) return "";
   const pw = planWeek(), next = pw.next, nextMus = next ? [...new Set(next.items.map(i => EX(i).muscle))] : [];
-  const col = ts => { const h = (now - ts) / 36e5; return h < 48 ? "orange" : h < 72 ? "yellow" : "green"; };
+  const st = muscleStats(7), bandOf = m => st.last[m] ? mapBand("recovery", st.sets[m], st.daysSince(m), st.lastSets[m]) : 4, col = m => ["green", "orange", "orange", "yellow", "green"][bandOf(m)];
   // count by the calendar, not by elapsed hours, and name the weekday so it's easy to check
   const ago = ts => { const d = Math.round((parseKey(dkey()) - parseKey(dkey(new Date(ts)))) / 864e5); return d <= 0 ? "today" : d === 1 ? "yesterday" : d < 7 ? DAYS[new Date(ts).getDay()] : d < 14 ? "1 wk" : Math.floor(d / 7) + " wk"; };
   // one compact card: what's next on top, every muscle as a small coloured chip (orange = recovering, yellow = almost, green = ready)
-  const notReady = nextMus.filter(m => !/cardio/i.test(m) && last[m] && now - last[m] < 48 * 36e5);
+  const notReady = nextMus.filter(m => !/cardio/i.test(m) && last[m] && bandOf(m) && bandOf(m) < 3);
   const top = next ? `<div class="rnext"><b>Next: ${esc(next.name)}</b><span>${notReady.length ? `${esc(notReady.join(", "))} still recovering → tomorrow` : "all its muscles are ready"}</span></div>` : "";
-  const chips = groups.map(([m, ts]) => `<span class="rchip"><i style="background:var(--${col(ts)})"></i>${esc(m)}<em>${ago(ts)}</em></span>`).join("");
+  const chips = groups.map(([m, ts]) => `<span class="rchip"><i style="background:var(--${col(m)})"></i>${esc(m)}<em>${ago(ts)}</em></span>`).join("");
   return `<div class="sechead"><span>Rest day · recovery</span></div><div class="sec"><div class="group rcard">${top}${tiredFig()}<div class="rchips">${chips}</div></div></div>`;
 }
 
@@ -4336,6 +4336,8 @@ const A = {
   },
   // summary
   sumDay: d => { sumDay = d.k; rerender(); },
+  muscleLog: d => muscleSheet(d.k),
+  muscleEx: async d => { const e = EX(d.id); if (!e.custom) { exInfoSheet(d.id); return; } const L = MUSCLES.slice(1), k = await actionSheet(`${e.name}: main muscle`, L.map(t => ({ t }))); if (k < 0) return; const c = S.custom.find(x => x.id === d.id); if (c) c.muscle = L[k]; e.muscle = L[k]; save(); rerender(); const sh = topSheet(); if (sh && sh.refresh) sh.refresh(); },
   mapMode: d => { mapMode = d.k; rerender(); },
   mapZone: d => { mapSel = d.k; rerender(); },
   mapPick: async () => { const k = await actionSheet("Muscle group", MAP_GROUPS.map(g => ({ t: g }))); if (k >= 0) { mapSel = MAP_GROUPS[k]; rerender(); } },
@@ -4554,14 +4556,30 @@ function plateSheet(w) {
 
 /* ============ muscle balance ============ */
 const MAP_GROUPS = ["Chest", "Back", "Shoulders", "Biceps", "Triceps", "Forearms", "Core", "Legs", "Glutes"];
+// Only the main muscle of an exercise counts (a bench press is chest, not triceps). Everything on the page comes from here.
+// sets: per muscle in the last days; zones: the same per part of the figure; log: what was counted, newest first
 function muscleStats(days = 7) {
-  const from = addDays(dkey(), -(days - 1)), sets = {}, last = {};
-  MAP_GROUPS.forEach(m => sets[m] = 0);
-  S.workouts.forEach(w => w.exercises.forEach(e => { const m = EX(e.exId).muscle; const n = e.sets.filter(s => s.done && !s.wu).length; if (!n || !(m in sets)) return; if (w.date >= from) sets[m] += n; if (!last[m] || w.date > last[m]) last[m] = w.date; }));
-  const daysSince = m => last[m] ? Math.round((parseKey(dkey()) - parseKey(last[m])) / 864e5) : null;
+  const today = dkey(), from = addDays(today, -(days - 1)), sets = {}, last = {}, zones = {}, log = {}, lastSets = {};
+  MAP_GROUPS.forEach(m => { sets[m] = 0; log[m] = []; });
+  S.workouts.forEach(w => { if (w.date > today) return; w.exercises.forEach(e => {
+    const ex = EX(e.exId), m = ex.muscle, n = e.sets.filter(s => s.done && !s.wu).length; if (!n || !(m in sets)) return;
+    log[m].push({ id: e.exId, name: ex.name, date: w.date, n });
+    if (w.date >= from) sets[m] += n;
+    if (!last[m] || w.date > last[m]) { last[m] = w.date; lastSets[m] = 0; } if (w.date === last[m]) lastSets[m] += n;
+    exZones(ex)[0].forEach(z => { const q = zones[z] = zones[z] || { sets: 0, last: "", n: 0 }; if (w.date >= from) q.sets += n; if (w.date > q.last) { q.last = w.date; q.n = 0; } if (w.date === q.last) q.n += n; });
+  }); });
+  MAP_GROUPS.forEach(m => log[m].sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+  const since = k => k ? Math.round((parseKey(today) - parseKey(k)) / 864e5) : null, daysSince = m => since(last[m]);
   const main = ["Chest", "Back", "Shoulders", "Legs", "Biceps", "Triceps"];
   const neglected = S.workouts.length ? main.filter(m => sets[m] === 0) : [];
-  return { sets, last, daysSince, neglected };
+  return { sets, last, lastSets, zones, log, since, daysSince, neglected };
+}
+const dayAgo = k => { const d = Math.round((parseKey(dkey()) - parseKey(k)) / 864e5), t = parseKey(k); return d === 0 ? "today" : d === 1 ? "yesterday" : d < 7 ? DAYNAMES[t.getDay()] : `${t.getDate()} ${MONTHS[t.getMonth()].slice(0, 3)}`; };
+// what was counted for one muscle, so it can be checked against the history
+function muscleSheet(m) {
+  return openSheet(() => { const st = muscleStats(7), from = addDays(dkey(), -6), all = st.log[m] || [], week = all.filter(x => x.date >= from), list = week.length ? week : all.filter(x => x.date === st.last[m]);
+    return `<div class="grab"></div><div class="sheethead"><span style="width:60px"></span><div class="ttl">${esc(m)}</div><button class="navbtn bold" data-a="closeSheet">Done</button></div>
+    ${list.length ? `<div class="sechead"><span>${week.length ? "Last 7 days" : "Last time"}</span></div><div class="sec"><div class="group">${list.map(x => row({ t: esc(x.name), s: cap(dayAgo(x.date)), v: `${x.n} set${x.n === 1 ? "" : "s"}`, chev: 1, a: "muscleEx", d: { id: x.id } })).join("")}</div>${list.some(x => EX(x.id).custom) ? `<div class="secfoot">Wrong muscle on one of your own exercises? Tap it to change it.</div>` : ""}</div>` : `<div class="empty">Not trained yet.</div>`}`; }, { cls: "half" });
 }
 function heat(n) { if (!n) return "var(--fill)"; const a = Math.min(1, .3 + n / 16 * .7); return `rgba(255,69,58,${a.toFixed(2)})`; }
 function bodySVG(sets) {
@@ -4593,20 +4611,21 @@ const GROUP_ZONES = { Chest: ["chest", "serratus"], Back: ["lats", "upper-back",
 const ZONE_GROUP = {}; Object.entries(GROUP_ZONES).forEach(([g, zs]) => zs.forEach(z => ZONE_GROUP[z] = g));
 const MAP_PALETTE = ["", "#ff394b", "#ff912e", "#ffdb43", "#b7ed43"];
 const MAP_LABELS = { recovery: ["No sets", "High load", "Recovering", "Easing", "Recovered"], volume: ["No sets", "Very high", "High", "Moderate", "Light"] };
-function mapBand(mode, sets, daysSince) {
+// recovery: how long ago, and how many sets that day (2 sets yesterday are no high load)
+function mapBand(mode, sets, daysSince, n = 9) {
   if (!sets) return 0;
   if (mode === "volume") return sets >= 15 ? 1 : sets >= 10 ? 2 : sets >= 5 ? 3 : 4;
-  const ds = daysSince == null ? 7 : daysSince; // recovery = recency since last trained
-  return ds <= 1 ? 1 : ds <= 2 ? 2 : ds <= 4 ? 3 : 4;
+  const ds = daysSince == null ? 7 : daysSince;
+  return Math.min(4, (ds <= 1 ? 1 : ds <= 2 ? 2 : ds <= 4 ? 3 : 4) + (n <= 3 ? 1 : 0));
 }
 let mapMode = "recovery", mapSel = "Chest";
 function isaacMap(m) {
-  const band = g => mapBand(mapMode, m.sets[g] || 0, m.daysSince(g));
-  const fig = side => `<figure class="mmfig"><svg viewBox="0 0 380 744" preserveAspectRatio="xMidYMid meet">${armorImage(0, side)}${Object.entries(ANATOMY[side].parts).map(([z, d]) => { const g = ZONE_GROUP[z]; if (!g) return ""; const b = band(g); return `<path class="mz${g === mapSel ? " chosen" : ""}" data-a="mapZone" data-k="${g}" d="${d}" style="fill:${b ? MAP_PALETTE[b] : "transparent"}"/>`; }).join("")}</svg><figcaption>${side}</figcaption></figure>`;
+  const band = g => mapBand(mapMode, m.sets[g] || 0, m.daysSince(g), m.lastSets[g]), zband = z => { const q = m.zones[z]; return q ? mapBand(mapMode, q.sets, m.since(q.last), q.n) : 0; };
+  const fig = side => `<figure class="mmfig"><svg viewBox="0 0 380 744" preserveAspectRatio="xMidYMid meet">${armorImage(0, side)}${Object.entries(ANATOMY[side].parts).map(([z, d]) => { const g = ZONE_GROUP[z]; if (!g) return ""; const b = zband(z); return `<path class="mz${g === mapSel ? " chosen" : ""}" data-a="mapZone" data-k="${g}" d="${d}" style="fill:${b ? MAP_PALETTE[b] : "transparent"}"/>`; }).join("")}</svg><figcaption>${side}</figcaption></figure>`;
   const legend = MAP_LABELS[mapMode].map((l, i) => `<span><i style="background:${i ? MAP_PALETTE[i] : "#6b7280"}"></i>${l}</span>`).join("");
-  const sel = mapSel, sets = m.sets[sel] || 0, ds = m.daysSince(sel), b = band(sel), state = MAP_LABELS[mapMode][b];
-  const last = sets ? (ds === 0 ? "today" : ds === 1 ? "yesterday" : ds == null ? "" : ds + " days ago") : "";
-  const detail = sets ? `${state} \u00b7 ${sets} set${sets === 1 ? "" : "s"} in the last 7 days${last ? " \u00b7 last " + last : ""}` : "No logged sets for this muscle in the last seven days.";
+  const sel = mapSel, sets = m.sets[sel] || 0, b = band(sel), state = MAP_LABELS[mapMode][b];
+  const lastEx = sets ? [...new Set(m.log[sel].filter(x => x.date === m.last[sel]).map(x => x.name))] : [];
+  const detail = sets ? `${state} \u00b7 ${sets} set${sets === 1 ? "" : "s"} in 7 days<br>${cap(dayAgo(m.last[sel]))}: ${esc(lastEx.slice(0, 2).join(", "))}${lastEx.length > 2 ? ` +${lastEx.length - 2}` : ""}` : "No sets in the last 7 days.";
   return `<div class="sec"><div class="card mmcard">
     <div class="seg mmtoggle">${[["recovery", "Recovery estimate"], ["volume", "Volume"]].map(([k, l]) => `<button class="${mapMode === k ? "on" : ""}" data-a="mapMode" data-k="${k}">${l}</button>`).join("")}</div>
     <div class="mmbodies">${fig("front")}${fig("back")}</div>
@@ -4620,7 +4639,7 @@ SCR.muscles = () => {
   h += isaacMap(m);
   if (m.neglected.length) h += `<div class="sec"><div class="coach orange"><span class="cicon">${IC.spark}</span><div class="cbody"><b>Needs some love</b><br>${m.neglected.map(x => { const d = m.daysSince(x); return `${x}: ${d == null ? "not trained yet" : `nothing for ${d} days`}`; }).join("<br>")}</div></div></div>`;
   else if (S.workouts.length) h += `<div class="sec"><div class="coach green"><span class="cicon">${IC.spark}</span><div class="cbody"><b>Nicely balanced</b><br>Every main muscle group got work in the last week.</div></div></div>`;
-  h += `<div class="sechead"><span>Sets this week</span><span>aim 10–20</span></div><div class="sec"><div class="group">${MAP_GROUPS.map(x => { const n = m.sets[x], d = m.daysSince(x); return row({ lead: `<span class="ico" style="background:${MUSCLE_COLOR[x]}">${IC.dumbbell.replace('viewBox="0 0 28 26"', 'viewBox="0 0 28 26" width="18" height="18"')}</span>`, t: x, s: d == null ? "never trained" : d === 0 ? "trained today" : `last trained ${d} day${d > 1 ? "s" : ""} ago`, v: `${n} set${n === 1 ? "" : "s"}` }); }).join("")}</div><div class="secfoot">Warm-up sets don't count. About 10–20 hard sets per muscle per week is a good range for growth.</div></div>`;
+  h += `<div class="sechead"><span>Sets in the last 7 days</span><span>aim 10–20</span></div><div class="sec"><div class="group">${MAP_GROUPS.map(x => { const n = m.sets[x], d = m.daysSince(x); return row({ lead: `<span class="ico" style="background:${MUSCLE_COLOR[x]}">${IC.dumbbell.replace('viewBox="0 0 28 26"', 'viewBox="0 0 28 26" width="18" height="18"')}</span>`, t: x, s: d == null ? "never trained" : `last trained ${dayAgo(m.last[x])}`, v: `${n} set${n === 1 ? "" : "s"}`, chev: 1, a: "muscleLog", d: { k: x } }); }).join("")}</div><div class="secfoot">Each exercise counts for its main muscle only, without warm-up sets. About 10–20 hard sets per muscle per week is a good range for growth.</div></div>`;
   return h;
 };
 
@@ -5591,12 +5610,25 @@ const STRONG_MAP = {
   "plank": "plank", "crunch": "crunch", "crunches": "crunch", "hanging leg raise": "hanging-leg-raise", "cable crunch": "cable-crunch", "russian twist": "russian-twist", "ab wheel": "ab-wheel-rollout",
   "running (treadmill)": "treadmill", "cycling (indoor)": "stationary-bike", "rowing (machine)": "rowing-machine", "stair climber": "stair-climber",
 };
-function strongGuess(name) {
-  const n = name.toLowerCase(), par = (name.match(/\(([^)]+)\)/) || [])[1] || "";
-  const kind = /running|elliptical|cycling|bike|walking \(|rowing \(machine\)|stair|treadmill|swim/.test(n) ? "cardio" : /plank|hold|wall sit/.test(n) ? "time" : null;
+// main muscle from an exercise name: the first rule that fits wins, so the order matters. A name that fits nothing counts for no muscle.
+const NAME_MUSCLE = [
+  ["Shoulders", /upright row|reverse (fly|flies|flye|pec)|rear delt|face pull|(external|internal) rotation|landmine press|push press|overhead press|military|arnold|(lateral|side|front|delt) raise|shoulder press|\bdelts?\b/],
+  ["Core", /\babs?\b|abdominal|crunch|torso|rotation|rouleau|around the world|sit[- ]?up|(leg|knee) raise|oblique|plank|pallof|russian twist|wood ?chop|side bend|toes[- ]to[- ]bar|dead bug|hollow/],
+  ["Legs", /leg (curl|ext|press)|squat|lunge|calf|calves|adductor|step[- ]?up|hamstring|romanian|stiff|\brdl\b|leg day/],
+  ["Triceps", /tricep|skull|push[- ]?down|bench dip|jm press|french press|close[- ]grip.*(bench|press)|press.*close[- ]grip|^kickback/],
+  ["Glutes", /hip thrust|abductor|abduction|glute|kickback/],
+  ["Forearms", /wrist|forearm|farmer|gripper/],
+  ["Biceps", /curl|bicep/],
+  ["Back", /\brows?\b|pull[- ]?down|pull[- ]?up|chin[- ]?up|pullover|deadlift|rack pull|back ext|hyperext|shrug|superman|\blats?\b/],
+  ["Chest", /chest|bench|\b(fly|flies|flye|flyes)\b|butterfly|\bpecs?\b|push[- ]?up|\bdips?\b|crossover|floor press|svend|(incline|decline|flat|hammer).*press/],
+  ["Shoulders", /shoulder/]
+];
+const muscleOfName = n => (NAME_MUSCLE.find(([, re]) => re.test(n.toLowerCase())) || ["Full body"])[0];
+// the rules used until 3.17.0: they put every unknown "press" under Shoulders. Only used once, to correct what they got wrong.
+function oldMuscleOfName(n) {
+  n = n.toLowerCase();
   let muscle = "Full body";
-  if (kind === "cardio") muscle = "Cardio";
-  else if (/abs|crunch|torso|rotation|rouleau|around the world|sit up|leg raise|oblique/.test(n)) muscle = "Core";
+  if (/abs|crunch|torso|rotation|rouleau|around the world|sit up|leg raise|oblique/.test(n)) muscle = "Core";
   else if (/leg curl|leg ext|squat|lunge|leg press|calf|adductor|step up/.test(n)) muscle = "Legs";
   else if (/hip thrust|abductor|glute|kickback/.test(n)) muscle = "Glutes";
   else if (/tricep|skull|pushdown|bench dip/.test(n)) muscle = "Triceps";
@@ -5605,6 +5637,17 @@ function strongGuess(name) {
   else if (/chest|bench|fly|pec|push up|dip/.test(n)) muscle = "Chest";
   else if (/row|pulldown|pull up|chin up|deadlift|back ext|shrug|pullover|hyperext/.test(n)) muscle = "Back";
   else if (/shoulder|lateral|front raise|military|arnold|press/.test(n)) muscle = "Shoulders";
+  return muscle;
+}
+function fixMuscles() {
+  if (S.settings.muscleV === 1) return; S.settings.muscleV = 1; let n = 0;
+  S.custom.forEach(c => { if (c.kind === "cardio" || c.muscle === "Cardio") return; const now = muscleOfName(c.name); if (now === c.muscle || now === "Full body" && !/press/i.test(c.name) || oldMuscleOfName(c.name) !== c.muscle) return; c.muscle = now; n++; const l = LIB.get(c.id); if (l) l.muscle = now; });
+  if (n) save();
+}
+function strongGuess(name) {
+  const n = name.toLowerCase(), par = (name.match(/\(([^)]+)\)/) || [])[1] || "";
+  const kind = /running|elliptical|cycling|bike|walking \(|rowing \(machine\)|stair|treadmill|swim/.test(n) ? "cardio" : /plank|hold|wall sit/.test(n) ? "time" : null;
+  const muscle = kind === "cardio" ? "Cardio" : muscleOfName(n);
   const p = par.toLowerCase();
   const equipment = /barbell|smith/.test(p) ? "Barbell" : /dumbbell/.test(p) ? "Dumbbell" : /cable/.test(p) ? "Cable" : /machine|plate loaded/.test(p) || (!p && /leg press|machine/.test(n)) ? "Machine" : /assisted|bodyweight/.test(p) ? "Bodyweight" : /kettlebell/.test(p) ? "Kettlebell" : /band/.test(p) ? "Bands" : /plate/.test(p) ? "Other" : "Other";
   return { muscle, equipment, kind };
@@ -5862,6 +5905,7 @@ const C = {
 
 /* ============ boot ============ */
 function boot() {
+  fixMuscles();
   /* long-press: elements with data-hold run that action after ~0.5 s and swallow the click that follows */
   let holdT = null, holdEl = null, holdXY = null, holdFired = false;
   const holdEnd = () => { clearTimeout(holdT); holdT = null; if (holdEl) holdEl.classList.remove("holding"); holdEl = null; };
