@@ -622,37 +622,39 @@ body:not(.in-sheet) .rest{bottom:calc(66px + var(--safe-b))}
 :root[data-skin="easysport"]{
   color-scheme:dark;
   --bg:#0B0D10; --card:#15181D; --card2:#1D2128; --text:#F5F7FA; --sub:#9aa3b0;
-  --sep:#2A2F38; --fill:rgba(196,240,66,.12);
+  --sep:#2A2F38; --ink:#0B0D10; --fill:color-mix(in srgb,var(--blue) 12%,transparent);
   --red:#FF4655; --pink:#FF4655; --orange:#FFA33C; --teal:#7DB4FF; --purple:#C084FC; --indigo:#7DB4FF; --yellow:#E3BC4A;
   --bar:rgba(11,13,16,.9); --sheet:rgba(21,24,29,.98); --shadow:none;
 }
 /* dark ink on filled lime accents so text stays readable */
-:root[data-skin="easysport"] .btn,
-:root[data-skin="easysport"] .btn.green,
+:root[data-skin="easysport"] .btn:not(.gray):not(.red),
+:root[data-skin="easysport"] .weekdots span.next,
 :root[data-skin="easysport"] .pill.on,
 :root[data-skin="easysport"] .chips .pill.on,
 :root[data-skin="easysport"] .fpill.on,
 :root[data-skin="easysport"] .labelbtn,
-:root[data-skin="easysport"] .addchip,
+:root[data-skin="easysport"] .addchip{ color:var(--ink) !important; }
 :root[data-skin="easysport"] .chk{ color:#0B0D10 !important; }
-:root[data-skin="easysport"] .btn svg,:root[data-skin="easysport"] .chk svg{ color:#0B0D10 }
+:root[data-skin="easysport"] .btn svg{ color:inherit }
+:root[data-skin="easysport"] .chk svg{ color:#0B0D10 }
+:root[data-skin="easysport"] .btn.green{ background:var(--blue) }
 /* bordered, rounded cards (the EasySport look) */
 :root[data-skin="easysport"] .sec>.group,
 :root[data-skin="easysport"] .sec>.card,
 :root[data-skin="easysport"] .card{ border:1px solid var(--sep); border-radius:16px }
 :root[data-skin="easysport"] .seg{ border:1px solid var(--sep); border-radius:12px }
-:root[data-skin="easysport"] .seg button.on{ background:var(--blue)!important; color:#0B0D10!important; box-shadow:none }
+:root[data-skin="easysport"] .seg button.on{ background:var(--blue)!important; color:var(--ink)!important; box-shadow:none }
 :root[data-skin="easysport"] .tabbar{ border-top:1px solid var(--sep); background:var(--bar) }
 :root[data-skin="easysport"] .nav.scrolled{ border-bottom:1px solid var(--sep) }
 
 /* next-session card: mannequin zoomed on the muscles of that day */
-.hero{position:relative;overflow:hidden;border:1px solid var(--sep);border-radius:20px;padding:16px;background:radial-gradient(120% 90% at 100% 0,rgba(196,240,66,.2),transparent 62%),var(--card)}
+.hero{position:relative;overflow:hidden;border:1px solid var(--sep);border-radius:20px;padding:16px;background:radial-gradient(120% 90% at 100% 0,color-mix(in srgb,var(--blue) 20%,transparent),transparent 62%),var(--card)}
 .htop{position:relative;min-height:176px;margin-bottom:14px}
 .htxt{position:relative;z-index:1;width:56%;pointer-events:none}
 .hkick{color:var(--blue);font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
 .hname{font-size:27px;line-height:1.12;font-weight:800;letter-spacing:-.5px;margin:8px 0 10px;overflow-wrap:anywhere}
 .hmeta{color:var(--text);opacity:.85;font-size:15px;line-height:1.55}
-.hfig{position:absolute;right:-16px;top:-16px;bottom:0;width:50%;padding:12px 0 0;background:repeating-linear-gradient(105deg,transparent 0 22px,rgba(196,240,66,.13) 22px 31px);-webkit-mask-image:linear-gradient(90deg,transparent,#000 22%),linear-gradient(#000 82%,transparent);-webkit-mask-composite:source-in;mask-image:linear-gradient(90deg,transparent,#000 22%),linear-gradient(#000 82%,transparent);mask-composite:intersect}
+.hfig{position:absolute;right:-16px;top:-16px;bottom:0;width:50%;padding:12px 0 0;background:repeating-linear-gradient(105deg,transparent 0 22px,color-mix(in srgb,var(--blue) 13%,transparent) 22px 31px);-webkit-mask-image:linear-gradient(90deg,transparent,#000 22%),linear-gradient(#000 82%,transparent);-webkit-mask-composite:source-in;mask-image:linear-gradient(90deg,transparent,#000 22%),linear-gradient(#000 82%,transparent);mask-composite:intersect}
 .hfig svg{position:absolute;inset:0;width:100%;height:100%;display:block;isolation:isolate}
 .hfig svg.head{top:10px;height:calc(100% - 10px)}
 .hfig path{mix-blend-mode:multiply}
@@ -660,6 +662,6 @@ body:not(.in-sheet) .rest{bottom:calc(66px + var(--safe-b))}
 .hfig .h{fill:#ffb02e}
 .hnote{border:1.5px solid var(--blue);border-radius:14px;padding:12px 14px;margin-bottom:12px;font-size:15px;line-height:1.35}
 .hnote div{display:flex;gap:8px;margin-top:10px}
-.hnote button{background:var(--blue);color:#0B0D10;font-weight:600;font-size:15px;height:36px;padding:0 14px;border-radius:11px}
+.hnote button{background:var(--blue);color:var(--ink);font-weight:600;font-size:15px;height:36px;padding:0 14px;border-radius:11px}
 .hnote button.ghost{background:var(--card2);color:var(--text)}
 .hlink{display:block;margin:12px auto -4px;padding:6px 14px;font-size:15px;font-weight:600;color:var(--text)}

@@ -1321,16 +1321,25 @@ function applyTabs() {
 const gearBtn = () => tabShown("sum") ? "" : syncBtn() + `<button class="navbtn" data-a="openSettings" aria-label="Settings">${IC.gear}</button>`;
 
 /* ---- Appearance: light / dark / auto + accent colour ---- */
-const SKINS = [["classic", "Classic", "The original iOS look"], ["easysport", "EasySport", "Navy & lime, bordered cards"]];
+const SKINS = [["classic", "Classic", "The original iOS look"], ["easysport", "EasySport", "Navy, bordered cards, your colour"]];
 const ACCENTS = [["blue", "#007aff", "#0a84ff"], ["indigo", "#5856d6", "#5e5ce6"], ["purple", "#af52de", "#bf5af2"], ["pink", "#ff2d55", "#ff375f"], ["red", "#ff3b30", "#ff453a"], ["orange", "#ff9500", "#ff9f0a"], ["green", "#28a745", "#30d158"], ["teal", "#30b0c7", "#40c8e0"], ["graphite", "#636366", "#8e8e93"], ["sky", "#32ade6", "#64d2ff"], ["navy", "#1c4fd8", "#4d7cff"], ["mint", "#00c7be", "#63e6e2"], ["lime", "#65b20a", "#8fd629"], ["forest", "#1f7a4d", "#34a86b"], ["yellow", "#d4a300", "#ffd60a"], ["gold", "#b8860b", "#e0b040"], ["coral", "#ff6f61", "#ff8a7a"], ["rose", "#e0457b", "#ff6b9a"], ["magenta", "#d02cc6", "#e95de0"], ["lavender", "#8e7cc3", "#b4a4ef"], ["brown", "#a2845e", "#ac8e68"]];
-const tabAccent = t => { const k = S.settings.colorMode === "page" ? (S.settings.tabAccent || {})[t] : ""; return ACCENTS.find(x => x[0] === (k || S.settings.accent)) || ACCENTS[0]; };
+// EasySport keeps its own colours (its lime until you pick another), so switching skins never mixes them up
+const ES_LIME = ["easysport", "#C4F042", "#C4F042"], isES = () => S.settings.skin === "easysport";
+const colCfg = () => isES() ? (S.settings.esColor = S.settings.esColor || {}) : S.settings;
+const accents = () => isES() ? [ES_LIME, ...ACCENTS.filter(x => x[0] !== "lime")] : ACCENTS;
+const accentOf = k => accents().find(x => x[0] === k) || accents()[0];
+const accentName = k => { k = accentOf(k)[0]; return k === "easysport" ? "Default" : cap(k); };
+const tabAccent = t => { const c = colCfg(); return accentOf((c.colorMode === "page" && (c.tabAccent || {})[t]) || c.accent); };
+// dark or white text on a colour, whichever reads better
+const inkOn = hex => { const [R, G, B] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4), L = .2126 * R + .7152 * G + .0722 * B; return (L + .05) / .0537 >= 1.05 / (L + .05) ? "#0B0D10" : "#fff"; };
+const accentPal = (cur, act, t) => { const dk = isES() || isDark(), k = accentOf(cur)[0]; return `<div class="accents sm">${accents().map(([a, l, d]) => `<button class="${k === a ? "on" : ""}" style="background:${dk ? d : l}" data-a="${act}" ${t ? `data-t="${t}"` : ""} data-k="${a}" aria-label="${accentName(a)}"></button>`).join("")}</div>`; };
 function skinSheet() {
   const sh = openSheet(() => {
     const cur = S.settings.skin || "classic", hidden = S.settings.skinsHidden || [];
     const list = SKINS.filter(x => !hidden.includes(x[0]));
     return `<div class="grab"></div><div class="sheethead"><button class="navbtn bold" data-a="closeSheet">Done</button><div class="ttl">Skins</div><span style="width:60px"></span></div>
     <div class="muted" style="font-size:15px;margin:0 16px 12px">Switch the whole look. Your workouts, food and settings stay exactly the same.</div>
-    <div class="sec"><div class="group">${list.map(([id, name, desc]) => `<div class="row"><button class="grow" data-a="pickSkin" data-k="${id}" style="display:flex;align-items:center;gap:11px;text-align:left;min-width:0"><span class="chk" style="flex:none;${cur === id ? "background:var(--blue);color:#fff" : "opacity:0"}">${IC.check}</span><div class="grow"><div class="t">${esc(name)}</div><div class="s">${esc(desc)}${id === "classic" ? " \u00b7 your original" : ""}</div></div></button>${id !== "classic" && id !== cur ? `<button data-a="delSkin" data-k="${id}" aria-label="Delete ${esc(name)}" style="background:none;border:0;color:var(--sub);padding:8px;flex:none">${IC.trash}</button>` : ""}</div>`).join("")}</div><div class="secfoot">Tap to switch. Classic and the skin in use can't be deleted.</div></div>`;
+    <div class="sec"><div class="group">${list.map(([id, name, desc]) => `<div class="row"><button class="grow" data-a="pickSkin" data-k="${id}" style="display:flex;align-items:center;gap:11px;text-align:left;min-width:0"><span class="chk" style="flex:none;${cur === id ? "background:var(--blue);color:#fff" : "opacity:0"}">${IC.check}</span><div class="grow"><div class="t">${esc(name)}</div><div class="s">${esc(desc)}${id === "classic" ? " \u00b7 your original" : ""}</div></div></button>${id !== "classic" && id !== cur ? `<button data-a="delSkin" data-k="${id}" aria-label="Delete ${esc(name)}" style="background:none;border:0;color:var(--sub);padding:8px;flex:none">${IC.trash}</button>` : ""}</div>${id === "easysport" && id === cur ? accentPal(tabAccent(tab)[0], "skinColor") : ""}`).join("")}</div><div class="secfoot">Tap to switch. Classic and the skin in use can't be deleted.</div></div>`;
   });
   return sh;
 }
@@ -1342,20 +1351,18 @@ function applyTheme() {
   if (ac[0] === "blue") root.style.removeProperty("--blue"); else root.style.setProperty("--blue", dark ? ac[2] : ac[1]);
   const skin = S.settings.skin || "classic";
   if (skin === "classic") root.removeAttribute("data-skin"); else root.setAttribute("data-skin", skin);
-  if (skin === "easysport") { root.style.setProperty("--blue", "#C4F042"); root.style.setProperty("--green", "#C4F042"); } else root.style.removeProperty("--green");
+  if (skin === "easysport") { root.style.setProperty("--blue", ac[2]); root.style.setProperty("--ink", inkOn(ac[2])); root.style.setProperty("--green", ac[0] === "easysport" ? ac[2] : "#30d158"); } else ["--green", "--ink"].forEach(v => root.style.removeProperty(v));
   $$('meta[name="theme-color"]').forEach(x => x.remove());
   const mt = document.createElement("meta"); mt.name = "theme-color"; mt.content = skin === "easysport" ? "#0B0D10" : (dark ? "#17171a" : "#f2f2f7"); document.head.appendChild(mt);
 }
 
 let colOpen = "";
 function colourSection(g) {
-  const mode = g.colorMode === "page" ? "page" : "one", dk = isDark();
-  const sw = a => { const x = ACCENTS.find(y => y[0] === a) || ACCENTS[0]; return dk ? x[2] : x[1]; };
-  const pal = (key, cur, act, t) => `<div class="accents sm">${ACCENTS.map(([a, l, d]) => `<button class="${cur === a ? "on" : ""}" style="background:${dk ? d : l}" data-a="${act}" ${t ? `data-t="${t}"` : ""} data-k="${a}" aria-label="${a}"></button>`).join("")}</div>`;
-  const line = (key, label, cur, act, t) => `<div class="pagecol"><button class="row colrow" data-a="colOpen" data-k="${key}"><div class="grow"><div class="t">${esc(label)}</div></div><span class="v">${cur.charAt(0).toUpperCase() + cur.slice(1)}</span><span class="dot1" style="background:${sw(cur)}"></span><span class="cv ${colOpen === key ? "open" : ""}">${IC.chev}</span></button>${colOpen === key ? pal(key, cur, act, t) : ""}</div>`;
+  const c = colCfg(), mode = c.colorMode === "page" ? "page" : "one", dk = isES() || isDark();
+  const line = (key, label, cur, act, t) => `<div class="pagecol"><button class="row colrow" data-a="colOpen" data-k="${key}"><div class="grow"><div class="t">${esc(label)}</div></div><span class="v">${accentName(cur)}</span><span class="dot1" style="background:${accentOf(cur)[dk ? 2 : 1]}"></span><span class="cv ${colOpen === key ? "open" : ""}">${IC.chev}</span></button>${colOpen === key ? accentPal(cur, act, t) : ""}</div>`;
   let h = `<div class="sechead"><span>Colour</span></div><div class="seg seg2"><button class="${mode === "one" ? "on" : ""}" data-a="colMode" data-k="one">One for all</button><button class="${mode === "page" ? "on" : ""}" data-a="colMode" data-k="page">Per page</button></div><div class="sec"><div class="group">`;
-  if (mode === "one") h += line("all", "All pages", g.accent || "blue", "setAccent");
-  else h += tabOrder().map(k => line("t-" + k, tabName(k), (g.tabAccent || {})[k] || g.accent || "blue", "setTabAccent", k)).join("");
+  if (mode === "one") h += line("all", "All pages", c.accent, "setAccent");
+  else h += tabOrder().map(k => line("t-" + k, tabName(k), (c.tabAccent || {})[k] || c.accent, "setTabAccent", k)).join("");
   return h + `</div><div class="secfoot">Tap to change. Automatic follows your iPhone's light/dark setting.</div></div>`;
 }
 /* ---- Calendar reminders (.ics) — the only way to get lock-screen alerts without a server ---- */
@@ -2551,10 +2558,11 @@ const A = {
   pickSkin: d => { S.settings.skin = d.k; save(); applyTheme(); rerender(); const sh = topSheet(); if (sh && sh.refresh) sh.refresh(); },
   delSkin: async d => { if (!d.k || d.k === "classic") return; if (d.k === (S.settings.skin || "classic")) { toast("Switch to another skin first"); return; } const s = SKINS.find(x => x[0] === d.k); if (!(await confirmBox("Delete skin", `Remove \u201c${s ? s[1] : d.k}\u201d from your skins? You can ask Claude to add it back later.`, "Delete"))) return; S.settings.skinsHidden = [...(S.settings.skinsHidden || []), d.k]; save(); const sh = topSheet(); if (sh && sh.refresh) sh.refresh(); rerender(); },
 
-  setTabAccent: d => { const m = S.settings.tabAccent = S.settings.tabAccent || {}; m[d.t] = d.k; colOpen = ""; save(); applyTheme(); rerender(); },
+  setTabAccent: d => { const c = colCfg(), m = c.tabAccent = c.tabAccent || {}; m[d.t] = d.k; colOpen = ""; save(); applyTheme(); rerender(); },
   colOpen: d => { colOpen = colOpen === d.k ? "" : d.k; rerender(); },
-  colMode: d => { S.settings.colorMode = d.k; if (d.k === "page") { const m = S.settings.tabAccent = S.settings.tabAccent || {}; tabOrder().forEach(k => { if (!m[k]) m[k] = S.settings.accent || "blue"; }); } colOpen = ""; save(); applyTheme(); rerender(); },
-  setAccent: d => { colOpen = ""; S.settings.accent = d.k; save(); applyTheme(); rerender(); },
+  colMode: d => { const c = colCfg(); c.colorMode = d.k; if (d.k === "page") { const m = c.tabAccent = c.tabAccent || {}; tabOrder().forEach(k => { if (!m[k]) m[k] = accentOf(c.accent)[0]; }); } colOpen = ""; save(); applyTheme(); rerender(); },
+  setAccent: d => { colOpen = ""; colCfg().accent = d.k; save(); applyTheme(); rerender(); },
+  skinColor: d => { const c = colCfg(); c.accent = d.k; c.colorMode = "one"; colOpen = ""; save(); applyTheme(); rerender(); },
   toggleRestNotif: () => { const on = S.settings.restNotif === false; S.settings.restNotif = on; save(); if (on && canNotify() && Notification.permission === "default") Notification.requestPermission().then(() => rerender()).catch(() => { }); rerender(); },
   remCal: () => { const ics = planICS(); if (!ics) { toast("Plan at least one training day first"); return; } const url = "data:text/calendar;charset=utf-8," + encodeURIComponent(ics); const a = document.createElement("a"); a.href = url; a.target = "_blank"; a.rel = "noopener"; document.body.appendChild(a); a.click(); a.remove(); toast("Opening Calendar — tap “Add All”"); },
   heroFlip: d => { heroFlip = heroFlip === d.id ? "" : d.id; rerender(); },
